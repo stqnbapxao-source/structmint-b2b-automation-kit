@@ -1,8 +1,10 @@
 {
-  "generatedAtIso": "2026-12-03T15:21:21.980Z",
-  "monthlyUsageUsdBeforeHarvest": 0.03290714734985786,
+  "releaseId": "rel-20261203-161311",
+  "generatedAtIso": "2026-12-03T16:13:11.120Z",
+  "monthlyUsageUsdBeforeHarvest": 0.03397696001275736,
+  "localDirectHttpApifyCostUsd": 0,
   "totalRecords": 244,
-  "totalBytes": 114473,
+  "totalBytes": 114487,
   "datasets": [
     {
       "slug": "lever-jobs-hiring-velocity-extractor",
@@ -11,7 +13,7 @@
       "fileName": "lever-jobs-hiring-velocity-extractor.jsonl",
       "recordCount": 50,
       "byteSize": 27155,
-      "sha256": "7257b1929166357520bb913da7440e019c29f71bc9c8635325158277542336da",
+      "sha256": "2fe717bacd5637d8112b25643560a53fb30309d0698c15b6b350ecd4d95f8b71",
       "previewFields": [
         "companySlug",
         "title",
@@ -40,7 +42,7 @@
         "hostedUrl": "https://jobs.lever.co/palantir/6ed76ce8-4156-4b60-b120-403538bd66cd",
         "companyOpenRolesCount": 304,
         "companyRemoteRatioPct": 0,
-        "scrapedAt": "2026-12-03T15:20:28.125Z"
+        "scrapedAt": "2026-12-03T16:13:11.122Z"
       }
     },
     {
@@ -50,7 +52,7 @@
       "fileName": "ashby-jobs-compensation-tiers-extractor.jsonl",
       "recordCount": 32,
       "byteSize": 17273,
-      "sha256": "a70eee3ba65384b168fa2d483f67071281e300098e44908faa638b1c24394d0c",
+      "sha256": "df2f9348ef334ffa9f158c82046ff6aac40e3b989fe32b921b61a09485fdd7bb",
       "previewFields": [
         "boardSlug",
         "title",
@@ -79,7 +81,7 @@
         "publishedAt": "2021-04-27T20:13:45.158+00:00",
         "jobUrl": "https://jobs.ashbyhq.com/linear/d3bc1ced-3ce4-4086-a050-555055dbb1ff",
         "boardOpenRolesCount": 31,
-        "scrapedAt": "2026-12-03T15:20:43.633Z"
+        "scrapedAt": "2026-12-03T16:13:23.798Z"
       }
     },
     {
@@ -88,8 +90,8 @@
       "per1kUsd": "4.00",
       "fileName": "greenhouse-jobs-department-signals-api.jsonl",
       "recordCount": 75,
-      "byteSize": 37320,
-      "sha256": "7094806d2539ea0df315471e6440e42af1403cefa53090e0013cdc155ff6ce20",
+      "byteSize": 37334,
+      "sha256": "0dd17d1afc1b12dc673ce1130619611725a35bcaee82f81ce1d60a7177983890",
       "previewFields": [
         "boardToken",
         "companyName",
@@ -117,7 +119,7 @@
         "firstPublishedAt": "2026-09-09T10:50:29-04:00",
         "absoluteUrl": "https://stripe.com/jobs/search?gh_jid=8172510",
         "boardOpenRolesCount": 758,
-        "scrapedAt": "2026-12-03T15:20:45.882Z"
+        "scrapedAt": "2026-12-03T16:13:26.162Z"
       }
     },
     {
@@ -127,7 +129,7 @@
       "fileName": "shopify-app-store-delta-tracker.jsonl",
       "recordCount": 27,
       "byteSize": 9682,
-      "sha256": "d51c9d5c6330b1f5d91f4f4913f8ddafbab702d9b2cd7f275707d975a219ed38",
+      "sha256": "52969be9503bbdcf2ea6312ed82fe2ac580cb85f4cfdd8f9842e2a8d1ba9d174",
       "previewFields": [
         "appSlug",
         "appName",
@@ -148,7 +150,7 @@
         "pricingSummary": "Free",
         "builtForShopify": true,
         "canonicalUrl": "https://apps.shopify.com/folio-store-locator",
-        "scrapedAt": "2026-12-03T15:20:58.166Z"
+        "scrapedAt": "2026-12-03T16:13:35.738Z"
       }
     },
     {
@@ -158,7 +160,7 @@
       "fileName": "sec-edgar-corporate-form-d-extractor.jsonl",
       "recordCount": 60,
       "byteSize": 23043,
-      "sha256": "bb6dbfa98750cf72bc3d1dcbb0d4f6ef52265ffb6014da869e74ffeb0a3b30d8",
+      "sha256": "cd9f9d2f86b0de3aa732c0573297f4b266e8beae23925329f80c14d1c032a4bd",
       "previewFields": [
         "cik",
         "form",
@@ -181,7 +183,7 @@
         "businessLocation": "Houston, TX",
         "filingDate": "2004-06-14",
         "secFilingUrl": "https://www.sec.gov/Archives/edgar/data/835729/000095012904004048/",
-        "scrapedAt": "2026-12-03T15:21:21.205Z"
+        "scrapedAt": "2026-12-03T16:14:00.657Z"
       }
     }
   ]
