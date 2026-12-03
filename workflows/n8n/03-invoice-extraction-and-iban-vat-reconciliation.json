@@ -1,0 +1,62 @@
+{
+  "name": "StructMint 03 — Invoice Math Extraction & IBAN/VAT Reconciliation",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "When clicking Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/structmint~structured-document-invoice-extractor/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { documents: $json.documents ?? [{ documentId: 'inv-1', format: 'invoice-text', content: 'Invoice #: INV-2026-089\\nVAT ID: DE136695976\\nSubtotal: EUR 1000.00\\nTax: EUR 190.00\\nTotal: EUR 1190.00' }] } }}"
+      },
+      "id": "extract-invoice",
+      "name": "1. Extract & Reconcile Invoice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/structmint~iban-vat-bic-tax-id-validator/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { identifiers: [{ value: $json.data?.documents?.[0]?.sellerVatId ?? 'DE136695976', type: 'EU_VAT' }, { value: 'DE89 3704 0044 0532 0130 00', type: 'IBAN' }] } }}"
+      },
+      "id": "verify-vat-iban",
+      "name": "2. Verify Supplier VAT & IBAN",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [740, 300]
+    }
+  ],
+  "connections": {
+    "When clicking Execute workflow": {
+      "main": [[{ "node": "1. Extract & Reconcile Invoice", "type": "main", "index": 0 }]]
+    },
+    "1. Extract & Reconcile Invoice": {
+      "main": [[{ "node": "2. Verify Supplier VAT & IBAN", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

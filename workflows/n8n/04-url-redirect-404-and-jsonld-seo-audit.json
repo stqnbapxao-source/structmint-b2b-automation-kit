@@ -1,0 +1,62 @@
+{
+  "name": "StructMint 04 — URL Redirect, 404 & JSON-LD AI SEO Auditor",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "When clicking Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/structmint~url-redirect-broken-link-utm-auditor/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { urls: $json.urls ?? ['https://apify.com/?utm_source=n8n&fbclid=demo'], traceRedirects: true, maxHops: 5 } }}"
+      },
+      "id": "audit-url-redirects",
+      "name": "1. Clean UTM & Trace Redirects",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/structmint~jsonld-opengraph-seo-schema-auditor/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { pages: ($json.data?.results ?? []).map(r => r.finalUrl || r.canonicalCleanUrl).filter(Boolean) } }}"
+      },
+      "id": "audit-jsonld-seo",
+      "name": "2. Audit JSON-LD & AI SEO",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [740, 300]
+    }
+  ],
+  "connections": {
+    "When clicking Execute workflow": {
+      "main": [[{ "node": "1. Clean UTM & Trace Redirects", "type": "main", "index": 0 }]]
+    },
+    "1. Clean UTM & Trace Redirects": {
+      "main": [[{ "node": "2. Audit JSON-LD & AI SEO", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

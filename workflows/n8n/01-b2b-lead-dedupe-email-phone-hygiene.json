@@ -1,0 +1,85 @@
+{
+  "name": "StructMint 01 — B2B Lead Dedupe, Email DNS & Phone Hygiene",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "When clicking Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/structmint~dataset-lead-dedupe-normalizer/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { records: $json.records ?? [{ name: 'Alice Nguyen', company: 'Acme Cloud Inc.', email: 'alice+crm@acme.io', phone: '+1 (415) 890-4410' }], similarityThreshold: 0.88, survivorship: 'most-complete' } }}"
+      },
+      "id": "dedupe-leads",
+      "name": "1. Dedupe & Normalize Leads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/structmint~b2b-email-dns-deliverability-verifier/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { emails: ($json.data?.deduplicatedRecords ?? []).map(r => r.canonicalEmail).filter(Boolean), checkDns: true, deduplicateCanonical: true } }}"
+      },
+      "id": "verify-emails",
+      "name": "2. Verify Email MX/SPF/DMARC",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/structmint~phone-e164-region-validator/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { defaultCountry: 'US', phones: ($json.data?.deduplicatedRecords ?? []).map(r => ({ phone: r.phone })).filter(p => p.phone) } }}"
+      },
+      "id": "format-phones",
+      "name": "3. Format E.164 & Timezones",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 380]
+    }
+  ],
+  "connections": {
+    "When clicking Execute workflow": {
+      "main": [[{ "node": "1. Dedupe & Normalize Leads", "type": "main", "index": 0 }]]
+    },
+    "1. Dedupe & Normalize Leads": {
+      "main": [[
+        { "node": "2. Verify Email MX/SPF/DMARC", "type": "main", "index": 0 },
+        { "node": "3. Format E.164 & Timezones", "type": "main", "index": 0 }
+      ]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

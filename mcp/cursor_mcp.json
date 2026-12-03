@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "structmint": {
+      "url": "https://mcp.apify.com?actors=structmint/b2b-email-dns-deliverability-verifier,structmint/dataset-lead-dedupe-normalizer,structmint/structured-document-invoice-extractor,structmint/phone-e164-region-validator,structmint/rss-podcast-appstore-feed-json,structmint/domain-rdap-dns-ssl-auditor,structmint/tech-stack-security-header-detector,structmint/url-redirect-broken-link-utm-auditor,structmint/jsonld-opengraph-seo-schema-auditor,structmint/iban-vat-bic-tax-id-validator",
+      "headers": {
+        "Authorization": "Bearer ${env:APIFY_API_TOKEN}"
+      }
+    }
+  }
+}
