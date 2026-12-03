@@ -1,0 +1,188 @@
+{
+  "generatedAtIso": "2026-12-03T15:21:21.980Z",
+  "monthlyUsageUsdBeforeHarvest": 0.03290714734985786,
+  "totalRecords": 244,
+  "totalBytes": 114473,
+  "datasets": [
+    {
+      "slug": "lever-jobs-hiring-velocity-extractor",
+      "title": "Lever Jobs & B2B Hiring Velocity API Extractor",
+      "per1kUsd": "4.00",
+      "fileName": "lever-jobs-hiring-velocity-extractor.jsonl",
+      "recordCount": 50,
+      "byteSize": 27155,
+      "sha256": "7257b1929166357520bb913da7440e019c29f71bc9c8635325158277542336da",
+      "previewFields": [
+        "companySlug",
+        "title",
+        "team",
+        "workplaceType",
+        "location",
+        "salaryMin",
+        "salaryMax",
+        "companyOpenRolesCount"
+      ],
+      "sampleItem": {
+        "source": "lever",
+        "companySlug": "palantir",
+        "jobId": "6ed76ce8-4156-4b60-b120-403538bd66cd",
+        "title": "Administrative Business Partner",
+        "team": "Administrative",
+        "department": null,
+        "commitment": "Full-time",
+        "workplaceType": "hybrid",
+        "location": "Singapore, Singapore",
+        "country": "SG",
+        "salaryMin": null,
+        "salaryMax": null,
+        "salaryCurrency": null,
+        "createdAtIso": "2026-08-11T17:38:11.368Z",
+        "hostedUrl": "https://jobs.lever.co/palantir/6ed76ce8-4156-4b60-b120-403538bd66cd",
+        "companyOpenRolesCount": 304,
+        "companyRemoteRatioPct": 0,
+        "scrapedAt": "2026-12-03T15:20:28.125Z"
+      }
+    },
+    {
+      "slug": "ashby-jobs-compensation-tiers-extractor",
+      "title": "Ashby Jobs & Compensation Tiers API Extractor",
+      "per1kUsd": "4.00",
+      "fileName": "ashby-jobs-compensation-tiers-extractor.jsonl",
+      "recordCount": 32,
+      "byteSize": 17273,
+      "sha256": "a70eee3ba65384b168fa2d483f67071281e300098e44908faa638b1c24394d0c",
+      "previewFields": [
+        "boardSlug",
+        "title",
+        "department",
+        "isRemote",
+        "location",
+        "compensationSummary",
+        "salaryMin",
+        "salaryMax"
+      ],
+      "sampleItem": {
+        "source": "ashby",
+        "boardSlug": "linear",
+        "jobId": "d3bc1ced-3ce4-4086-a050-555055dbb1ff",
+        "title": "Senior / Staff Fullstack Engineer",
+        "department": "Product",
+        "team": "Engineering",
+        "employmentType": "FullTime",
+        "workplaceType": "Remote",
+        "isRemote": true,
+        "location": "Europe",
+        "compensationSummary": null,
+        "salaryMin": null,
+        "salaryMax": null,
+        "salaryCurrency": null,
+        "publishedAt": "2021-04-27T20:13:45.158+00:00",
+        "jobUrl": "https://jobs.ashbyhq.com/linear/d3bc1ced-3ce4-4086-a050-555055dbb1ff",
+        "boardOpenRolesCount": 31,
+        "scrapedAt": "2026-12-03T15:20:43.633Z"
+      }
+    },
+    {
+      "slug": "greenhouse-jobs-department-signals-api",
+      "title": "Greenhouse Jobs & Department Hiring Signals API",
+      "per1kUsd": "4.00",
+      "fileName": "greenhouse-jobs-department-signals-api.jsonl",
+      "recordCount": 75,
+      "byteSize": 37320,
+      "sha256": "7094806d2539ea0df315471e6440e42af1403cefa53090e0013cdc155ff6ce20",
+      "previewFields": [
+        "boardToken",
+        "companyName",
+        "title",
+        "departmentNames",
+        "location",
+        "boardOpenRolesCount",
+        "updatedAt"
+      ],
+      "sampleItem": {
+        "source": "greenhouse",
+        "boardToken": "stripe",
+        "companyName": "Stripe",
+        "jobId": "8172510",
+        "internalJobId": "3537063",
+        "title": "Abuse Investigator",
+        "departmentNames": [
+          "8611 Security Analytics"
+        ],
+        "officeNames": [
+          "US"
+        ],
+        "location": "Seattle, San Francisco, New York City",
+        "updatedAt": "2026-11-19T12:12:24-05:00",
+        "firstPublishedAt": "2026-09-09T10:50:29-04:00",
+        "absoluteUrl": "https://stripe.com/jobs/search?gh_jid=8172510",
+        "boardOpenRolesCount": 758,
+        "scrapedAt": "2026-12-03T15:20:45.882Z"
+      }
+    },
+    {
+      "slug": "shopify-app-store-delta-tracker",
+      "title": "Shopify App Store Delta & Developer Tracker",
+      "per1kUsd": "5.00",
+      "fileName": "shopify-app-store-delta-tracker.jsonl",
+      "recordCount": 27,
+      "byteSize": 9682,
+      "sha256": "d51c9d5c6330b1f5d91f4f4913f8ddafbab702d9b2cd7f275707d975a219ed38",
+      "previewFields": [
+        "appSlug",
+        "appName",
+        "developerBrand",
+        "ratingValue",
+        "ratingCount",
+        "pricingSummary",
+        "builtForShopify"
+      ],
+      "sampleItem": {
+        "source": "shopify-app-store",
+        "appSlug": "folio-store-locator",
+        "appName": "Folio: Store Locator",
+        "developerBrand": null,
+        "applicationCategory": "DeveloperApplication",
+        "ratingValue": null,
+        "ratingCount": null,
+        "pricingSummary": "Free",
+        "builtForShopify": true,
+        "canonicalUrl": "https://apps.shopify.com/folio-store-locator",
+        "scrapedAt": "2026-12-03T15:20:58.166Z"
+      }
+    },
+    {
+      "slug": "sec-edgar-corporate-form-d-extractor",
+      "title": "SEC EDGAR Corporate Filings & Form D Extractor",
+      "per1kUsd": "5.00",
+      "fileName": "sec-edgar-corporate-form-d-extractor.jsonl",
+      "recordCount": 60,
+      "byteSize": 23043,
+      "sha256": "bb6dbfa98750cf72bc3d1dcbb0d4f6ef52265ffb6014da869e74ffeb0a3b30d8",
+      "previewFields": [
+        "cik",
+        "form",
+        "entityName",
+        "sic",
+        "stateOfIncorporation",
+        "businessLocation",
+        "filingDate"
+      ],
+      "sampleItem": {
+        "source": "sec-edgar",
+        "cik": "0000835729",
+        "accessionNumber": "0000950129-04-004048",
+        "form": "10-K",
+        "entityName": "BMC SOFTWARE INC",
+        "sic": "7372",
+        "ein": null,
+        "tickers": [],
+        "stateOfIncorporation": null,
+        "businessLocation": "Houston, TX",
+        "filingDate": "2004-06-14",
+        "secFilingUrl": "https://www.sec.gov/Archives/edgar/data/835729/000095012904004048/",
+        "scrapedAt": "2026-12-03T15:21:21.205Z"
+      }
+    }
+  ]
+}

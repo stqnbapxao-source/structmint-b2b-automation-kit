@@ -1,0 +1,44 @@
+{
+  "generatedAtIso": "2026-12-03T15:21:21.980Z",
+  "sources": {
+    "lever": {
+      "ai-saas-top": [
+        "palantir",
+        "veeva"
+      ],
+      "fintech-infra": [
+        "wealthsimple",
+        "nium"
+      ]
+    },
+    "ashby": {
+      "ai-saas-top": [
+        "linear",
+        "openai"
+      ],
+      "devtools-top": [
+        "cursor",
+        "railway"
+      ]
+    },
+    "greenhouse": {
+      "fintech-leaders": [
+        "stripe",
+        "affirm"
+      ],
+      "enterprise-saas": [
+        "cloudflare",
+        "gitlab"
+      ]
+    },
+    "shopifyAppStore": [
+      "klaviyo-email-marketing",
+      "judge-me-reviews",
+      "recharge-subscriptions"
+    ],
+    "secEdgarCiks": [
+      "0000320193",
+      "0000789019"
+    ]
+  }
+}
