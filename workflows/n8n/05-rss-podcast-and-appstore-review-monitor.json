@@ -14,16 +14,16 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~rss-podcast-appstore-feed-json/run-sync-get-dataset-items",
+        "url": "https://api.apify.com/v2/acts/structmint~rss-podcast-appstore-feed-json/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { deduplicateById: true, feeds: [{ url: 'https://blog.apify.com/rss/', maxItems: 10 }] } }}"
+        "jsonBody": "={{ { deduplicateById: true, feeds: [{ url: 'https://hnrss.org/newest?q=B2B+API', maxItems: 10 }, { url: 'https://blog.apify.com/rss/', maxItems: 10 }] } }}"
       },
       "id": "normalize-feeds",
       "name": "Normalize RSS & App Reviews",

@@ -1,0 +1,178 @@
+/**
+ * Supported StructMint Actor slugs published (or staged) on Apify Store.
+ */
+export type StructMintActorSlug = "lever-jobs-hiring-velocity-extractor" | "ashby-jobs-compensation-tiers-extractor" | "greenhouse-jobs-department-signals-api" | "shopify-app-store-delta-tracker" | "sec-edgar-corporate-form-d-extractor" | "corporate-entity-graph-lookup" | "b2b-email-dns-deliverability-verifier" | "dataset-lead-dedupe-normalizer" | "structured-document-invoice-extractor" | "phone-e164-region-validator" | "rss-podcast-appstore-feed-json" | "domain-rdap-dns-ssl-auditor" | "tech-stack-security-header-detector" | "url-redirect-broken-link-utm-auditor" | "jsonld-opengraph-seo-schema-auditor" | "iban-vat-bic-tax-id-validator";
+/** Optional per-run execution & spend protection parameters. */
+export interface StructMintRunOptions {
+    /** Hard Apify platform cap (`?maxTotalChargeUsd=...`) guarding against unexpected spend. */
+    maxTotalChargeUsd?: number;
+    /** Synchronous/wait polling timeout in seconds for async run launches (default 60, max 60). */
+    waitForFinishSecs?: number;
+    /** Optional container memory allocation in MB (e.g. `256` or `512`). */
+    memoryMbytes?: number;
+}
+/**
+ * Zero-dependency typed client invoking all 16 StructMint Actors via Apify REST API v2.
+ */
+export declare class StructMintClient {
+    private readonly apiToken;
+    private readonly baseUrl;
+    /**
+     * Constructs a StructMint API client.
+     * @param apiToken Apify personal/organization token.
+     * @param baseUrl Optional API base URL (defaults to `https://api.apify.com`).
+     */
+    constructor(apiToken: string, baseUrl?: string);
+    /**
+     * Executes a StructMint Actor synchronously and returns its dataset items directly.
+     * @param slug Canonical StructMint Actor slug.
+     * @param input JSON input matching the Actor's schema.
+     * @param options Optional spend guard (`maxTotalChargeUsd`) and container memory override.
+     * @returns Array of structured JSON dataset items.
+     * @throws {Error} on HTTP errors or invalid options.
+     */
+    runSync<TOutput = Record<string, unknown>>(slug: StructMintActorSlug, input: Record<string, unknown>, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd" | "memoryMbytes">): Promise<TOutput[]>;
+    /**
+     * Launches a StructMint Actor run via `/runs?waitForFinish=60` so callers receive BOTH
+     * dataset items and the `OUTPUT` key-value record (required for cursor pagination such as
+     * `output?.data?.nextCursor` on `corporate-entity-graph-lookup`).
+     * @param slug Canonical StructMint Actor slug.
+     * @param input JSON input matching the Actor's schema.
+     * @param options Optional spend guard, wait timeout (1..60s), and memory override.
+     * @returns Run ID, final status, dataset items, and parsed `OUTPUT` key-value JSON when available.
+     * @throws {Error} when the run fails to launch or finishes non-SUCCEEDED.
+     */
+    runWithOutput<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(slug: StructMintActorSlug, input: Record<string, unknown>, options?: StructMintRunOptions): Promise<{
+        runId: string;
+        status: string;
+        items: TItem[];
+        output: TOutput | null;
+    }>;
+    /** Extracts public Lever ATS job postings, remote velocity, and engineering share ($0 start). */
+    extractLeverJobs(input: {
+        companySlugs: string[];
+        region?: "global" | "eu";
+        maxJobsPerCompany?: number;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Extracts public Ashby ATS roles with disclosed compensation tiers and equity notes ($0 start). */
+    extractAshbyJobs(input: {
+        boardSlugs: string[];
+        includeCompensation?: boolean;
+        maxJobsPerBoard?: number;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Extracts public Greenhouse ATS roles, department taxonomy, and location signals ($0 start). */
+    extractGreenhouseJobs(input: {
+        boardTokens: string[];
+        includeContent?: boolean;
+        maxJobsPerBoard?: number;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Tracks Shopify App Store ratings, review momentum, pricing tiers, and Built-for-Shopify status ($0 start). */
+    trackShopifyApps(input: {
+        appSlugs?: string[];
+        useSitemap?: boolean;
+        maxApps?: number;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Searches official SEC EDGAR Form D & corporate filing metadata without insider forms 3/4/5 ($0 start). */
+    extractSecEdgarFilings(input: {
+        mode?: "efts-search" | "cik-submissions" | "both";
+        query?: string;
+        forms?: string[];
+        ciks?: string[];
+        maxResults?: number;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /**
+     * Queries sampled historical EU TED procurement awards, verified GLEIF LEIs, SEC filings,
+     * and B2B hiring/domain posture records ($0 start; returns dataset + OUTPUT `data.nextCursor`).
+     */
+    lookupCorporateEntityGraph(input: {
+        queryTerms?: string[];
+        recordTypes?: string[];
+        buyerCountry?: string[];
+        winnerCountry?: string[];
+        countryCode?: string[];
+        cpvCodes?: string[];
+        onlyKnownWinners?: boolean;
+        onlyVerifiedLei?: boolean;
+        crossBorderOnly?: boolean;
+        minTenderValueEur?: number;
+        dateFrom?: string;
+        dateTo?: string;
+        cursor?: string;
+        maxResults?: number;
+    }, options?: StructMintRunOptions): Promise<{
+        runId: string;
+        status: string;
+        items: Record<string, unknown>[];
+        output: Record<string, unknown> | null;
+    }>;
+    /** Validates and grades B2B email lists + DNS MX/SPF/DMARC health. */
+    verifyEmails(input: {
+        emails: string[];
+        checkDns?: boolean;
+        deduplicateCanonical?: boolean;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Deduplicates and normalizes B2B CRM datasets via Jaro-Winkler + canonical keys. */
+    dedupeLeads(input: {
+        records: Array<Record<string, unknown>>;
+        similarityThreshold?: number;
+        survivorship?: "most-complete" | "first-seen" | "last-seen";
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Parses UBL/Peppol invoices, Markdown tables, and text invoices with subtotal reconciliation. */
+    extractInvoices(input: {
+        documents: Array<{
+            documentId: string;
+            format: "ubl-xml" | "invoice-text" | "markdown-table" | "csv";
+            content: string;
+        }>;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Formats phone numbers into ITU-T E.164 / RFC3966 and attaches IANA timezones offline. */
+    validatePhones(input: {
+        defaultCountry?: string;
+        phones: Array<{
+            phone: string;
+            defaultCountry?: string;
+        }>;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Normalizes RSS 2.0, Atom, JSON Feed, Podcast iTunes tags & Apple App Store reviews. */
+    normalizeFeeds(input: {
+        deduplicateById?: boolean;
+        feeds: Array<{
+            url?: string;
+            rawPayload?: string;
+            maxItems?: number;
+        }>;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Audits domain RDAP expiry, SSL/TLS validity, DNS MX/SPF/DMARC & IDN homograph flags. */
+    auditDomains(input: {
+        domains: string[];
+        checkLiveNetwork?: boolean;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Fingerprints website tech stack & grades OWASP HTTP security headers (A+ to F). */
+    detectTechStack(input: {
+        sites: Array<string | {
+            url: string;
+            headers?: Record<string, string>;
+            html?: string;
+        }>;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Strips tracking params (UTM/fbclid/gclid) and traces HTTP redirect chains for 404s/loops. */
+    auditUrls(input: {
+        urls: string[];
+        traceRedirects?: boolean;
+        maxHops?: number;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Validates JSON-LD Schema.org blocks, OpenGraph, canonical tags & AEO citation score. */
+    auditSeoSchemas(input: {
+        pages: Array<string | {
+            url: string;
+            html?: string;
+        }>;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+    /** Verifies IBAN (MOD-97), SWIFT/BIC, US ABA Routing, EU VAT & LEI mathematically offline. */
+    validateFinancialIds(input: {
+        identifiers: Array<string | {
+            value: string;
+            type?: "AUTO" | "IBAN" | "BIC" | "ABA_ROUTING" | "EU_VAT" | "LEI";
+        }>;
+    }, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd">): Promise<Record<string, unknown>[]>;
+}

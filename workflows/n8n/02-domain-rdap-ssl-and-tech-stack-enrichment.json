@@ -12,11 +12,11 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~domain-rdap-dns-ssl-auditor/run-sync-get-dataset-items",
+        "url": "https://api.apify.com/v2/acts/structmint~domain-rdap-dns-ssl-auditor/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
           ]
         },
         "sendBody": true,
@@ -32,11 +32,11 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~tech-stack-security-header-detector/run-sync-get-dataset-items",
+        "url": "https://api.apify.com/v2/acts/structmint~tech-stack-security-header-detector/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
           ]
         },
         "sendBody": true,

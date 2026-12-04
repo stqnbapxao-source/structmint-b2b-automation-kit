@@ -1,5 +1,5 @@
 {
-  "name": "StructMint 06 — SEC Form D Capital Raise to ATS Hiring Velocity Radar",
+  "name": "StructMint 06 — SEC Form D Capital Raise to Verified ATS Hiring Radar",
   "nodes": [
     {
       "parameters": {},
@@ -7,16 +7,16 @@
       "name": "When clicking Execute workflow",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [220, 300]
+      "position": [180, 300]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~sec-edgar-corporate-form-d-extractor/run-sync-get-dataset-items",
+        "url": "https://api.apify.com/v2/acts/structmint~sec-edgar-corporate-form-d-extractor/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
           ]
         },
         "sendBody": true,
@@ -27,47 +27,57 @@
       "name": "1. Pull Recent SEC Form D Filings",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [460, 300]
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const filings = $input.all().map(item => item.json);\nconst triggerInput = $('When clicking Execute workflow').first()?.json ?? {};\nconst ashbySlugs = Array.isArray(triggerInput.ashbySlugs) && triggerInput.ashbySlugs.length\n  ? triggerInput.ashbySlugs.slice(0, 25)\n  : ['lazer', 'nexxa', 'atolio', 'rewind', 'recharge'];\nconst leverSlugs = Array.isArray(triggerInput.leverSlugs) && triggerInput.leverSlugs.length\n  ? triggerInput.leverSlugs.slice(0, 25)\n  : ['innocraft', 'q-ctrl', 'palantir'];\nreturn [{\n  json: {\n    secFilingsCount: filings.length,\n    secFilingsSample: filings.slice(0, 10).map(f => ({\n      entityName: f.entityName ?? null,\n      cik: f.cik ?? null,\n      filingDate: f.filingDate ?? f.filedDate ?? null\n    })),\n    ashbySlugs,\n    leverSlugs\n  }\n}];"
+      },
+      "id": "prepare-verified-targets",
+      "name": "2. Resolve Verified ATS Slugs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~ashby-jobs-compensation-tiers-extractor/run-sync-get-dataset-items",
+        "url": "https://api.apify.com/v2/acts/structmint~ashby-jobs-compensation-tiers-extractor/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { presetSector: 'ai-saas-top', includeCompensation: true, maxJobsPerBoard: 50 } }}"
+        "jsonBody": "={{ { boardSlugs: $json.ashbySlugs, includeCompensation: true, maxJobsPerBoard: 50 } }}"
       },
       "id": "ashby-comp-radar",
-      "name": "2a. Extract Ashby Hiring & Salary Bands",
+      "name": "3a. Extract Verified Ashby Hiring & Salary Bands",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [720, 200]
+      "position": [960, 200]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~greenhouse-jobs-department-signals-api/run-sync-get-dataset-items",
+        "url": "https://api.apify.com/v2/acts/structmint~lever-jobs-hiring-velocity-extractor/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { presetSector: 'fintech-leaders', includeContent: true, maxJobsPerBoard: 50 } }}"
+        "jsonBody": "={{ { companySlugs: $json.leverSlugs, region: 'global', maxJobsPerCompany: 50 } }}"
       },
-      "id": "greenhouse-dept-radar",
-      "name": "2b. Extract Greenhouse Dept Signals",
+      "id": "lever-velocity-radar",
+      "name": "3b. Extract Verified Lever Hiring Velocity",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [720, 400]
+      "position": [960, 380]
     }
   ],
   "connections": {
@@ -75,9 +85,12 @@
       "main": [[{ "node": "1. Pull Recent SEC Form D Filings", "type": "main", "index": 0 }]]
     },
     "1. Pull Recent SEC Form D Filings": {
+      "main": [[{ "node": "2. Resolve Verified ATS Slugs", "type": "main", "index": 0 }]]
+    },
+    "2. Resolve Verified ATS Slugs": {
       "main": [[
-        { "node": "2a. Extract Ashby Hiring & Salary Bands", "type": "main", "index": 0 },
-        { "node": "2b. Extract Greenhouse Dept Signals", "type": "main", "index": 0 }
+        { "node": "3a. Extract Verified Ashby Hiring & Salary Bands", "type": "main", "index": 0 },
+        { "node": "3b. Extract Verified Lever Hiring Velocity", "type": "main", "index": 0 }
       ]]
     }
   },

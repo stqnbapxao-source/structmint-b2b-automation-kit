@@ -1,0 +1,126 @@
+{
+  "name": "StructMint 07 — EU TED Procurement, GLEIF LEI Checksum & Corporate Entity Graph Audit",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "When clicking Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [120, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.ted.europa.eu/v3/notices/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { query: 'notice-type=can-standard AND classification-cpv=(72000000 48000000 73000000 79400000)', fields: ['publication-number', 'publication-date', 'buyer-name', 'buyer-country', 'winner-name', 'winner-country', 'classification-cpv', 'notice-type', 'tender-value', 'tender-value-cur', 'buyer-person', 'winner-person'], limit: 25, page: 1 } }}"
+      },
+      "id": "ted-public-search",
+      "name": "1. Search Public EU TED Contract Awards",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [340, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawPayload = $input.first()?.json ?? {};\nconst notices = Array.isArray(rawPayload.notices) ? rawPayload.notices : [];\nconst pickText = (v) => {\n  if (typeof v === 'string') return v.trim();\n  if (Array.isArray(v)) return pickText(v[0]);\n  if (v && typeof v === 'object') return pickText(v.eng ?? Object.values(v)[0]);\n  return '';\n};\nconst isPerson = (v) => Array.isArray(v)\n  ? v.some(isPerson)\n  : (v === true || (typeof v === 'string' && v.trim().toLowerCase() === 'true'));\nconst parseFiniteNum = (v) => {\n  if (v === null || v === undefined || typeof v === 'boolean') return null;\n  if (typeof v === 'number') return Number.isFinite(v) ? v : null;\n  if (typeof v === 'string' && v.trim() !== '') {\n    const n = Number(v.trim());\n    return Number.isFinite(n) ? n : null;\n  }\n  return null;\n};\nconst normalizeDate = (v) => {\n  const m = String(v ?? '').trim().match(/^(\\d{4}-\\d{2}-\\d{2})/);\n  return m ? m[1] : null;\n};\nconst cleaned = [];\nfor (const item of notices.slice(0, 25)) {\n  if (isPerson(item['buyer-person']) || isPerson(item['winner-person']) || isPerson(item.buyerPerson) || isPerson(item.winnerPerson)) continue;\n  const publicationNumber = pickText(item['publication-number']);\n  const buyerName = pickText(item['buyer-name']);\n  const winnerName = pickText(item['winner-name']) || null;\n  const publicationDate = normalizeDate(pickText(item['publication-date']));\n  if (!publicationNumber || !buyerName || !publicationDate) continue;\n  let rawNum = null;\n  let pairedCur = '';\n  const tv = item['tender-value'];\n  const tc = item['tender-value-cur'];\n  if (Array.isArray(tv)) {\n    for (let i = 0; i < tv.length; i++) {\n      const n = parseFiniteNum(tv[i]);\n      if (n !== null) {\n        rawNum = n;\n        pairedCur = Array.isArray(tc) ? (i < tc.length ? pickText(tc[i]).toUpperCase() : '') : pickText(tc).toUpperCase();\n        break;\n      }\n    }\n  } else {\n    rawNum = parseFiniteNum(tv);\n    pairedCur = Array.isArray(tc) ? pickText(tc[0]).toUpperCase() : pickText(tc).toUpperCase();\n  }\n  const currencyCode = /^[A-Z]{3}$/.test(pairedCur) ? pairedCur : null;\n  const currencyVerifiedEur = currencyCode === 'EUR';\n  const valueUndisclosedSentinel = rawNum !== null && rawNum < 0;\n  const rawMonetaryValue = rawNum !== null && rawNum >= 0 ? rawNum : null;\n  cleaned.push({\n    publicationNumber,\n    publicationDate,\n    buyerName,\n    buyerCountry: pickText(item['buyer-country']).toUpperCase() || null,\n    winnerName,\n    winnerCountry: pickText(item['winner-country']).toUpperCase() || null,\n    cpvCode: pickText(item['classification-cpv']) || null,\n    rawMonetaryValue,\n    currencyCode,\n    currencyVerifiedEur,\n    valueUndisclosedSentinel,\n    sourceNoticeUrl: `https://ted.europa.eu/en/notice/-/detail/${encodeURIComponent(publicationNumber)}`,\n    editorialAttribution: '© European Union, Publications Office of the EU (TED), https://ted.europa.eu | License: https://creativecommons.org/licenses/by/4.0/'\n  });\n}\nreturn cleaned.filter(r => r.winnerName).slice(0, 10).map(r => ({ json: r }));"
+      },
+      "id": "guard-ted-winners",
+      "name": "2. Guard Winner Roles, Currencies & CC BY 4.0 Attribution",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [560, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ `https://api.gleif.org/api/v1/lei-records?filter[entity.legalName]=${encodeURIComponent($json.winnerName)}&page[size]=20` }}"
+      },
+      "id": "gleif-exact-lookup",
+      "name": "3. Resolve Supplier LEI via GLEIF Public API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 180]
+    },
+    {
+      "parameters": {
+        "jsCode": "const verifyLeiMod97 = (lei) => {\n  const s = String(lei ?? '').trim().toUpperCase();\n  if (!/^[A-Z0-9]{18}\\d{2}$/.test(s)) return false;\n  let expanded = '';\n  for (const ch of s) {\n    const c = ch.charCodeAt(0);\n    expanded += c >= 65 && c <= 90 ? String(c - 55) : ch;\n  }\n  let rem = 0;\n  for (let i = 0; i < expanded.length; i++) rem = (rem * 10 + Number(expanded[i])) % 97;\n  return rem === 1;\n};\nconst responses = $input.all();\nconst notices = $('2. Guard Winner Roles, Currencies & CC BY 4.0 Attribution').all();\nconst normName = (v) => String(v ?? '').trim().toUpperCase().replace(/\\s+/g, ' ');\nconst iso3To2 = { AUT: 'AT', BEL: 'BE', BGR: 'BG', CHE: 'CH', CYP: 'CY', CZE: 'CZ', DEU: 'DE', DNK: 'DK', ESP: 'ES', EST: 'EE', FIN: 'FI', FRA: 'FR', GBR: 'GB', GRC: 'GR', HRV: 'HR', HUN: 'HU', IRL: 'IE', ITA: 'IT', LTU: 'LT', LUX: 'LU', LVA: 'LV', MLT: 'MT', NLD: 'NL', NOR: 'NO', POL: 'PL', PRT: 'PT', ROU: 'RO', SVK: 'SK', SVN: 'SI', SWE: 'SE', USA: 'US' };\nconst toIso2 = (c) => { const s = String(c ?? '').trim().toUpperCase(); return iso3To2[s] || (s.length === 2 ? s : null); };\nconst identifiers = [];\nconst seen = new Set();\nconst auditRows = [];\nfor (let i = 0; i < responses.length; i++) {\n  const notice = notices[i]?.json ?? {};\n  const payload = responses[i]?.json ?? {};\n  const rows = Array.isArray(payload.data) ? payload.data : [];\n  const pageTotal = payload.meta?.pagination?.total;\n  const complete = typeof pageTotal === 'number' ? rows.length >= pageTotal : rows.length < 20;\n  const expectedCountry = toIso2(notice.winnerCountry);\n  const exactActive = complete ? rows.filter(r => {\n    const ent = r?.attributes?.entity;\n    if (ent?.status !== 'ACTIVE') return false;\n    if (normName(ent?.legalName?.name) !== normName(notice.winnerName)) return false;\n    if (expectedCountry && toIso2(ent?.legalAddress?.country) !== expectedCountry) return false;\n    return true;\n  }) : [];\n  if (exactActive.length === 1 && typeof exactActive[0].id === 'string' && verifyLeiMod97(exactActive[0].id)) {\n    const lei = exactActive[0].id;\n    if (!seen.has(lei)) {\n      seen.add(lei);\n      identifiers.push({ value: lei, type: 'LEI' });\n    }\n    auditRows.push({ publicationNumber: notice.publicationNumber, winnerName: notice.winnerName, lei, leiMod97Valid: true, linkingStatus: 'LINKED_EXACT' });\n  } else {\n    auditRows.push({ publicationNumber: notice.publicationNumber, winnerName: notice.winnerName, lei: null, leiMod97Valid: false, linkingStatus: complete ? 'UNLINKED_NO_EXACT_MATCH' : 'UNLINKED_PAGINATED' });\n  }\n}\nreturn [{ json: { identifiers: identifiers.slice(0, 25), auditRows } }];"
+      },
+      "id": "collect-unambiguous-leis",
+      "name": "4a. Verify Name+Country, Global LEI Uniqueness & MOD-97 Checksum",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1040, 180]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "has-identifiers",
+              "leftValue": "={{ $json.identifiers.length }}",
+              "rightValue": 0,
+              "operator": { "type": "number", "operation": "gt" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "gate-resolved-leis",
+      "name": "4b. Has Verified LEIs?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1260, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/structmint~corporate-entity-graph-lookup/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { recordTypes: ['eu_ted_notice', 'gleif_entity'], buyerCountry: ['DE', 'FR'], cpvCodes: ['72'], onlyKnownWinners: true, maxResults: 25 } }}"
+      },
+      "id": "corporate-entity-graph-lookup",
+      "name": "5. Enrich Historical Awards via Corporate Entity Graph Lookup (Launching Dec 5, 17:30 ICT)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1500, 300]
+    }
+  ],
+  "connections": {
+    "When clicking Execute workflow": {
+      "main": [[{ "node": "1. Search Public EU TED Contract Awards", "type": "main", "index": 0 }]]
+    },
+    "1. Search Public EU TED Contract Awards": {
+      "main": [[{ "node": "2. Guard Winner Roles, Currencies & CC BY 4.0 Attribution", "type": "main", "index": 0 }]]
+    },
+    "2. Guard Winner Roles, Currencies & CC BY 4.0 Attribution": {
+      "main": [[
+        { "node": "3. Resolve Supplier LEI via GLEIF Public API", "type": "main", "index": 0 },
+        { "node": "5. Enrich Historical Awards via Corporate Entity Graph Lookup (Launching Dec 5, 17:30 ICT)", "type": "main", "index": 0 }
+      ]]
+    },
+    "3. Resolve Supplier LEI via GLEIF Public API": {
+      "main": [[{ "node": "4a. Verify Name+Country, Global LEI Uniqueness & MOD-97 Checksum", "type": "main", "index": 0 }]]
+    },
+    "4a. Verify Name+Country, Global LEI Uniqueness & MOD-97 Checksum": {
+      "main": [[{ "node": "4b. Has Verified LEIs?", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

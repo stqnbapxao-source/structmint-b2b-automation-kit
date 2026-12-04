@@ -1,0 +1,675 @@
+{
+  "schemaVersion": "2026-12-04",
+  "releaseId": "rel-stage2-2026-w49-20261204085417-3051975d",
+  "weekLabel": "2026-w49",
+  "observedAtIso": "2026-12-04T08:54:17.101Z",
+  "zeroPiiPolicy": "CORPORATE_ONLY_NO_PERSONAL_PII",
+  "provenanceAndLicenses": {
+    "atsCounts": {
+      "source": "public-ats-json",
+      "license": "DERIVED_ANONYMOUS_COUNTS",
+      "rule": "role-counts-and-domain-boolean-only"
+    },
+    "commercialPosture": {
+      "source": "headless-chrome-public-b2b-pages",
+      "license": "PUBLIC_COMMERCIAL_POSTURE_METADATA",
+      "rule": "public-pricing-and-security-flags-only"
+    },
+    "secFilings": {
+      "source": "sec-edgar",
+      "license": "US_PUBLIC_DOMAIN",
+      "labelPolicy": "factual-self-reported-filings-only"
+    },
+    "gleifEntities": {
+      "source": "gleif-lei",
+      "license": "CC0"
+    },
+    "blsQcew": {
+      "source": "bls-qcew",
+      "license": "US_PUBLIC_DOMAIN",
+      "suppressedCells": "preserved-as-null"
+    },
+    "euTedProcurement": {
+      "source": "eu-ted",
+      "license": "CC BY 4.0",
+      "attribution": "© European Union, https://ted.europa.eu, CC BY 4.0"
+    }
+  },
+  "summary": {
+    "discoveredLiveAtsOrgs": 25,
+    "verifiedCorporateDomains": 16,
+    "domainVerificationRatePct": 64,
+    "dnsHygieneSummary": {
+      "probedDomains": 24,
+      "measuredDnsCount": 21,
+      "unknownDnsCount": 3,
+      "hasMxCount": 20,
+      "hasSpfCount": 20,
+      "hasDmarcCount": 17,
+      "sslValidCount": 19
+    },
+    "commercialPostureSummary": {
+      "domainsProbed": 100,
+      "verifiedRenderedCount": 45,
+      "challengeSkippedCount": 0,
+      "pricingPagesCount": 29,
+      "securityPagesCount": 28,
+      "soc2MentionedCount": 17,
+      "iso27001MentionedCount": 6,
+      "gdprMentionedCount": 12,
+      "hipaaMentionedCount": 10,
+      "residentialMbUsed": 161.65
+    },
+    "corporateGraphQuarters": [
+      {
+        "quarter": "2020-Q1",
+        "totalRecords": 39217,
+        "secFilingsCount": 9,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 37231,
+        "euTedNoticesCount": 1405,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2020-Q2",
+        "totalRecords": 39181,
+        "secFilingsCount": 5,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 37231,
+        "euTedNoticesCount": 1373,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2020-Q3",
+        "totalRecords": 39193,
+        "secFilingsCount": 5,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 37231,
+        "euTedNoticesCount": 1385,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2020-Q4",
+        "totalRecords": 39205,
+        "secFilingsCount": 16,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 37231,
+        "euTedNoticesCount": 1386,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2021-Q1",
+        "totalRecords": 39711,
+        "secFilingsCount": 18,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 37733,
+        "euTedNoticesCount": 1388,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2021-Q2",
+        "totalRecords": 39689,
+        "secFilingsCount": 11,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 37733,
+        "euTedNoticesCount": 1373,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2021-Q3",
+        "totalRecords": 39672,
+        "secFilingsCount": 7,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 37733,
+        "euTedNoticesCount": 1360,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2021-Q4",
+        "totalRecords": 39687,
+        "secFilingsCount": 11,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 37733,
+        "euTedNoticesCount": 1371,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2022-Q1",
+        "totalRecords": 40405,
+        "secFilingsCount": 8,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 38450,
+        "euTedNoticesCount": 1375,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2022-Q2",
+        "totalRecords": 40413,
+        "secFilingsCount": 18,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 38450,
+        "euTedNoticesCount": 1373,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2022-Q3",
+        "totalRecords": 40389,
+        "secFilingsCount": 8,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 38450,
+        "euTedNoticesCount": 1359,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2022-Q4",
+        "totalRecords": 40393,
+        "secFilingsCount": 10,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 38450,
+        "euTedNoticesCount": 1361,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2023-Q1",
+        "totalRecords": 40723,
+        "secFilingsCount": 8,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 38759,
+        "euTedNoticesCount": 1384,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2023-Q2",
+        "totalRecords": 40696,
+        "secFilingsCount": 6,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 38759,
+        "euTedNoticesCount": 1359,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2023-Q3",
+        "totalRecords": 40699,
+        "secFilingsCount": 4,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 38759,
+        "euTedNoticesCount": 1364,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2023-Q4",
+        "totalRecords": 40705,
+        "secFilingsCount": 10,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 38759,
+        "euTedNoticesCount": 1364,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2024-Q1",
+        "totalRecords": 40983,
+        "secFilingsCount": 11,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 39000,
+        "euTedNoticesCount": 1400,
+        "exactLinksCount": 1
+      },
+      {
+        "quarter": "2024-Q2",
+        "totalRecords": 40980,
+        "secFilingsCount": 17,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 39000,
+        "euTedNoticesCount": 1391,
+        "exactLinksCount": 4
+      },
+      {
+        "quarter": "2024-Q3",
+        "totalRecords": 40752,
+        "secFilingsCount": 5,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 39000,
+        "euTedNoticesCount": 1175,
+        "exactLinksCount": 7
+      },
+      {
+        "quarter": "2024-Q4",
+        "totalRecords": 40975,
+        "secFilingsCount": 16,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 39000,
+        "euTedNoticesCount": 1387,
+        "exactLinksCount": 9
+      },
+      {
+        "quarter": "2025-Q1",
+        "totalRecords": 41004,
+        "secFilingsCount": 8,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 39037,
+        "euTedNoticesCount": 1387,
+        "exactLinksCount": 0
+      },
+      {
+        "quarter": "2025-Q2",
+        "totalRecords": 40770,
+        "secFilingsCount": 8,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 39037,
+        "euTedNoticesCount": 1153,
+        "exactLinksCount": 9
+      },
+      {
+        "quarter": "2025-Q3",
+        "totalRecords": 40543,
+        "secFilingsCount": 11,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 39037,
+        "euTedNoticesCount": 923,
+        "exactLinksCount": 1
+      },
+      {
+        "quarter": "2025-Q4",
+        "totalRecords": 40787,
+        "secFilingsCount": 16,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 39037,
+        "euTedNoticesCount": 1162,
+        "exactLinksCount": 3
+      },
+      {
+        "quarter": "2026-Q1",
+        "totalRecords": 36852,
+        "secFilingsCount": 12,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 34887,
+        "euTedNoticesCount": 1381,
+        "exactLinksCount": 2
+      },
+      {
+        "quarter": "2026-Q2",
+        "totalRecords": 36626,
+        "secFilingsCount": 14,
+        "gleifEntitiesCount": 572,
+        "blsBenchmarksCount": 34887,
+        "euTedNoticesCount": 1153,
+        "exactLinksCount": 2
+      }
+    ],
+    "atsCrossLinksCandidate": 0
+  },
+  "departmentHiringBreakdown": {
+    "Unassigned": 560,
+    "Human Resources": 13,
+    "Driver": 1,
+    "Marketing": 3,
+    "Warehouse Associate": 4,
+    "Sales": 89,
+    "Maintenance Associate": 1,
+    "Manufacturing Associate": 5,
+    "Corporate Management": 1,
+    "Distro Hub Manager": 1,
+    "Manufacturing Management": 3,
+    "Operations": 15,
+    "IT Development": 1,
+    "Accounting": 1,
+    "Pricing/Analytics": 1,
+    "Manufacturing": 13,
+    "Software Engineering": 32,
+    "Hardware Engineering": 17,
+    "Customer Support": 42,
+    "Customer Engineering": 3,
+    "Finance": 8,
+    "NPI Engineering": 10,
+    "Legal": 3,
+    "Information Technology": 12,
+    "Central Engineering": 2,
+    "Core": 6,
+    "Commerce": 1,
+    "Sales & Marketing": 4,
+    "Product": 42,
+    "Engineering": 70,
+    "Customer Success": 8,
+    "Talent": 1,
+    "Applied AI": 7,
+    "Commercial": 1,
+    "R&D": 1,
+    "Revenue": 3,
+    "Design": 8,
+    "Professional Services": 37,
+    "Growth & Marketing": 44,
+    "Support": 2,
+    "Partnerships": 2,
+    "Open Positions": 1,
+    "Technology": 115,
+    "Xsolla Ads": 8,
+    "Global Strategic Initiatives & Partnerships": 5,
+    "Business Development": 9,
+    "Lightstream Studio": 2,
+    "B2B Marketing": 9,
+    "Global Initiatives": 1,
+    "Corporate Services": 2,
+    "Talent Network": 18,
+    "Long Leap Games": 3,
+    "Xsolla Video Games Credit Fund": 3,
+    "Office Operation": 1,
+    "Internship": 1,
+    "Partner Network": 1,
+    "Web3": 8,
+    "Expression of Interest": 6,
+    "Research": 9,
+    "Product Management": 15,
+    "Analytics": 4,
+    "Data Management": 3,
+    "Sales & Business Development": 14,
+    "Customer Service": 7,
+    "Facilities": 1,
+    "Administration & Office Support": 3,
+    "Project Management": 14,
+    "Product Development": 2,
+    "Marketing and Communications": 2,
+    "Legal & Compliance": 6,
+    "Information Technology & Systems": 1,
+    "Information Security": 5,
+    "Engineering/software": 7,
+    "Site Management": 7,
+    "Other": 14,
+    "Engineering/electrical": 4,
+    "IT": 4,
+    "Finance & Controlling": 4,
+    "Engineering/mechanical": 5,
+    "Marketing & Communications": 1,
+    "Procurement": 1,
+    "Quality and Process Management": 16,
+    "Production and Logistics": 14,
+    "Value Chain Management": 9,
+    "Engineering and Technical": 28,
+    "Finance and Accounting": 2,
+    "Safety, Health & Environment": 3,
+    "Purchasing and Procurement": 2,
+    "Real Estate and Property Management": 1
+  },
+  "sampleVerifiedAtsSignals": [
+    {
+      "orgKey": "smartrecruiters:optimizely",
+      "atsProvider": "smartrecruiters",
+      "corporateDomain": "episerver.com",
+      "domainVerified": false,
+      "liveJobCount": 43,
+      "remoteRatioPct": 7,
+      "topDepartments": [
+        [
+          "Unassigned",
+          43
+        ]
+      ]
+    },
+    {
+      "orgKey": "smartrecruiters:deliveryhero",
+      "atsProvider": "smartrecruiters",
+      "corporateDomain": "deliveryhero.com",
+      "domainVerified": false,
+      "liveJobCount": 100,
+      "remoteRatioPct": 2,
+      "topDepartments": [
+        [
+          "Unassigned",
+          100
+        ]
+      ]
+    },
+    {
+      "orgKey": "smartrecruiters:ipsoftinc1",
+      "atsProvider": "smartrecruiters",
+      "corporateDomain": "ipsoft.com",
+      "domainVerified": true,
+      "liveJobCount": 45,
+      "remoteRatioPct": 0,
+      "topDepartments": [
+        [
+          "Unassigned",
+          44
+        ],
+        [
+          "Human Resources",
+          1
+        ]
+      ]
+    },
+    {
+      "orgKey": "smartrecruiters:grimco",
+      "atsProvider": "smartrecruiters",
+      "corporateDomain": "connect.grimco.com",
+      "domainVerified": true,
+      "liveJobCount": 55,
+      "remoteRatioPct": 2,
+      "topDepartments": [
+        [
+          "Unassigned",
+          17
+        ],
+        [
+          "Sales",
+          13
+        ],
+        [
+          "Manufacturing Associate",
+          5
+        ],
+        [
+          "Warehouse Associate",
+          4
+        ]
+      ]
+    },
+    {
+      "orgKey": "smartrecruiters:aristanetworks",
+      "atsProvider": "smartrecruiters",
+      "corporateDomain": "arista.com",
+      "domainVerified": true,
+      "liveJobCount": 100,
+      "remoteRatioPct": 22,
+      "topDepartments": [
+        [
+          "Software Engineering",
+          32
+        ],
+        [
+          "Hardware Engineering",
+          17
+        ],
+        [
+          "Sales",
+          14
+        ],
+        [
+          "Manufacturing",
+          10
+        ]
+      ]
+    },
+    {
+      "orgKey": "smartrecruiters:servicenow",
+      "atsProvider": "smartrecruiters",
+      "corporateDomain": "servicenow.com",
+      "domainVerified": false,
+      "liveJobCount": 0,
+      "remoteRatioPct": 0,
+      "topDepartments": []
+    },
+    {
+      "orgKey": "smartrecruiters:wise",
+      "atsProvider": "smartrecruiters",
+      "corporateDomain": "wise.jobs",
+      "domainVerified": true,
+      "liveJobCount": 100,
+      "remoteRatioPct": 5,
+      "topDepartments": [
+        [
+          "Unassigned",
+          100
+        ]
+      ]
+    },
+    {
+      "orgKey": "smartrecruiters:equus",
+      "atsProvider": "smartrecruiters",
+      "corporateDomain": null,
+      "domainVerified": false,
+      "liveJobCount": 100,
+      "remoteRatioPct": 6,
+      "topDepartments": [
+        [
+          "Unassigned",
+          100
+        ]
+      ]
+    },
+    {
+      "orgKey": "ashby:lazer",
+      "atsProvider": "ashby",
+      "corporateDomain": "lazertechnologies.com",
+      "domainVerified": true,
+      "liveJobCount": 8,
+      "remoteRatioPct": 100,
+      "topDepartments": [
+        [
+          "Core",
+          6
+        ],
+        [
+          "Commerce",
+          1
+        ],
+        [
+          "Operations",
+          1
+        ]
+      ]
+    },
+    {
+      "orgKey": "ashby:reflow",
+      "atsProvider": "ashby",
+      "corporateDomain": "reflow.ai",
+      "domainVerified": false,
+      "liveJobCount": 15,
+      "remoteRatioPct": 100,
+      "topDepartments": [
+        [
+          "Engineering",
+          7
+        ],
+        [
+          "Sales & Marketing",
+          4
+        ],
+        [
+          "Product",
+          2
+        ],
+        [
+          "Customer Success",
+          1
+        ]
+      ]
+    },
+    {
+      "orgKey": "ashby:nexxa",
+      "atsProvider": "ashby",
+      "corporateDomain": "nexxa.ai",
+      "domainVerified": true,
+      "liveJobCount": 18,
+      "remoteRatioPct": 72,
+      "topDepartments": [
+        [
+          "Engineering",
+          10
+        ],
+        [
+          "Applied AI",
+          7
+        ],
+        [
+          "Commercial",
+          1
+        ]
+      ]
+    },
+    {
+      "orgKey": "ashby:atolio",
+      "atsProvider": "ashby",
+      "corporateDomain": "atolio.com",
+      "domainVerified": true,
+      "liveJobCount": 3,
+      "remoteRatioPct": 100,
+      "topDepartments": [
+        [
+          "Engineering",
+          3
+        ]
+      ]
+    },
+    {
+      "orgKey": "ashby:rewind",
+      "atsProvider": "ashby",
+      "corporateDomain": "rewind.com",
+      "domainVerified": true,
+      "liveJobCount": 4,
+      "remoteRatioPct": 100,
+      "topDepartments": [
+        [
+          "Operations",
+          2
+        ],
+        [
+          "R&D",
+          1
+        ],
+        [
+          "Revenue",
+          1
+        ]
+      ]
+    },
+    {
+      "orgKey": "ashby:maintainx",
+      "atsProvider": "ashby",
+      "corporateDomain": "getmaintainx.com",
+      "domainVerified": false,
+      "liveJobCount": 215,
+      "remoteRatioPct": 97,
+      "topDepartments": [
+        [
+          "Sales",
+          57
+        ],
+        [
+          "Engineering",
+          49
+        ],
+        [
+          "Growth & Marketing",
+          44
+        ],
+        [
+          "Professional Services",
+          37
+        ]
+      ]
+    },
+    {
+      "orgKey": "ashby:recharge",
+      "atsProvider": "ashby",
+      "corporateDomain": "getrecharge.com",
+      "domainVerified": true,
+      "liveJobCount": 1,
+      "remoteRatioPct": 0,
+      "topDepartments": [
+        [
+          "Open Positions",
+          1
+        ]
+      ]
+    }
+  ]
+}

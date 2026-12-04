@@ -12,62 +12,72 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~dataset-lead-dedupe-normalizer/run-sync-get-dataset-items",
+        "url": "https://api.apify.com/v2/acts/structmint~dataset-lead-dedupe-normalizer/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { records: $json.records ?? [{ name: 'Alice Nguyen', company: 'Acme Cloud Inc.', email: 'alice+crm@acme.io', phone: '+1 (415) 890-4410' }], similarityThreshold: 0.88, survivorship: 'most-complete' } }}"
+        "jsonBody": "={{ { records: $json.records ?? [{ name: 'Alice Nguyen', company: 'Acme Cloud Inc.', email: 'alice+crm@acme.io', phone: '+1 (415) 890-4410' }, { name: 'Bob Patel', company: 'Northstar Ops', email: 'bob@northstar.example', phone: '(415) 890-4411' }], similarityThreshold: 0.88, survivorship: 'most-complete' } }}"
       },
       "id": "dedupe-leads",
       "name": "1. Dedupe & Normalize Leads",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [480, 300]
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json);\nconst rawRecords = Array.isArray($('When clicking Execute workflow').first()?.json?.records)\n  ? $('When clicking Execute workflow').first().json.records\n  : [];\nconst intlByDigits = new Map();\nfor (const r of rawRecords) {\n  const raw = typeof r?.phone === 'string' ? r.phone.trim() : '';\n  const digits = raw.replace(/\\D+/g, '');\n  if (digits && (raw.startsWith('+') || raw.startsWith('00'))) intlByDigits.set(digits, true);\n}\nconst emails = [...new Set(rows.map(r => r.canonicalEmail).filter(Boolean))];\nconst phones = [];\nconst seenPhones = new Set();\nfor (const r of rows) {\n  const digits = typeof r.normalizedPhoneDigits === 'string' ? r.normalizedPhoneDigits.trim() : '';\n  const fallback = typeof r.phone === 'string' ? r.phone.trim() : '';\n  const candidate = digits ? (intlByDigits.get(digits) ? '+' + digits : digits) : fallback;\n  if (candidate && !seenPhones.has(candidate)) {\n    seenPhones.add(candidate);\n    phones.push({ phone: candidate });\n  }\n}\nreturn [{ json: { emails, phones, dedupedCount: rows.length } }];"
+      },
+      "id": "batch-deduped-leads",
+      "name": "1b. Batch Emails & Preserve Phone Semantics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~b2b-email-dns-deliverability-verifier/run-sync-get-dataset-items",
+        "url": "https://api.apify.com/v2/acts/structmint~b2b-email-dns-deliverability-verifier/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { emails: ($json.data?.deduplicatedRecords ?? []).map(r => r.canonicalEmail).filter(Boolean), checkDns: true, deduplicateCanonical: true } }}"
+        "jsonBody": "={{ { emails: $json.emails, checkDns: true, deduplicateCanonical: true } }}"
       },
       "id": "verify-emails",
       "name": "2. Verify Email MX/SPF/DMARC",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [720, 220]
+      "position": [920, 220]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~phone-e164-region-validator/run-sync-get-dataset-items",
+        "url": "https://api.apify.com/v2/acts/structmint~phone-e164-region-validator/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "Authorization", "value": "Bearer {{ $env.APIFY_API_TOKEN }}" }
+            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { defaultCountry: 'US', phones: ($json.data?.deduplicatedRecords ?? []).map(r => ({ phone: r.phone })).filter(p => p.phone) } }}"
+        "jsonBody": "={{ { defaultCountry: 'US', phones: $json.phones } }}"
       },
       "id": "format-phones",
       "name": "3. Format E.164 & Timezones",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [720, 380]
+      "position": [920, 380]
     }
   ],
   "connections": {
@@ -75,6 +85,9 @@
       "main": [[{ "node": "1. Dedupe & Normalize Leads", "type": "main", "index": 0 }]]
     },
     "1. Dedupe & Normalize Leads": {
+      "main": [[{ "node": "1b. Batch Emails & Preserve Phone Semantics", "type": "main", "index": 0 }]]
+    },
+    "1b. Batch Emails & Preserve Phone Semantics": {
       "main": [[
         { "node": "2. Verify Email MX/SPF/DMARC", "type": "main", "index": 0 },
         { "node": "3. Format E.164 & Timezones", "type": "main", "index": 0 }

@@ -1,13 +1,29 @@
 {
   "name": "@structmint/b2b-automation-kit",
-  "version": "1.0.0",
-  "description": "Zero-LLM B2B Data Hygiene, Domain Intelligence & Structured Extraction Kit for StructMint on Apify",
+  "version": "1.1.0",
+  "description": "Zero-PII B2B Hiring, Procurement, SEC EDGAR, and Data Hygiene SDK + n8n Workflows + Live MCP Configs for StructMint on Apify",
   "type": "module",
-  "main": "src/StructMintClient.ts",
+  "main": "./dist/StructMintClient.js",
+  "types": "./dist/StructMintClient.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/StructMintClient.d.ts",
+      "import": "./dist/StructMintClient.js"
+    }
+  },
+  "files": [
+    "dist",
+    "mcp",
+    "workflows",
+    "samples",
+    "README.md",
+    "LICENSE"
+  ],
   "license": "MIT",
   "homepage": "https://apify.com/structmint",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
     "typescript": "^5.8.2"

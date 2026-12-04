@@ -1,37 +1,110 @@
 {
-  "releaseId": "rel-20261203-161311",
-  "generatedAtIso": "2026-12-03T16:13:11.120Z",
+  "releaseId": "rel-stage2-2026-w49-20261204085417-3051975d",
+  "generatedAtIso": "2026-12-04T10:30:00.000Z",
+  "scopeDisclosure": "Verified W49 live ATS boards and sampled EU TED contract awards linked to active GLEIF LEIs (2020-01-02 to 2026-05-19, 4 target CPV groups).",
+  "attributionNotice": "© European Union, https://ted.europa.eu, CC BY 4.0; Linked LEIs via GLEIF (CC0 1.0).",
   "sources": {
     "lever": {
-      "ai-saas-top": [
-        "palantir",
-        "veeva"
+      "verifiedW49": [
+        "innocraft",
+        "q-ctrl"
       ],
-      "fintech-infra": [
+      "presetSeeds": [
+        "palantir",
         "wealthsimple",
         "nium"
       ]
     },
     "ashby": {
-      "ai-saas-top": [
-        "linear",
-        "openai"
+      "verifiedW49": [
+        "lazer",
+        "nexxa",
+        "atolio",
+        "rewind",
+        "recharge"
       ],
-      "devtools-top": [
+      "presetSeeds": [
+        "linear",
+        "openai",
         "cursor",
         "railway"
       ]
     },
     "greenhouse": {
-      "fintech-leaders": [
-        "stripe",
-        "affirm"
+      "liveUnverifiedDomain": [
+        "bitmovin"
       ],
-      "enterprise-saas": [
+      "presetSeeds": [
+        "stripe",
+        "affirm",
         "cloudflare",
         "gitlab"
       ]
     },
+    "verifiedCorporateDomains": [
+      "lazertechnologies.com",
+      "nexxa.ai",
+      "atolio.com",
+      "rewind.com",
+      "getrecharge.com",
+      "matomo.org",
+      "q-ctrl.com",
+      "ipsoft.com",
+      "connect.grimco.com",
+      "arista.com",
+      "wise.jobs",
+      "experian.com",
+      "beumergroup.com",
+      "leoni.com",
+      "quadient.com",
+      "radissoncareers.com"
+    ],
+    "euTedSeedAwards": [
+      {
+        "publicationNumber": "222400-2024",
+        "publicationDate": "2024-04-16",
+        "buyerName": "Instituto de Informática, I.P.",
+        "buyerCountry": "PT",
+        "winnerName": "Capgemini Portugal, S.A.",
+        "winnerCountry": "PT",
+        "cpvCode": "72210000",
+        "linkedLei": "549300F1BHOVHGOB3U88",
+        "editorialAttribution": "© European Union, https://ted.europa.eu, CC BY 4.0"
+      },
+      {
+        "publicationNumber": "399740-2024",
+        "publicationDate": "2024-07-04",
+        "buyerName": "Forschungszentrum Jülich GmbH",
+        "buyerCountry": "DE",
+        "winnerName": "IBM Deutschland GmbH",
+        "winnerCountry": "DE",
+        "cpvCode": "72267000",
+        "linkedLei": "2FVAIZ1M478SFYBEGF59",
+        "editorialAttribution": "© European Union, https://ted.europa.eu, CC BY 4.0"
+      },
+      {
+        "publicationNumber": "413599-2024",
+        "publicationDate": "2024-07-10",
+        "buyerName": "RAI - Radiotelevisione Italiana S.p.A.",
+        "buyerCountry": "IT",
+        "winnerName": "ACCENTURE S.P.A.",
+        "winnerCountry": "IT",
+        "cpvCode": "72222300",
+        "linkedLei": "8156007FC053A5A7EB71",
+        "editorialAttribution": "© European Union, https://ted.europa.eu, CC BY 4.0"
+      },
+      {
+        "publicationNumber": "389118-2024",
+        "publicationDate": "2024-07-01",
+        "buyerName": "Central Bank of Ireland",
+        "buyerCountry": "IE",
+        "winnerName": "Oracle EMEA Limited",
+        "winnerCountry": "IE",
+        "cpvCode": "48000000",
+        "linkedLei": "549300LQP8RMEDHW4L22",
+        "editorialAttribution": "© European Union, https://ted.europa.eu, CC BY 4.0"
+      }
+    ],
     "shopifyAppStore": [
       "klaviyo-email-marketing",
       "judge-me-reviews",
@@ -39,7 +112,8 @@
     ],
     "secEdgarCiks": [
       "0000320193",
-      "0000789019"
+      "0000789019",
+      "0001640147"
     ]
   }
 }
