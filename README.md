@@ -22,7 +22,7 @@ Production-ready **`n8n` automation templates**, **Zero-PII JSONL sample dataset
 | 5 | **SEC EDGAR Corporate Filings & Form D Extractor** | SEC EDGAR Form D & D/A filing notices, CIK/SIC/EIN & links | `$5.00 / 1k records` (`$0` start) | **Live** · [Open Tool](https://apify.com/structmint/sec-edgar-corporate-form-d-extractor) · [Sample JSONL](./samples/sec-edgar-corporate-form-d-extractor.jsonl) |
 | 6 | **Corporate Entity Graph & Industry Signal Lookup** | Historical EU TED awards (`CC BY 4.0`), GLEIF LEIs (`CC0`), SEC filings | `$2.50 / 1k records` (`$0` start) | **Launching Dec 5, 17:30 ICT** (`10:30 UTC`) · [Store Link](https://apify.com/structmint/corporate-entity-graph-lookup) |
 
-> **605-Row German Public IT Awards Open Sample (`CPV 72`, W49 Snapshot):** Ready locally in the companion release bundle (`CC BY 4.0` EU TED + `CC0 1.0` GLEIF attribution, `0` personal emails or contacts) showcasing historical public-sector IT winners in Germany paired with verified LEIs.
+> **605-Row German Public IT Awards Open Sample (`CPV 72`, W49 Snapshot):** Live on Hugging Face Datasets ([`Structmint/german-public-it-procurement-cpv72-sample`](https://huggingface.co/datasets/Structmint/german-public-it-procurement-cpv72-sample), `CC BY 4.0` EU TED + `CC0 1.0` GLEIF attribution, `0` personal emails or contacts) showcasing historical public-sector IT winners in Germany paired with verified LEIs.
 
 ## Live Wave-1 Data Hygiene Utilities
 
