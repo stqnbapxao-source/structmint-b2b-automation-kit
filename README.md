@@ -15,7 +15,7 @@ Production-ready **`n8n` & `Make` automation templates**, **Zero-PII JSONL sampl
 
 | # | Extractor | Best Used For | Transparent PPE Rate | Status & Samples |
 |---|---|---|---|---|
-| 1 | **Remote Jobs Watch & Aggregator** | Live **Jobicy + Remote OK + We Work Remotely** feeds, USD salary bounds, geo buckets & **only-new Watch Mode** (`onlyNew: true`) | `$0.00005` start + `$0.90–$1.20 / 1k` (`$0.01` min cap) | **Live** · [Open Tool](https://apify.com/structmint/remote-jobs-watch-aggregator) · [Sample JSONL](./samples/remote-jobs-watch-aggregator.jsonl) |
+| 1 | **Remote Jobs Watch & Aggregator** | Live **Jobicy + Remote OK + We Work Remotely** feeds, USD salary bounds, geo buckets & **only-new Watch Mode** (`onlyNew: true`) | `$0.00005` start + `$0.90–$1.20 / 1k` (`$0.01` min cap) | **Launching Dec 5, 17:30 ICT** (`10:30 UTC`) · [Store Link](https://apify.com/structmint/remote-jobs-watch-aggregator) · [Sample JSONL](./samples/remote-jobs-watch-aggregator.jsonl) |
 | 2 | **Lever Jobs & B2B Hiring Velocity API** | Public Lever boards, remote ratios & hiring velocity | `$4.00 / 1k records` (`$0` start) | **Live** · [Open Tool](https://apify.com/structmint/lever-jobs-hiring-velocity-extractor) · [Sample JSONL](./samples/lever-jobs-hiring-velocity-extractor.jsonl) |
 | 3 | **Ashby Jobs & Compensation Tiers API** | Public Ashby boards, salary tiers & equity signals | `$4.00 / 1k records` (`$0` start) | **Live** · [Open Tool](https://apify.com/structmint/ashby-jobs-compensation-tiers-extractor) · [Sample JSONL](./samples/ashby-jobs-compensation-tiers-extractor.jsonl) |
 | 4 | **Greenhouse Jobs & Department Signals API** | Public Greenhouse boards, department & office tags | `$4.00 / 1k records` (`$0` start) | **Live** · [Open Tool](https://apify.com/structmint/greenhouse-jobs-department-signals-api) · [Sample JSONL](./samples/greenhouse-jobs-department-signals-api.jsonl) |
@@ -49,9 +49,9 @@ The following 5 specialized technical utilities are currently held in staging wh
 
 Choose the MCP preset matching your workflow and replace `YOUR_APIFY_TOKEN`:
 
-- [`mcp/cursor_mcp_b2b_core.json`](./mcp/cursor_mcp_b2b_core.json) — **Recommended (Minimal Context)**: **Remote Jobs Watch & Aggregator** + the **5 currently live `$0`-start B2B Actors**.
-- [`mcp/cursor_mcp.json`](./mcp/cursor_mcp.json) & [`mcp/claude_desktop_config.json`](./mcp/claude_desktop_config.json) — All **11 currently live public Actors** (excludes staged Wave-3 tools so MCP clients never hit `404`).
-- [`mcp/mcp_entity_graph_addon.json`](./mcp/mcp_entity_graph_addon.json) — Dedicated add-on for `corporate-entity-graph-lookup` (activates Dec 5, `17:30 ICT`).
+- [`mcp/cursor_mcp_b2b_core.json`](./mcp/cursor_mcp_b2b_core.json) — **Recommended (Minimal Context)**: the **5 currently live `$0`-start B2B Actors**.
+- [`mcp/cursor_mcp.json`](./mcp/cursor_mcp.json) & [`mcp/claude_desktop_config.json`](./mcp/claude_desktop_config.json) — All **10 currently live public Actors** (excludes staged tools so MCP clients never hit `404`).
+- [`mcp/mcp_remote_jobs_addon.json`](./mcp/mcp_remote_jobs_addon.json) & [`mcp/mcp_entity_graph_addon.json`](./mcp/mcp_entity_graph_addon.json) — Dedicated add-ons for `remote-jobs-watch-aggregator` and `corporate-entity-graph-lookup` (both activate Dec 5, `17:30 ICT`).
 
 ---
 
@@ -60,18 +60,16 @@ Choose the MCP preset matching your workflow and replace `YOUR_APIFY_TOKEN`:
 Import any `.json` file inside [`workflows/n8n/`](./workflows/n8n/) via **n8n -> Import from File** (`APIFY_API_TOKEN` environment variable required; every HTTP node sets `?maxTotalChargeUsd` spend protection), or import the Make blueprint inside [`workflows/make/`](./workflows/make/):
 
 ### Ready & Live Today (`n8n`)
-- **Featured:** [`08-remote-jobs-watch-only-new-alerts.json`](./workflows/n8n/08-remote-jobs-watch-only-new-alerts.json) — **Hourly Remote Jobs Watch (`onlyNew: true`)** across **Jobicy, Remote OK & We Work Remotely** with zero-duplicate alerting and built-in source attribution.
 0. [`00-ats-hiring-and-disclosed-salary-tracker.json`](./workflows/n8n/00-ats-hiring-and-disclosed-salary-tracker.json) — **Ashby Salary Tiers + Lever Hiring Velocity + Greenhouse Departments** (`$0` Actor start).
 1. [`01-b2b-lead-dedupe-email-phone-hygiene.json`](./workflows/n8n/01-b2b-lead-dedupe-email-phone-hygiene.json) — **Lead Dedupe -> Email DNS Verifier -> E.164 Phone Router**.
 3. [`03-invoice-extraction-and-iban-vat-reconciliation.json`](./workflows/n8n/03-invoice-extraction-and-iban-vat-reconciliation.json) — **UBL/Text Invoice Math Extraction -> Offline EU VAT & ISO-13616 MOD-97 IBAN Check**.
 5. [`05-rss-podcast-and-appstore-review-monitor.json`](./workflows/n8n/05-rss-podcast-and-appstore-review-monitor.json) — **RSS/Podcast/App Store Review Normalizer** (`6h` schedule).
 6. [`06-sec-form-d-to-ats-hiring-radar.json`](./workflows/n8n/06-sec-form-d-to-ats-hiring-radar.json) — **SEC Form D Offerings -> Verified Ashby & Lever Hiring Signals**.
 
-### Ready & Live Today (`Make`)
-- [`workflows/make/remote-jobs-watch-only-new-make-blueprint.json`](./workflows/make/remote-jobs-watch-only-new-make-blueprint.json) + [3-Minute Setup Guide](./workflows/make/README.md) — **Hourly Remote Jobs Watch (`onlyNew: true`)** with empty-run suppression and formatted alert variables.
-
-### Activates Dec 5, 17:30 ICT (`corporate-entity-graph-lookup`)
-7. [`07-eu-ted-procurement-and-lei-vendor-audit.json`](./workflows/n8n/07-eu-ted-procurement-and-lei-vendor-audit.json) — **EU TED (`CC BY 4.0`) + GLEIF LEI (`CC0`) + Local ISO-17442 MOD-97 Checksum + Historical Entity Graph Lookup**.
+### Activates Dec 5, 17:30 ICT (`remote-jobs-watch-aggregator` & `corporate-entity-graph-lookup`)
+- **n8n:** [`08-remote-jobs-watch-only-new-alerts.json`](./workflows/n8n/08-remote-jobs-watch-only-new-alerts.json) — **Hourly Remote Jobs Watch (`onlyNew: true`)** across **Jobicy, Remote OK & We Work Remotely** with zero-duplicate alerting and built-in source attribution.
+- **Make:** [`workflows/make/remote-jobs-watch-only-new-make-blueprint.json`](./workflows/make/remote-jobs-watch-only-new-make-blueprint.json) + [3-Minute Setup Guide](./workflows/make/README.md) — **Hourly Remote Jobs Watch (`onlyNew: true`)** with empty-run suppression and formatted alert variables.
+- **n8n:** [`07-eu-ted-procurement-and-lei-vendor-audit.json`](./workflows/n8n/07-eu-ted-procurement-and-lei-vendor-audit.json) — **EU TED (`CC BY 4.0`) + GLEIF LEI (`CC0`) + Local ISO-17442 MOD-97 Checksum + Historical Entity Graph Lookup**.
 
 ### Held Wave-3 Reference Templates (Requires Wave-3 Utilities)
 - [`02-domain-rdap-ssl-and-tech-stack-enrichment.json`](./workflows/n8n/02-domain-rdap-ssl-and-tech-stack-enrichment.json)
