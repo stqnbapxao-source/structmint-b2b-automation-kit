@@ -180,7 +180,7 @@ export class StructMintClient {
 		input: {
 			sources?: Array<"jobicy" | "remoteok" | "weworkremotely">;
 			keywords?: string[];
-			remoteEligibility?: Array<"worldwide" | "us-remote" | "eu-remote" | "uk-remote" | "americas" | "emea" | "apac" | "other">;
+			remoteEligibility?: Array<"worldwide" | "eu-remote" | "us-remote" | "americas-remote" | "apac-remote" | "uk-remote" | "region-restricted" | "unknown">;
 			wwrCategories?: Array<"programming" | "back-end" | "front-end" | "full-stack" | "devops-sysadmin" | "product" | "design" | "customer-support" | "sales-marketing">;
 			onlyNew?: boolean;
 			watchStateKey?: string;

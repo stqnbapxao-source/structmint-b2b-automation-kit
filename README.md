@@ -11,7 +11,7 @@ Production-ready **`n8n` & `Make` automation templates**, **Zero-PII JSONL sampl
 
 ---
 
-## Live Right Now — Flagship Remote Jobs Watch & High-Ticket B2B Extractors
+## Store availability — Flagship Remote Jobs Watch & High-Ticket B2B Extractors
 
 | # | Extractor | Best Used For | Transparent PPE Rate | Status & Samples |
 |---|---|---|---|---|
@@ -67,7 +67,7 @@ Import any `.json` file inside [`workflows/n8n/`](./workflows/n8n/) via **n8n ->
 6. [`06-sec-form-d-to-ats-hiring-radar.json`](./workflows/n8n/06-sec-form-d-to-ats-hiring-radar.json) — **SEC Form D Offerings -> Verified Ashby & Lever Hiring Signals**.
 
 ### Activates Dec 5, 17:30 ICT (`remote-jobs-watch-aggregator` & `corporate-entity-graph-lookup`)
-- **n8n:** [`08-remote-jobs-watch-only-new-alerts.json`](./workflows/n8n/08-remote-jobs-watch-only-new-alerts.json) — **Hourly Remote Jobs Watch (`onlyNew: true`)** across **Jobicy, Remote OK & We Work Remotely** with zero-duplicate alerting and built-in source attribution.
+- **n8n:** [`08-remote-jobs-watch-only-new-alerts.json`](./workflows/n8n/08-remote-jobs-watch-only-new-alerts.json) — **Hourly Remote Jobs Watch (`onlyNew: true`)** across **Jobicy, Remote OK & We Work Remotely** with built-in source attribution. Watch mode suppresses previously delivered IDs across sequential runs of the same watch (90-day / 15,000-ID / 1.8 MB retention).
 - **Make:** [`workflows/make/remote-jobs-watch-only-new-make-blueprint.json`](./workflows/make/remote-jobs-watch-only-new-make-blueprint.json) + [3-Minute Setup Guide](./workflows/make/README.md) — **Hourly Remote Jobs Watch (`onlyNew: true`)** with empty-run suppression and formatted alert variables.
 - **n8n:** [`07-eu-ted-procurement-and-lei-vendor-audit.json`](./workflows/n8n/07-eu-ted-procurement-and-lei-vendor-audit.json) — **EU TED (`CC BY 4.0`) + GLEIF LEI (`CC0`) + Local ISO-17442 MOD-97 Checksum + Historical Entity Graph Lookup**.
 
