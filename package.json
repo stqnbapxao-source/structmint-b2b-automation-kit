@@ -1,7 +1,7 @@
 {
   "name": "@structmint/b2b-automation-kit",
-  "version": "1.1.0",
-  "description": "Zero-PII B2B Hiring, Procurement, SEC EDGAR, and Data Hygiene SDK + n8n Workflows + Live MCP Configs for StructMint on Apify",
+  "version": "1.2.0",
+  "description": "Zero-PII Remote Jobs Watch, B2B Hiring, Procurement, SEC EDGAR, and Data Hygiene SDK + n8n/Make Workflows + Live MCP Configs for StructMint on Apify",
   "type": "module",
   "main": "./dist/StructMintClient.js",
   "types": "./dist/StructMintClient.d.ts",

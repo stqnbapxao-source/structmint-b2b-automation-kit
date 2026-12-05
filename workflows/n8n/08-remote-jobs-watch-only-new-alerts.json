@@ -1,0 +1,168 @@
+{
+  "name": "StructMint 08 — Hourly Remote Jobs Watch (Only-New Alerts · Jobicy + Remote OK + We Work Remotely)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Remote Jobs Watch — Only-New Alerts (Zero Duplicate Noise)\n\nPolls **Jobicy**, **Remote OK**, and **We Work Remotely** via [`structmint/remote-jobs-watch-aggregator`](https://apify.com/structmint/remote-jobs-watch-aggregator) using server-side **Watch Mode** (`onlyNew: true`).\n\n### Quick Setup\n1. Set the `APIFY_API_TOKEN` environment variable (or switch the HTTP Request node to Header Auth with `Authorization: Bearer <token>`).\n2. Edit **Watch Config** to set your `keywords`, `remoteEligibility` (`worldwide`, `us-remote`, `eu-remote`, `uk-remote`, `americas`, `emea`, `apac`), and a stable `watchStateKey`.\n3. Connect the final node (**Format Alert Digest**) to Slack, Discord, Telegram, Email, or Google Sheets.\n\n### Pricing & Cadence\n- **Schedule:** Every 1 hour (respects Jobicy's max 1/hr guidance).\n- **Cost guard:** Built-in `?maxTotalChargeUsd=0.05` cap (`$0.00005` run start + `$0.0009–$0.0012` per newly delivered job; empty Watch runs emit `0` listing events).\n- **Attribution:** Every alert keeps `sourceAttribution` and `canonicalJobUrl`.",
+        "height": 420,
+        "width": 360,
+        "color": 4
+      },
+      "id": "setup-sticky-note",
+      "name": "Setup & Attribution Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [60, 140]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "hourly-schedule-trigger",
+      "name": "Every Hour (Watch Schedule)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"sources\": [\"jobicy\", \"remoteok\", \"weworkremotely\"],\n  \"keywords\": [\"software engineer\", \"backend\", \"fullstack\"],\n  \"remoteEligibility\": [\"worldwide\", \"eu-remote\", \"us-remote\"],\n  \"onlyNew\": true,\n  \"watchStateKey\": \"remote-engineering-watch\",\n  \"maxJobs\": 25,\n  \"maxPagesPerSource\": 1\n}",
+        "options": {}
+      },
+      "id": "watch-config",
+      "name": "1. Configure Watch Filters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/structmint~remote-jobs-watch-aggregator/run-sync-get-dataset-items?maxTotalChargeUsd=0.05",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": false
+            }
+          }
+        }
+      },
+      "id": "fetch-only-new-jobs",
+      "name": "2. Run Remote Jobs Watch (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-job-id",
+              "leftValue": "={{ $json.jobId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "skip-empty-runs",
+      "name": "3. Skip Empty Watch Runs",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1180, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const jobs = $input.all().map(i => i.json).filter(j => j && j.jobId);\nif (!jobs.length) return [];\n\nconst lines = jobs.map((job, idx) => {\n  const salary = job.salaryMinUsd || job.salaryMaxUsd\n    ? `$${Math.round((job.salaryMinUsd ?? job.salaryMaxUsd) / 1000)}k` + (job.salaryMaxUsd && job.salaryMaxUsd !== job.salaryMinUsd ? `–$${Math.round(job.salaryMaxUsd / 1000)}k/yr` : '/yr')\n    : 'Salary not disclosed';\n  const region = job.remoteEligibility || 'unspecified';\n  const source = job.sourceAttribution || job.sourceName || job.sourceBoard;\n  return `${idx + 1}. **${job.title}** — ${job.companyName} (${region} · ${salary})\\n   Source: ${source} · ${job.canonicalJobUrl}`;\n});\n\nconst byBoard = jobs.reduce((acc, j) => {\n  const key = j.sourceAttribution || j.sourceBoard || 'unknown';\n  acc[key] = (acc[key] || 0) + 1;\n  return acc;\n}, {});\n\nreturn [\n  {\n    json: {\n      newJobsCount: jobs.length,\n      bySource: byBoard,\n      generatedAt: new Date().toISOString(),\n      digestMarkdown: `### ${jobs.length} New Remote Jobs Found\\n\\n${lines.join('\\n\\n')}`,\n      jobs\n    }\n  }\n];"
+      },
+      "id": "format-alert-digest",
+      "name": "4. Format Attributed Alert Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1420, 240]
+    }
+  ],
+  "connections": {
+    "Every Hour (Watch Schedule)": {
+      "main": [
+        [
+          {
+            "node": "1. Configure Watch Filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Configure Watch Filters": {
+      "main": [
+        [
+          {
+            "node": "2. Run Remote Jobs Watch (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Run Remote Jobs Watch (Apify)": {
+      "main": [
+        [
+          {
+            "node": "3. Skip Empty Watch Runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Skip Empty Watch Runs": {
+      "main": [
+        [
+          {
+            "node": "4. Format Attributed Alert Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

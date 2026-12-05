@@ -1,0 +1,116 @@
+{
+  "name": "StructMint — Hourly Remote Jobs Watch (Only-New Alerts)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/structmint~remote-jobs-watch-aggregator/run-sync-get-dataset-items?maxTotalChargeUsd=0.05",
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer YOUR_APIFY_API_TOKEN"
+          },
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\"sources\":[\"jobicy\",\"remoteok\",\"weworkremotely\"],\"keywords\":[\"software engineer\",\"backend\"],\"remoteEligibility\":[\"worldwide\",\"eu-remote\",\"us-remote\"],\"onlyNew\":true,\"watchStateKey\":\"make-remote-eng-watch\",\"maxJobs\":25,\"maxPagesPerSource\":1}",
+        "parseResponse": true,
+        "timeout": 90
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "notes": "Calls StructMint Remote Jobs Watch & Aggregator in server-side Watch Mode (onlyNew: true). Replace YOUR_APIFY_API_TOKEN with a Make connection or secret variable. Schedule this scenario hourly (never faster than 1/hour to respect Jobicy guidelines)."
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{1.data}}"
+      },
+      "filter": {
+        "name": "Only proceed when new jobs exist",
+        "conditions": [
+          [
+            {
+              "a": "{{length(1.data)}}",
+              "b": "0",
+              "o": "number:greater"
+            }
+          ]
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 320,
+          "y": 0
+        },
+        "notes": "Iterates over each newly discovered remote job row returned by Apify. Empty Watch runs stop here with zero downstream messages."
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "alertLine",
+            "value": "{{2.title}} — {{2.companyName}} ({{2.remoteEligibility}}) | Salary USD: {{if(2.salaryMinUsd; 2.salaryMinUsd + \"–\" + 2.salaryMaxUsd; \"Not disclosed\")}} | Source: {{2.sourceAttribution}} | {{2.canonicalJobUrl}}"
+          },
+          {
+            "name": "sourceAttribution",
+            "value": "{{2.sourceAttribution}}"
+          },
+          {
+            "name": "canonicalJobUrl",
+            "value": "{{2.canonicalJobUrl}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 640,
+          "y": 0
+        },
+        "notes": "Connect Slack, Discord, Telegram, Email, Notion, or Airtable right after this module using {{3.alertLine}} while preserving sourceAttribution and canonicalJobUrl."
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": true,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * Zero-dependency typed client invoking all 16 StructMint Actors via Apify REST API v2.
+ * Zero-dependency typed client invoking all 17 StructMint Actors via Apify REST API v2.
  */
 export class StructMintClient {
     apiToken;
@@ -113,6 +113,16 @@ export class StructMintClient {
             }
         }
         return { runId, status: run.status, items, output };
+    }
+    /**
+     * Aggregates live remote jobs from Jobicy, Remote OK & We Work Remotely with USD salary bounds,
+     * geo eligibility buckets, and optional server-side `onlyNew` Watch Mode (`$0.00005` start + `$0.90–$1.20 / 1k`).
+     */
+    watchRemoteJobs(input = {}, options) {
+        return this.runWithOutput("remote-jobs-watch-aggregator", input, {
+            memoryMbytes: 512,
+            ...options,
+        });
     }
     /** Extracts public Lever ATS job postings, remote velocity, and engineering share ($0 start). */
     extractLeverJobs(input, options) {

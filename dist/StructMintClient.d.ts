@@ -1,7 +1,7 @@
 /**
  * Supported StructMint Actor slugs published (or staged) on Apify Store.
  */
-export type StructMintActorSlug = "lever-jobs-hiring-velocity-extractor" | "ashby-jobs-compensation-tiers-extractor" | "greenhouse-jobs-department-signals-api" | "shopify-app-store-delta-tracker" | "sec-edgar-corporate-form-d-extractor" | "corporate-entity-graph-lookup" | "b2b-email-dns-deliverability-verifier" | "dataset-lead-dedupe-normalizer" | "structured-document-invoice-extractor" | "phone-e164-region-validator" | "rss-podcast-appstore-feed-json" | "domain-rdap-dns-ssl-auditor" | "tech-stack-security-header-detector" | "url-redirect-broken-link-utm-auditor" | "jsonld-opengraph-seo-schema-auditor" | "iban-vat-bic-tax-id-validator";
+export type StructMintActorSlug = "remote-jobs-watch-aggregator" | "lever-jobs-hiring-velocity-extractor" | "ashby-jobs-compensation-tiers-extractor" | "greenhouse-jobs-department-signals-api" | "shopify-app-store-delta-tracker" | "sec-edgar-corporate-form-d-extractor" | "corporate-entity-graph-lookup" | "b2b-email-dns-deliverability-verifier" | "dataset-lead-dedupe-normalizer" | "structured-document-invoice-extractor" | "phone-e164-region-validator" | "rss-podcast-appstore-feed-json" | "domain-rdap-dns-ssl-auditor" | "tech-stack-security-header-detector" | "url-redirect-broken-link-utm-auditor" | "jsonld-opengraph-seo-schema-auditor" | "iban-vat-bic-tax-id-validator";
 /** Optional per-run execution & spend protection parameters. */
 export interface StructMintRunOptions {
     /** Hard Apify platform cap (`?maxTotalChargeUsd=...`) guarding against unexpected spend. */
@@ -12,7 +12,7 @@ export interface StructMintRunOptions {
     memoryMbytes?: number;
 }
 /**
- * Zero-dependency typed client invoking all 16 StructMint Actors via Apify REST API v2.
+ * Zero-dependency typed client invoking all 17 StructMint Actors via Apify REST API v2.
  */
 export declare class StructMintClient {
     private readonly apiToken;
@@ -47,6 +47,25 @@ export declare class StructMintClient {
         status: string;
         items: TItem[];
         output: TOutput | null;
+    }>;
+    /**
+     * Aggregates live remote jobs from Jobicy, Remote OK & We Work Remotely with USD salary bounds,
+     * geo eligibility buckets, and optional server-side `onlyNew` Watch Mode (`$0.00005` start + `$0.90–$1.20 / 1k`).
+     */
+    watchRemoteJobs(input?: {
+        sources?: Array<"jobicy" | "remoteok" | "weworkremotely">;
+        keywords?: string[];
+        remoteEligibility?: Array<"worldwide" | "us-remote" | "eu-remote" | "uk-remote" | "americas" | "emea" | "apac" | "other">;
+        wwrCategories?: Array<"programming" | "back-end" | "front-end" | "full-stack" | "devops-sysadmin" | "product" | "design" | "customer-support" | "sales-marketing">;
+        onlyNew?: boolean;
+        watchStateKey?: string;
+        maxJobs?: number;
+        maxPagesPerSource?: number;
+    }, options?: StructMintRunOptions): Promise<{
+        runId: string;
+        status: string;
+        items: Record<string, unknown>[];
+        output: Record<string, unknown> | null;
     }>;
     /** Extracts public Lever ATS job postings, remote velocity, and engineering share ($0 start). */
     extractLeverJobs(input: {

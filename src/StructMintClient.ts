@@ -2,6 +2,7 @@
  * Supported StructMint Actor slugs published (or staged) on Apify Store.
  */
 export type StructMintActorSlug =
+	| "remote-jobs-watch-aggregator"
 	| "lever-jobs-hiring-velocity-extractor"
 	| "ashby-jobs-compensation-tiers-extractor"
 	| "greenhouse-jobs-department-signals-api"
@@ -30,7 +31,7 @@ export interface StructMintRunOptions {
 }
 
 /**
- * Zero-dependency typed client invoking all 16 StructMint Actors via Apify REST API v2.
+ * Zero-dependency typed client invoking all 17 StructMint Actors via Apify REST API v2.
  */
 export class StructMintClient {
 	private readonly apiToken: string;
@@ -169,6 +170,29 @@ export class StructMintClient {
 		}
 
 		return { runId, status: run.status, items, output };
+	}
+
+	/**
+	 * Aggregates live remote jobs from Jobicy, Remote OK & We Work Remotely with USD salary bounds,
+	 * geo eligibility buckets, and optional server-side `onlyNew` Watch Mode (`$0.00005` start + `$0.90–$1.20 / 1k`).
+	 */
+	public watchRemoteJobs(
+		input: {
+			sources?: Array<"jobicy" | "remoteok" | "weworkremotely">;
+			keywords?: string[];
+			remoteEligibility?: Array<"worldwide" | "us-remote" | "eu-remote" | "uk-remote" | "americas" | "emea" | "apac" | "other">;
+			wwrCategories?: Array<"programming" | "back-end" | "front-end" | "full-stack" | "devops-sysadmin" | "product" | "design" | "customer-support" | "sales-marketing">;
+			onlyNew?: boolean;
+			watchStateKey?: string;
+			maxJobs?: number;
+			maxPagesPerSource?: number;
+		} = {},
+		options?: StructMintRunOptions,
+	) {
+		return this.runWithOutput("remote-jobs-watch-aggregator", input, {
+			memoryMbytes: 512,
+			...options,
+		});
 	}
 
 	/** Extracts public Lever ATS job postings, remote velocity, and engineering share ($0 start). */
