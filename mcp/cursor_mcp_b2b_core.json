@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "structmint-b2b-core": {
-      "url": "https://mcp.apify.com?actors=structmint/lever-jobs-hiring-velocity-extractor,structmint/ashby-jobs-compensation-tiers-extractor,structmint/greenhouse-jobs-department-signals-api,structmint/shopify-app-store-delta-tracker,structmint/sec-edgar-corporate-form-d-extractor",
+      "url": "https://mcp.apify.com?actors=structmint/remote-jobs-watch-aggregator,structmint/lever-jobs-hiring-velocity-extractor,structmint/ashby-jobs-compensation-tiers-extractor,structmint/greenhouse-jobs-department-signals-api,structmint/shopify-app-store-delta-tracker,structmint/sec-edgar-corporate-form-d-extractor,structmint/corporate-entity-graph-lookup",
       "headers": {
         "Authorization": "Bearer YOUR_APIFY_TOKEN"
       }

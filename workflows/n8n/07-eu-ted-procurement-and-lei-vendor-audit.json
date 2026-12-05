@@ -96,7 +96,7 @@
         "jsonBody": "={{ { recordTypes: ['eu_ted_notice', 'gleif_entity'], buyerCountry: ['DE', 'FR'], cpvCodes: ['72'], onlyKnownWinners: true, maxResults: 25 } }}"
       },
       "id": "corporate-entity-graph-lookup",
-      "name": "5. Enrich Historical Awards via Corporate Entity Graph Lookup (Launching Dec 5, 17:30 ICT)",
+      "name": "5. Enrich Historical Awards via Corporate Entity Graph Lookup",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [1500, 300]
@@ -112,7 +112,7 @@
     "2. Guard Winner Roles, Currencies & CC BY 4.0 Attribution": {
       "main": [[
         { "node": "3. Resolve Supplier LEI via GLEIF Public API", "type": "main", "index": 0 },
-        { "node": "5. Enrich Historical Awards via Corporate Entity Graph Lookup (Launching Dec 5, 17:30 ICT)", "type": "main", "index": 0 }
+        { "node": "5. Enrich Historical Awards via Corporate Entity Graph Lookup", "type": "main", "index": 0 }
       ]]
     },
     "3. Resolve Supplier LEI via GLEIF Public API": {
