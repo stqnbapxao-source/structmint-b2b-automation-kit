@@ -1,0 +1,137 @@
+{
+  "name": "10 - Bulk File & Dataset Media Downloader to WebP + Cloudflare R2 / AWS S3 (Only New)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "schedule-media-sync",
+      "name": "Daily Media Sync (07:30)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "media-urls",
+              "name": "sampleUrls",
+              "value": "={{ ['https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/pdf-structured-tables-watch.png', 'https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf'] }}",
+              "type": "array"
+            },
+            {
+              "id": "watch-key",
+              "name": "watchStateKey",
+              "value": "daily-catalog-media-sync",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "set-sync-config",
+      "name": "Media Source Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/structmint~bulk-file-media-downloader/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urls: $json.sampleUrls, concurrency: 6, optimizeImages: true, imageFormat: 'webp', imageQuality: 82, maxWidth: 1600, stripMetadata: true, storeInKvs: true, createZipArchive: true, deduplicateByHash: true, watchMode: true, onlyNew: true, watchStateKey: $json.watchStateKey }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "apify-bulk-downloader",
+      "name": "Download, Optimize WebP & Archive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "only-downloaded",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "downloaded",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "filter-new-assets",
+      "name": "Only Newly Downloaded Assets",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nreturn [{ json: {\n  filename: item.filename,\n  mimeType: item.mimeType,\n  originalBytes: item.originalBytes,\n  finalBytes: item.finalBytes,\n  bytesSaved: item.bytesSaved,\n  sha256: item.sha256,\n  targetUrl: item.cloudUrl || item.kvsUrl,\n  sourceUrl: item.sourceUrl\n} }];"
+      },
+      "id": "format-manifest",
+      "name": "Prepare Asset Manifest Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1140, 240]
+    }
+  ],
+  "connections": {
+    "Daily Media Sync (07:30)": {
+      "main": [[{ "node": "Media Source Config", "type": "main", "index": 0 }]]
+    },
+    "Media Source Config": {
+      "main": [[{ "node": "Download, Optimize WebP & Archive", "type": "main", "index": 0 }]]
+    },
+    "Download, Optimize WebP & Archive": {
+      "main": [[{ "node": "Only Newly Downloaded Assets", "type": "main", "index": 0 }]]
+    },
+    "Only Newly Downloaded Assets": {
+      "main": [[{ "node": "Prepare Asset Manifest Row", "type": "main", "index": 0 }], []]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
