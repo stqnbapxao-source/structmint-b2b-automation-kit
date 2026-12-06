@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>StructMint Automation Briefing Sample Feed</title>
+    <link>https://github.com/stqnbapxao-source/structmint-b2b-automation-kit</link>
+    <description>Public copyright-free sample podcast RSS feed for verifying audio transcription, SRT/VTT subtitles, and watch-mode episode deduplication.</description>
+    <language>en-us</language>
+    <item>
+      <title>Episode 1: Benchmarking Structured Audio Transcription Pipelines</title>
+      <guid isPermaLink="false">structmint-sample-ep-001</guid>
+      <pubDate>Sun, 06 Dec 2026 02:00:00 GMT</pubDate>
+      <itunes:duration>00:00:11</itunes:duration>
+      <description>Short sample episode demonstrating timestamped transcript extraction, SRT/VTT caption export, and token-bounded RAG chunking.</description>
+      <enclosure url="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-clip.mp3" length="72000" type="audio/mpeg" />
+    </item>
+  </channel>
+</rss>
