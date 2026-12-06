@@ -1,0 +1,16 @@
+.git
+.DS_Store
+node_modules
+**/node_modules
+packages/mcp-server/dist
+packages/mcp-server/dist-test
+assets
+samples
+workflows
+benchmarks
+docs
+dist
+src
+mcp
+*.log
+.env

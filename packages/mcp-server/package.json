@@ -1,0 +1,49 @@
+{
+  "name": "@structmint/mcp-server",
+  "version": "1.0.0",
+  "description": "MIT open-source stdio MCP server bridging Claude Desktop, Cursor, VS Code, and Glama MCP Inspector to 5 StructMint Apify data, media, audio, PDF, and Google Sheets automation Actors with built-in maxTotalChargeUsd spend guards.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "structmint-mcp-server": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit.git",
+    "directory": "packages/mcp-server"
+  },
+  "homepage": "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#readme",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "apify",
+    "structmint",
+    "pdf-tables",
+    "whisper-transcription",
+    "bulk-media-downloader",
+    "dataset-deduplication",
+    "google-sheets"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/index.js",
+    "test": "npm run build && tsc -p tsconfig.test.json && node --test dist-test/test/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.2"
+  }
+}

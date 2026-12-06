@@ -8,7 +8,7 @@
 
 > **Official-Feed Remote Jobs Watch Mode (`onlyNew: true`) · Zero Personal PII · Transparent Pay-Per-Event Pricing · Built-in `?maxTotalChargeUsd` Guards**
 
-Production-ready **`n8n` & `Make` automation templates**, **Zero-PII JSONL sample datasets**, **live-verified Claude Desktop & Cursor MCP configs**, and a **compiled TypeScript SDK** (`@structmint/b2b-automation-kit`) for [**apify.com/structmint**](https://apify.com/structmint).
+Production-ready **MIT open-source stdio MCP server** (`packages/mcp-server/` + root `Dockerfile` + `glama.json`), **`n8n` & `Make` automation templates**, **Zero-PII JSONL sample datasets**, **live-verified Claude Desktop & Cursor MCP configs**, and a **compiled TypeScript SDK** (`@structmint/b2b-automation-kit`) for [**apify.com/structmint**](https://apify.com/structmint).
 
 ---
 
@@ -72,6 +72,93 @@ The following 5 specialized technical utilities are currently held in staging wh
 - `domain-rdap-dns-ssl-auditor`, `tech-stack-security-header-detector`, `url-redirect-broken-link-utm-auditor`, `jsonld-opengraph-seo-schema-auditor`, `iban-vat-bic-tax-id-validator`.
 
 </details>
+
+---
+
+## Installable MCP Server (Claude Desktop, Cursor, VS Code & Glama Inspector)
+
+Run StructMint locally as a lightweight **MIT open-source stdio MCP server** ([`packages/mcp-server/`](./packages/mcp-server/), root [`Dockerfile`](./Dockerfile), and [`glama.json`](./glama.json)) built on `@modelcontextprotocol/sdk`. It exposes **5 high-intent StructMint Apify tools** with transparent pay-per-event cost hints, built-in `?maxTotalChargeUsd` spend guards, and clean unauthenticated `initialize` + `tools/list` inspection (never crashes when `APIFY_TOKEN` is unset):
+
+| MCP Tool | StructMint Apify Actor | Default `maxTotalChargeUsd` |
+|---|---|---|
+| `structmint_bulk_media_download` | [`structmint/bulk-file-media-downloader`](https://apify.com/structmint/bulk-file-media-downloader) — bulk download images/PDFs to WebP/AVIF, ZIP, S3, or Cloudflare R2 | `$0.25` |
+| `structmint_dedupe_merge_dataset` | [`structmint/dataset-lead-dedupe-normalizer`](https://apify.com/structmint/dataset-lead-dedupe-normalizer) — merge & deduplicate Apify datasets/CSV/JSON and export `.xlsx`/`.csv` | `$0.25` |
+| `structmint_transcribe_audio_podcast` | [`structmint/audio-podcast-transcriber`](https://apify.com/structmint/audio-podcast-transcriber) — transcribe audio/video/Podcast RSS to text, SRT/VTT, Markdown & RAG chunks | `$0.25` |
+| `structmint_extract_diff_pdf_tables` | [`structmint/pdf-structured-tables-watch`](https://apify.com/structmint/pdf-structured-tables-watch) — extract & diff structured PDF tables (including rotated Form XObjects) | `$0.15` |
+| `structmint_sync_google_sheets` | [`structmint/google-sheets-dataset-sync`](https://apify.com/structmint/google-sheets-dataset-sync) — sync, import & upsert Apify Datasets with Google Sheets | `$0.15` |
+
+### Try Online on Glama MCP Directory & Inspector
+
+Visit the StructMint MCP listing on Glama ([`glama.ai/mcp/servers/@stqnbapxao-source/structmint-b2b-automation-kit`](https://glama.ai/mcp/servers/@stqnbapxao-source/structmint-b2b-automation-kit) · hosted connector badge: [`glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp`](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp)) so you can try the server before installing it locally:
+
+- browse the server's tools and check its quality score
+- test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
+
+### Option A — Local Node.js / `npx` (Claude Desktop, Cursor & VS Code)
+
+Clone once and compile the stdio bridge (Node.js 20+ / 22 LTS):
+
+```bash
+git clone https://github.com/stqnbapxao-source/structmint-b2b-automation-kit.git
+cd structmint-b2b-automation-kit/packages/mcp-server
+npm ci && npm run build
+```
+
+Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor/mcp.json`) — for **VS Code** (`.vscode/mcp.json`), replace the top-level `"mcpServers"` key with `"servers"` and add `"type": "stdio"`. Replace `YOUR_APIFY_TOKEN` and override `maxTotalChargeUsd` per tool call whenever you want a tighter or higher spend guard:
+
+```json
+{
+  "mcpServers": {
+    "structmint": {
+      "command": "npx",
+      "args": [
+        "--no-install",
+        "--prefix",
+        "/ABSOLUTE/PATH/TO/structmint-b2b-automation-kit/packages/mcp-server",
+        "structmint-mcp-server"
+      ],
+      "env": {
+        "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
+      }
+    }
+  }
+}
+```
+
+*(You can also run `"command": "node"` with `"args": ["/ABSOLUTE/PATH/TO/structmint-b2b-automation-kit/packages/mcp-server/dist/index.js"]`.)*
+
+### Option B — Docker (Zero Local Node Setup)
+
+Build the root multi-stage Node 22 slim image once:
+
+```bash
+docker build -t structmint-mcp-server https://github.com/stqnbapxao-source/structmint-b2b-automation-kit.git#main
+```
+
+Then configure your MCP client:
+
+```json
+{
+  "mcpServers": {
+    "structmint": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "-e",
+        "APIFY_TOKEN",
+        "structmint-mcp-server"
+      ],
+      "env": {
+        "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
+      }
+    }
+  }
+}
+```
+
+> **Spend Guard Note:** Every tool call automatically attaches `?maxTotalChargeUsd=<cap>` (`0.25` for media/dedupe/audio, `0.15` for PDF tables/Google Sheets) to Apify's `/v2/acts/structmint~<slug>/run-sync-get-dataset-items` endpoint and can be overridden per call via the `maxTotalChargeUsd` input parameter.
 
 ---
 

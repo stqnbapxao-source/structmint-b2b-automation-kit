@@ -1,0 +1,25 @@
+FROM node:22-slim AS builder
+
+WORKDIR /app/packages/mcp-server
+
+COPY packages/mcp-server/package.json packages/mcp-server/package-lock.json ./
+RUN npm ci
+
+COPY packages/mcp-server/tsconfig.json ./
+COPY packages/mcp-server/src ./src
+RUN npm run build
+
+FROM node:22-slim AS runtime
+
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY packages/mcp-server/package.json packages/mcp-server/package-lock.json ./packages/mcp-server/
+RUN npm --prefix /app/packages/mcp-server ci --omit=dev && npm cache clean --force
+
+COPY --from=builder /app/packages/mcp-server/dist ./packages/mcp-server/dist
+RUN chown -R node:node /app
+
+USER node
+
+CMD ["node", "packages/mcp-server/dist/index.js"]
