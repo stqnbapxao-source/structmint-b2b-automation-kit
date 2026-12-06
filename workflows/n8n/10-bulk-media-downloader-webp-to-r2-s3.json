@@ -105,7 +105,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first().json;\nreturn [{ json: {\n  filename: item.filename,\n  mimeType: item.mimeType,\n  originalBytes: item.originalBytes,\n  finalBytes: item.finalBytes,\n  bytesSaved: item.bytesSaved,\n  sha256: item.sha256,\n  targetUrl: item.cloudUrl || item.kvsUrl,\n  sourceUrl: item.sourceUrl\n} }];"
+        "jsCode": "const output = [];\nfor (const entry of $input.all()) {\n  const item = entry.json || {};\n  output.push({\n    json: {\n      filename: item.filename,\n      mimeType: item.mimeType,\n      originalBytes: item.originalBytes,\n      finalBytes: item.finalBytes,\n      bytesSaved: item.bytesSaved,\n      sha256: item.sha256,\n      targetUrl: item.cloudUrl || item.kvsUrl,\n      zipArchiveUrl: item.zipArchiveUrl || null,\n      sourceUrl: item.sourceUrl\n    }\n  });\n}\nreturn output;"
       },
       "id": "format-manifest",
       "name": "Prepare Asset Manifest Row",
