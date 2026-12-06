@@ -1,0 +1,188 @@
+identity:
+  name: transcribe_audio_podcast
+  author: structmint
+  label:
+    en_US: Audio & Podcast Transcriber
+description:
+  human:
+    en_US: Transcribe public audio/video URLs, Podcast RSS 2.0/Atom feeds, or Apify Dataset media URLs to plain text, SRT/VTT captions, timestamped Markdown, and token-bounded RAG chunks using local Whisper INT8 CPU or BYOK (Groq, OpenAI, Deepgram).
+  llm: Transcribe audio files, video files, voice notes, or Podcast RSS feeds into text, SRT/VTT subtitles, Markdown transcripts, and RAG chunks using StructMint's audio-podcast-transcriber Apify Actor. Supply media_urls, rss_feed_urls, and/or source_dataset_id.
+parameters:
+  - name: media_urls
+    type: string
+    required: false
+    label:
+      en_US: Audio / Video URLs (One Per Line)
+    human_description:
+      en_US: Public HTTP/HTTPS audio or video URLs (MP3, MP4, WAV, M4A, OGG/Opus, WebM, FLAC, AAC), one per line (for example https://example.com/episode.mp3).
+    llm_description: Newline-separated public HTTP/HTTPS audio or video URLs to transcribe.
+    form: llm
+  - name: rss_feed_urls
+    type: string
+    required: false
+    label:
+      en_US: Podcast RSS / Atom Feed URLs
+    human_description:
+      en_US: Optional newline-separated public Podcast RSS 2.0 or Atom feed URLs (for example https://example.com/podcast.xml).
+    llm_description: Newline-separated Podcast RSS or Atom feed URLs to fetch and transcribe newest episodes from.
+    form: llm
+  - name: source_dataset_id
+    type: string
+    required: false
+    label:
+      en_US: Source Apify Dataset ID
+    human_description:
+      en_US: Optional Apify Dataset ID containing audio or video URLs to transcribe.
+    form: form
+  - name: max_episodes_per_feed
+    type: number
+    required: false
+    default: 3
+    label:
+      en_US: Max Episodes Per Feed
+    human_description:
+      en_US: Maximum number of newest episodes to transcribe per Podcast RSS feed (1 to 50).
+    form: form
+  - name: model_size
+    type: select
+    required: false
+    default: base
+    options:
+      - value: tiny
+        label:
+          en_US: Tiny (Fastest Local Whisper)
+      - value: base
+        label:
+          en_US: Base (Balanced Local Whisper)
+      - value: small
+        label:
+          en_US: Small (High Accuracy Multilingual)
+    label:
+      en_US: Local Whisper Model
+    human_description:
+      en_US: Built-in local INT8 CPU Whisper model used when BYOK Provider is set to none.
+    form: form
+  - name: byok_provider
+    type: select
+    required: false
+    default: none
+    options:
+      - value: none
+        label:
+          en_US: None (Built-in Local Whisper)
+      - value: groq
+        label:
+          en_US: Groq (BYOK)
+      - value: openai
+        label:
+          en_US: OpenAI (BYOK)
+      - value: deepgram
+        label:
+          en_US: Deepgram (BYOK)
+    label:
+      en_US: BYOK Cloud STT Provider
+    human_description:
+      en_US: Optional Bring-Your-Own-Key cloud transcription provider with automatic >25 MB chunking and timestamp merging.
+    form: form
+  - name: byok_api_key
+    type: secret-input
+    required: false
+    label:
+      en_US: BYOK Provider API Key
+    human_description:
+      en_US: Required only when BYOK Cloud STT Provider is groq, openai, or deepgram.
+    form: form
+  - name: language
+    type: string
+    required: false
+    label:
+      en_US: Spoken Language (ISO-639-1)
+    human_description:
+      en_US: Optional two-letter language code (for example en, es, de, fr, ja). Leave blank for automatic detection.
+    form: form
+  - name: include_srt
+    type: boolean
+    required: false
+    default: true
+    label:
+      en_US: Include SRT Captions
+    human_description:
+      en_US: Include formatted SubRip (.srt) captions in each output item.
+    form: form
+  - name: include_vtt
+    type: boolean
+    required: false
+    default: true
+    label:
+      en_US: Include WebVTT Captions
+    human_description:
+      en_US: Include formatted WebVTT (.vtt) captions in each output item.
+    form: form
+  - name: include_markdown
+    type: boolean
+    required: false
+    default: true
+    label:
+      en_US: Include Timestamped Markdown
+    human_description:
+      en_US: Include clean paragraph-grouped Markdown with [MM:SS] headings.
+    form: form
+  - name: include_rag_chunks
+    type: boolean
+    required: false
+    default: true
+    label:
+      en_US: Include RAG Chunks
+    human_description:
+      en_US: Split each transcript into token-bounded overlapping chunks ready for vector search and LLM pipelines.
+    form: form
+  - name: rag_max_tokens
+    type: number
+    required: false
+    default: 300
+    label:
+      en_US: Target Max Tokens Per RAG Chunk
+    human_description:
+      en_US: Soft token ceiling per generated RAG chunk (50 to 2000).
+    form: form
+  - name: watch_mode
+    type: boolean
+    required: false
+    default: false
+    label:
+      en_US: Enable Episode Watch Mode
+    human_description:
+      en_US: Skip already-transcribed podcast episodes across scheduled runs via user-scoped Apify watch state.
+    form: form
+  - name: max_spend_usd
+    type: number
+    required: false
+    default: 0.25
+    label:
+      en_US: Max Spend Cap (USD)
+    human_description:
+      en_US: Hard USD spend limit passed to Apify maxTotalChargeUsd (0.01 to 100.00).
+    form: form
+output_schema:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        type: object
+      description: Transcript records containing text, srt, vtt, markdown, ragChunks, language, and duration metadata.
+    item_count:
+      type: integer
+      description: Number of transcribed media items returned.
+    transcript_markdown:
+      type: string
+      description: Combined Markdown or plain-text transcript across returned items for direct LLM or RAG consumption.
+    actor_slug:
+      type: string
+      description: Canonical StructMint Apify Actor identifier executed.
+    max_spend_usd:
+      type: number
+      description: USD spend cap enforced on the Apify run.
+extra:
+  python:
+    source: tools/transcribe_audio_podcast.py

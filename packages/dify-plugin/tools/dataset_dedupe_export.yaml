@@ -1,0 +1,161 @@
+identity:
+  name: dataset_dedupe_export
+  author: structmint
+  label:
+    en_US: Dataset Merge, Dedupe & Export
+description:
+  human:
+    en_US: Merge and deduplicate inline JSON records, raw CSV text, public JSON/JSONL/CSV file URLs, or multiple Apify Datasets into clean JSON output plus optional downloadable CSV and Excel (.xlsx) files.
+  llm: Merge, normalize, and deduplicate tabular or JSON datasets from inline JSON records, CSV text, public file URLs, or Apify Dataset IDs using StructMint's dataset-lead-dedupe-normalizer Actor. Supports custom dedupe keys, URL canonicalization, fuzzy record clustering, nested field flattening, and CSV/Excel exports.
+parameters:
+  - name: records_json
+    type: string
+    required: false
+    label:
+      en_US: Inline JSON Records
+    human_description:
+      en_US: Optional JSON array of objects to clean and deduplicate (for example [{"sku":"A1","url":"https://example.com/a"}]).
+    llm_description: JSON array of record objects to merge and deduplicate.
+    form: llm
+  - name: csv_text
+    type: string
+    required: false
+    label:
+      en_US: Inline CSV Text
+    human_description:
+      en_US: Optional raw RFC 4180 CSV text with a header row.
+    llm_description: Raw CSV text with header row to parse and deduplicate.
+    form: llm
+  - name: source_urls
+    type: string
+    required: false
+    label:
+      en_US: Public JSON / JSONL / CSV URLs
+    human_description:
+      en_US: Optional public HTTPS URLs (one per line) pointing to JSON arrays, NDJSON/JSONL, or CSV files.
+    llm_description: Newline-separated public HTTP/HTTPS URLs to JSON, JSONL, or CSV files.
+    form: llm
+  - name: source_dataset_ids
+    type: string
+    required: false
+    label:
+      en_US: Source Apify Dataset IDs
+    human_description:
+      en_US: Optional comma- or newline-separated Apify Dataset IDs to fetch and merge.
+    form: form
+  - name: dedupe_keys
+    type: string
+    required: false
+    label:
+      en_US: Deduplication Key Fields
+    human_description:
+      en_US: Optional comma-separated field paths (dot notation supported, for example url or email,company). Leave empty for automatic/full-row deduplication.
+    llm_description: Optional comma-separated key fields used to identify duplicate rows.
+    form: llm
+  - name: mode
+    type: select
+    required: false
+    default: auto
+    options:
+      - value: auto
+        label:
+          en_US: Auto (Universal or Smart Fuzzy)
+      - value: generic
+        label:
+          en_US: Universal Dataset Mode
+      - value: lead
+        label:
+          en_US: Smart Fuzzy Record Matching
+    label:
+      en_US: Deduplication Mode
+    human_description:
+      en_US: Selects universal custom-key deduplication or smart fuzzy matching.
+    form: form
+  - name: survivorship
+    type: select
+    required: false
+    default: most-complete
+    options:
+      - value: most-complete
+        label:
+          en_US: Most Complete (Backfill Blanks)
+      - value: first-seen
+        label:
+          en_US: First Seen
+      - value: last-seen
+        label:
+          en_US: Last Seen
+    label:
+      en_US: Duplicate Merge Rule
+    human_description:
+      en_US: Determines which duplicate row takes priority when merging columns.
+    form: form
+  - name: export_format
+    type: select
+    required: false
+    default: dataset
+    options:
+      - value: dataset
+        label:
+          en_US: JSON Dataset Only
+      - value: csv
+        label:
+          en_US: JSON + Downloadable CSV
+      - value: xlsx
+        label:
+          en_US: JSON + Downloadable Excel (.xlsx)
+      - value: both
+        label:
+          en_US: JSON + Both CSV & Excel
+    label:
+      en_US: Export Format
+    human_description:
+      en_US: Always returns JSON items; optionally also writes OUTPUT.csv and/or OUTPUT.xlsx to Apify Key-Value Store at no extra fee.
+    form: form
+  - name: flatten_nested
+    type: boolean
+    required: false
+    default: false
+    label:
+      en_US: Flatten Nested Objects
+    human_description:
+      en_US: Flatten nested JSON objects into dot-notation columns (for example pricing.currency).
+    form: form
+  - name: normalize_urls
+    type: boolean
+    required: false
+    default: true
+    label:
+      en_US: Canonicalize URLs
+    human_description:
+      en_US: Normalize scheme, www prefix, trailing slashes, and utm_* parameters when matching URL keys.
+    form: form
+  - name: max_spend_usd
+    type: number
+    required: false
+    default: 0.25
+    label:
+      en_US: Max Spend Cap (USD)
+    human_description:
+      en_US: Hard USD spend limit passed to Apify maxTotalChargeUsd (0.01 to 100.00).
+    form: form
+output_schema:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        type: object
+      description: Cleaned and deduplicated JSON records.
+    item_count:
+      type: integer
+      description: Number of deduplicated output rows.
+    actor_slug:
+      type: string
+      description: Canonical StructMint Apify Actor identifier executed.
+    max_spend_usd:
+      type: number
+      description: USD spend cap enforced on the Apify run.
+extra:
+  python:
+    source: tools/dataset_dedupe_export.py

@@ -1,0 +1,31 @@
+identity:
+  author: structmint
+  name: structmint_automation
+  label:
+    en_US: StructMint Automation
+  description:
+    en_US: Run StructMint Apify data automation workflows for bulk media downloading, dataset deduplication, audio/podcast transcription, and PDF table extraction with spend caps.
+  icon: icon.png
+  tags:
+    - productivity
+    - utilities
+    - rag
+credentials_for_provider:
+  apify_api_token:
+    type: secret-input
+    required: true
+    label:
+      en_US: Apify API Token
+    placeholder:
+      en_US: Paste your Apify API token
+    help:
+      en_US: Personal or organization API token from Apify Console (Settings -> Integrations). Free accounts include $5/month in starter usage credits.
+    url: https://console.apify.com/settings/integrations
+tools:
+  - tools/bulk_media_downloader.yaml
+  - tools/dataset_dedupe_export.yaml
+  - tools/transcribe_audio_podcast.yaml
+  - tools/extract_diff_pdf_tables.yaml
+extra:
+  python:
+    source: provider/structmint_automation.py
