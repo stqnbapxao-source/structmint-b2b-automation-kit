@@ -1,5 +1,5 @@
 {
-  "name": "StructMint 01 — B2B Lead Dedupe, Email DNS & Phone Hygiene",
+  "name": "StructMint 01 — Small Sample Smoke Test: B2B Lead Dedupe + Email DNS + Phone Hygiene (Cap $0.10, <=300 rows)",
   "nodes": [
     {
       "parameters": {},
