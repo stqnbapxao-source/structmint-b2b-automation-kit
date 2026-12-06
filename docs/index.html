@@ -128,10 +128,11 @@
         Stateless, memory-bounded automation tools built for real production edge cases — openly benchmarked against community fixtures with transparent before/after pass/fail numbers, strict SSRF protection, and built-in Watch Mode skipping at <strong>$0</strong> for unchanged inputs.
       </p>
       <div class="cta-row">
-        <a class="btn primary" href="https://apify.com/structmint/bulk-file-media-downloader">Run Bulk File &amp; Image Downloader &rarr;</a>
+        <a class="btn primary" href="https://apify.com/structmint/google-sheets-dataset-sync">Run Google Sheets Sync &rarr;</a>
+        <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader">Run Bulk File &amp; Image Downloader</a>
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer">Run Dataset Dedupe &rarr; Excel</a>
         <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber">Run Audio &amp; Podcast Whisper</a>
-        <a class="btn" href="https://apify.com/structmint">All 16 Apify Actors</a>
+        <a class="btn" href="https://apify.com/structmint">All 17+ Apify Actors</a>
       </div>
     </header>
 
@@ -140,9 +141,21 @@
       <div class="grid">
         <article class="card">
           <div>
+            <h3>Google Sheets Sync (Export, Upsert &amp; Import)</h3>
+            <p>Sync Apify Datasets to Google Sheets reliably without expiring OAuth tokens. Supports Service Account JSON, 1-click Apps Script Webhook, public Sheet import, nested JSON flattening, primary-key upsert, and 429 retry backoff.</p>
+            <div class="metric"><strong>Verified 512 MB Cloud runs:</strong> Public Sheet import (30 rows + CSV) in 3.08s; private Dataset <code>LIMITED_PERMISSIONS</code> read &amp; flatten in 1.90s. <strong>Cost guide:</strong> $0.005/sync + $0.10 per 1,000 rows; $0 on failed or unchanged rows.</div>
+          </div>
+          <div class="card-links">
+            <a href="https://apify.com/structmint/google-sheets-dataset-sync">Run on Apify &rarr;</a>
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit">MIT MCP &amp; Templates</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <div>
             <h3>Audio &amp; Podcast RSS Transcriber (Whisper + BYOK)</h3>
-            <p>Transcribe MP3/MP4/WAV/OGG audio and monitor Podcast RSS feeds incrementally into SRT, VTT, timestamped Markdown, and token-bounded RAG chunks.</p>
-            <div class="metric"><strong>Verified 59.1-min LibriVox run:</strong> 8,678 words, 691 segments, 46 RAG chunks, 755 MB peak RAM via 5-min WAV streaming. <strong>Cost guide:</strong> ~$0.40/hr local Whisper INT8 or ~$0.15/hr BYOK (Groq/OpenAI/Deepgram); set <code>maxTotalChargeUsd</code> cap per run.</div>
+            <p>Transcribe MP3/MP4/WAV/OGG audio and monitor Podcast RSS feeds incrementally into text, free SRT/VTT/Markdown files, and optional token-bounded RAG chunks.</p>
+            <div class="metric"><strong>Verified 59.1-min LibriVox run:</strong> 8,678 words, 691 segments, 755 MB peak RAM via 5-min WAV streaming. <strong>Cost guide:</strong> $0.0055/min ($0.33/hr) local Whisper INT8 or $0.0025/min ($0.15/hr) BYOK (Groq/OpenAI/Deepgram); free SRT/VTT/MD.</div>
           </div>
           <div class="card-links">
             <a href="https://apify.com/structmint/audio-podcast-transcriber">Run on Apify &rarr;</a>
@@ -153,8 +166,8 @@
         <article class="card">
           <div>
             <h3>Bulk File &amp; Image Downloader (R2, S3, ZIP &amp; WebP)</h3>
-            <p>Download files in parallel from URL lists or nested Apify Datasets, convert PNG/JPEG to WebP/AVIF with sharp, deduplicate via SHA-256, and stream straight to Cloudflare R2, AWS S3, Backblaze B2, or ZIP.</p>
-            <div class="metric"><strong>Verified 1024 MB run:</strong> 2.80s ($0.000206 compute), PNG&rarr;WebP -96.1%, streaming ARCHIVE.zip, 2/2 SHA-256 skip. <strong>Cost guide:</strong> ~$0.33 per 100 optimized images to R2/S3 (Bronze); $0 on failed or unchanged files.</div>
+            <p>Paste newline URLs or connect any private Apify Dataset via Resource Picker, convert PNG/JPEG to WebP/AVIF with sharp, deduplicate via SHA-256, and stream straight to Cloudflare R2, AWS S3, Backblaze B2, or ZIP.</p>
+            <div class="metric"><strong>Verified 1024 MB run:</strong> 1.14s private Dataset &rarr; ZIP, PNG&rarr;WebP -96.1%, cumulative 10 MiB billing. <strong>Cost guide:</strong> ~$1.81 per 1,000 files to ZIP (~$0.33 per 100 optimized images to R2/S3); $0 on failed or duplicate files.</div>
           </div>
           <div class="card-links">
             <a href="https://apify.com/structmint/bulk-file-media-downloader">Run on Apify &rarr;</a>
@@ -199,7 +212,7 @@
       <pre><code>{
   "mcpServers": {
     "structmint-media-pdf-kit": {
-      "url": "https://mcp.apify.com/?tools=structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/dataset-lead-dedupe-normalizer",
+      "url": "https://mcp.apify.com/?tools=structmint/google-sheets-dataset-sync,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/dataset-lead-dedupe-normalizer",
       "headers": {
         "Authorization": "Bearer YOUR_APIFY_API_TOKEN"
       }
