@@ -1,0 +1,135 @@
+{
+  "name": "11 - Podcast RSS & Voice-Note Whisper Transcriber to RAG Chunks & SRT (Only New)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "schedule-podcast-watch",
+      "name": "Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "rss-feed-url",
+              "name": "rssFeedUrl",
+              "value": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-feed.xml",
+              "type": "string"
+            },
+            {
+              "id": "watch-state-key",
+              "name": "watchStateKey",
+              "value": "podcast-rss-rag-pipeline",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "set-podcast-config",
+      "name": "Podcast Feed Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/structmint~audio-podcast-transcriber/run-sync-get-dataset-items?maxTotalChargeUsd=0.50",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ rssFeedUrls: [$json.rssFeedUrl], maxEpisodesPerFeed: 3, modelSize: 'base', includeSrt: true, includeVtt: true, includeMarkdown: true, includeRagChunks: true, ragMaxTokens: 300, saveFilesToKvs: true, watchMode: true, onlyNew: true, watchStateKey: $json.watchStateKey, vadFilter: true }) }}",
+        "options": {
+          "timeout": 240000
+        }
+      },
+      "id": "apify-audio-transcriber",
+      "name": "Transcribe New Podcast Episodes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "status-transcribed",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "transcribed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-new-episode",
+      "name": "Only Newly Transcribed Episodes",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ep = $input.first().json;\nconst chunks = Array.isArray(ep.ragChunks) ? ep.ragChunks : [];\nreturn chunks.map((chunk) => ({\n  json: {\n    episodeTitle: ep.title || 'Untitled Episode',\n    showTitle: ep.showTitle || '',\n    sourceUrl: ep.sourceUrl,\n    detectedLanguage: ep.detectedLanguage,\n    durationSec: ep.durationSec,\n    chunkIndex: chunk.chunkIndex,\n    startSec: chunk.startSec,\n    endSec: chunk.endSec,\n    estimatedTokens: chunk.estimatedTokens,\n    text: chunk.text,\n    srtUrl: ep.kvsArtifacts?.srtUrl || null,\n    markdownUrl: ep.kvsArtifacts?.markdownUrl || null\n  }\n}));"
+      },
+      "id": "expand-rag-chunks",
+      "name": "Expand Vector-Ready RAG Chunks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1140, 240]
+    }
+  ],
+  "connections": {
+    "Every 6 Hours": {
+      "main": [[{ "node": "Podcast Feed Config", "type": "main", "index": 0 }]]
+    },
+    "Podcast Feed Config": {
+      "main": [[{ "node": "Transcribe New Podcast Episodes", "type": "main", "index": 0 }]]
+    },
+    "Transcribe New Podcast Episodes": {
+      "main": [[{ "node": "Only Newly Transcribed Episodes", "type": "main", "index": 0 }]]
+    },
+    "Only Newly Transcribed Episodes": {
+      "main": [[{ "node": "Expand Vector-Ready RAG Chunks", "type": "main", "index": 0 }], []]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
