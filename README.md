@@ -1,6 +1,7 @@
 # StructMint B2B & Remote Jobs Automation Kit (Live Apify Storefront · `n8n` + `Make` + MCP + TypeScript SDK)
 
 [![Storefront](https://img.shields.io/badge/Apify_Store-Live_B2B_Extractors-10B981?style=flat-square)](https://apify.com/structmint)
+[![Glama MCP](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp)
 [![Samples](https://img.shields.io/badge/Samples-Zero--PII_JSONL_Bundles-0EA5E9?style=flat-square)](./samples/manifest.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
 [![External API Cost](https://img.shields.io/badge/Watch_Mode_Start-%240.00005-10B981?style=flat-square)](https://apify.com/structmint/remote-jobs-watch-aggregator)
@@ -19,8 +20,20 @@ We benchmark our Actors openly against nasty public edge cases submitted by deve
 |---|---|---|
 | **PDF Structured Tables & Watch (`v1.1`)** | **15/16 PASS** on `pdf-slice` fixtures (merged banners, 2-col order, Persian RTL `0→100%`, 120p in `214 ms / 1.44 MB` heap, scanned diff-gating) + **2/2 exact cell diffs** on swapped `(section, local_code)` PDFs (`~$0.00013` compute) | [Issue #1 — Drop tricky public PDFs](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/1) |
 | **Bulk File & Media Downloader (R2/S3/WebP)** | `2.80s` @ `1024 MB` (`$0.000206` compute), PNG→WebP `-96.1%`, streaming `ARCHIVE.zip`, `2/2` SHA-256 skip, `octet-stream` PDF fix | [Issue #2 — Drop tricky public asset URLs](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/2) |
-| **Audio & Podcast RSS Transcriber (`v1.0.4`)** | **59.1-min LibriVox stress test:** `8,678` words, `691` segments, `46` RAG chunks, `755 MB` peak RAM via 5-min WAV chunking (`$0.159` compute) + BYOK Groq/OpenAI/Deepgram | [Issue #3 — Drop tricky public RSS / audio](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/3) |
+| **Audio & Podcast Transcriber (`v1.0.5`)** | **59.1-min LibriVox stress test:** `8,678` words, `691` segments, `46` RAG chunks, `755 MB` peak RAM via 5-min WAV chunking (`$0.159` compute) + BYOK Groq/OpenAI/Deepgram + native `LIMITED_PERMISSIONS` Dataset `Add integration` | [Issue #3 — Drop tricky public RSS / audio](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/3) |
 | **Lead / List Deduplicator & Normalizer** | **10,000 raw rows → 6,000 clean rows** + `OUTPUT.csv` (613 KB) + native `OUTPUT.xlsx` (177 KB) in **`2.82s` @ `18 MB` RAM** (`$0.030` compute) | [Issue #4 — Drop messy synthetic CSV/Excel](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/4) |
+
+---
+
+## Native Apify `Add integration` (`LIMITED_PERMISSIONS`) & Transparent Batch Cost Guide
+
+Wire all 3 flagship StructMint post-processing Actors directly after any upstream Apify scraper via **Integrations → Add integration** with **zero glue code and zero manual token pasting**. Each Actor declares Apify's native **Dataset Resource Picker** (`resourceType: "dataset"`, `resourcePermissions: ["READ"]`) under `LIMITED_PERMISSIONS` plus automatic `payload.resource.defaultDatasetId` webhook fallback:
+
+| Flagship Post-Processing Actor | Native `Add integration` Input (`READ`-Only) | Transparent Per-Batch Cost Guide |
+|---|---|---|
+| **[Bulk File & Image Downloader](https://apify.com/structmint/bulk-file-media-downloader)** (`bulk-file-media-downloader`) | `sourceDatasetId` (`{{resource.defaultDatasetId}}`) + `urlFieldPaths` | **`~$0.33 / 100 WebP images to S3/R2`** (`$0` on failed or SHA-256 unchanged files) |
+| **[Dataset Deduplicator & CSV/Excel Exporter](https://apify.com/structmint/dataset-lead-dedupe-normalizer)** (`dataset-lead-dedupe-normalizer`) | `sourceDatasetId` / `sourceDatasetIds` (`{{resource.defaultDatasetId}}`) | **`$1.80 / 6,000 clean deduped rows`** (`$0.30 / 1k` rows; `OUTPUT.csv` + native `.xlsx`) |
+| **[Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber)** (`audio-podcast-transcriber`) | `sourceDatasetId` (`{{resource.defaultDatasetId}}`) + optional `audioUrlField` (auto-detects `audioUrl`, `enclosureUrl`, `mediaUrl`, etc.) | **`$0.45 / 60 min` local Whisper** or **`$0.15 / 60 min` BYOK** (`+$0.01/file` optional RAG/KVS pack; `$0` on failed/silent/unchanged) |
 
 ---
 
@@ -28,7 +41,7 @@ We benchmark our Actors openly against nasty public edge cases submitted by deve
 
 | # | Extractor | Best Used For | Transparent PPE Rate | Status & Samples |
 |---|---|---|---|---|
-| 1 | **Audio & Podcast RSS Transcriber (Whisper JSON/SRT/RAG)** | Local pre-baked Whisper INT8 (`tiny`/`base`/`small`) + Silero VAD + **BYOK Groq/OpenAI/Deepgram** for **MP3/MP4/WAV/OGG & 1h+ Podcast RSS Watch Mode** (`onlyNew: true`), exporting JSON, SRT, VTT, Markdown & RAG chunks | `$0.00005` start + **`$0.0060–$0.0075 / min`** local (or **`$0.0025 / min` BYOK**) (`$0` on failed/silent/unchanged) | **Live** · [Open Tool](https://apify.com/structmint/audio-podcast-transcriber) · [Sample MP3](./samples/sample-podcast-clip.mp3) · [Sample RSS](./samples/sample-podcast-feed.xml) |
+| 1 | **Audio & Podcast Transcriber — Whisper Audio to Text, SRT & RAG** | Local pre-baked Whisper INT8 (`tiny`/`base`/`small`) + Silero VAD + **BYOK Groq/OpenAI/Deepgram** for **MP3/MP4/WAV/OGG, 1h+ Podcast RSS Watch Mode (`onlyNew: true`) & native Apify Datasets (`sourceDatasetId`)**, exporting JSON, SRT, VTT, Markdown & RAG chunks | `$0.00005` start + **`$0.45 / 60 min`** local (`$0.0060–$0.0075/min`) or **`$0.15 / 60 min` BYOK** (`$0.0020–$0.0025/min`; `$0` on failed/silent/unchanged) | **Live** · [Open Tool](https://apify.com/structmint/audio-podcast-transcriber) · [Sample MP3](./samples/sample-podcast-clip.mp3) · [Sample RSS](./samples/sample-podcast-feed.xml) |
 | 2 | **Bulk File & Media Downloader (S3, Cloudflare R2, ZIP & WebP)** | Parallel download from URL lists or Apify Datasets with **sharp WebP/AVIF optimization**, **SHA-256 Watch Mode dedup**, **streaming `ARCHIVE.zip`** & direct **AWS S3 / Cloudflare R2 / Backblaze B2** sync | `$0.00005` start + **`$0.0014–$0.0018 / file`** + `$0.0012–$0.0015 / WebP` + `$0.004–$0.005 / 10 MiB` S3/R2 (`$0` on failed/skipped) | **Live** · [Open Tool](https://apify.com/structmint/bulk-file-media-downloader) · [n8n Workflow](./workflows/n8n/10-bulk-media-downloader-webp-to-r2-s3.json) |
 | 3 | **PDF Structured Tables & Report-Change Watch** | Text-based PDFs (`512 MB`) to **structured JSON/CSV tables**, page-cited RAG chunks & **composite-key / series-URL report-change diffs** with scanned-page diff gating | `$0.00005` start + `$0.004–$0.006 / PDF` (`$0.01` min cap; `0` item fee when unchanged) | **Live (`v1.1`)** · [Open Tool](https://apify.com/structmint/pdf-structured-tables-watch) · [Sample Q4 PDF](./samples/public-cloud-fee-schedule-q4-2026.pdf) · [Q1 Diff PDF](./samples/public-cloud-fee-schedule-q1-2027.pdf) |
 | 4 | **Sitemap Diff, Crawl Health & Security Header Audit** | Recursive XML/`.xml.gz` sitemap diff (`ADDED`/`REMOVED`/`LASTMOD_CHANGED`), `404`/redirect chains, TLS expiry & 6 OWASP headers (`A–F`) | `$0.00005` start + `$3.00–$4.50 / 1k URLs` (`$0.01` min cap; `0` item fee when unchanged) | **Live** · [Open Tool](https://apify.com/structmint/sitemap-diff-crawl-security-audit) · [n8n Workflow](./workflows/n8n/12-sitemap-diff-and-security-header-audit.json) |
