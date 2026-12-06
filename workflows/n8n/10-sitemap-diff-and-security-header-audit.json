@@ -1,0 +1,138 @@
+{
+  "name": "10 - Sitemap Diff, Broken Links & OWASP Security Header Audit (Weekly Watch)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [1],
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "weekly-sitemap-trigger",
+      "name": "Weekly Schedule (Mon 07:30)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "target-sitemap",
+              "name": "target",
+              "value": "https://docs.apify.com/sitemap.xml",
+              "type": "string"
+            },
+            {
+              "id": "watch-key",
+              "name": "watchStateKey",
+              "value": "weekly-site-audit",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "set-audit-config",
+      "name": "Audit Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/structmint~sitemap-diff-crawl-security-audit/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ targets: [$json.target], mode: 'full_audit', watchMode: true, onlyChanges: true, watchStateKey: $json.watchStateKey, maxUrlsToAudit: 25, respectRobotsTxt: true, checkTls: true, extractSeo: true }) }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "apify-sitemap-audit",
+      "name": "Diff Sitemap & Audit Security Headers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-url",
+              "leftValue": "={{ $json.url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-changes-found",
+      "name": "Skip Unchanged Sitemaps",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json);\nconst broken = rows.filter(r => r.isBroken).length;\nconst expiringTls = rows.filter(r => typeof r.tlsDaysRemaining === 'number' && r.tlsDaysRemaining < 30).length;\nconst lines = [\n  `Sitemap & Security Audit Alert (${rows.length} changed/audited URLs)`,\n  `Broken (4xx/5xx): ${broken} | TLS < 30 days: ${expiringTls}`,\n];\nfor (const r of rows.slice(0, 15)) {\n  lines.push(`- [${r.sitemapDiffStatus}] ${r.url} | HTTP ${r.httpStatus ?? 'N/A'} | Sec ${r.securityHeadersGrade ?? 'N/A'} (${r.securityHeadersScore ?? '-'}) | TLS ${r.tlsDaysRemaining ?? '-'}d`);\n}\nreturn [{ json: { summaryMarkdown: lines.join('\\n'), count: rows.length, brokenCount: broken, expiringTlsCount: expiringTls } }];"
+      },
+      "id": "format-security-digest",
+      "name": "Format Audit Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1160, 220]
+    }
+  ],
+  "connections": {
+    "Weekly Schedule (Mon 07:30)": {
+      "main": [[{ "node": "Audit Config", "type": "main", "index": 0 }]]
+    },
+    "Audit Config": {
+      "main": [[{ "node": "Diff Sitemap & Audit Security Headers", "type": "main", "index": 0 }]]
+    },
+    "Diff Sitemap & Audit Security Headers": {
+      "main": [[{ "node": "Skip Unchanged Sitemaps", "type": "main", "index": 0 }]]
+    },
+    "Skip Unchanged Sitemaps": {
+      "main": [[{ "node": "Format Audit Digest", "type": "main", "index": 0 }], []]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

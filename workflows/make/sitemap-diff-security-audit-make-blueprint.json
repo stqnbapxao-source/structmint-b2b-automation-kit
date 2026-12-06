@@ -1,0 +1,65 @@
+{
+  "name": "StructMint Sitemap Diff & OWASP Security Audit",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.apify.com/v2/actors/structmint~sitemap-diff-crawl-security-audit/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{YOUR_APIFY_TOKEN_IN_MAKE_CREDENTIALS}}"
+          },
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "bodyType": "raw",
+        "parseResponse": true,
+        "contentType": "application/json",
+        "data": "{\"targets\":[\"https://docs.apify.com/sitemap.xml\"],\"mode\":\"full_audit\",\"watchMode\":true,\"onlyChanges\":true,\"watchStateKey\":\"weekly-site-audit\",\"maxUrlsToAudit\":20,\"respectRobotsTxt\":true,\"checkTls\":true,\"extractSeo\":true}"
+      },
+      "metadata": { "designer": { "x": 0, "y": 0 } }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "filter": {
+        "name": "Only When Sitemap Changed",
+        "conditions": [
+          [{ "a": "{{length(1.data)}}", "b": "0", "o": "number:greater" }]
+        ]
+      },
+      "mapper": { "array": "{{1.data}}" },
+      "metadata": { "designer": { "x": 300, "y": 0 } }
+    },
+    {
+      "id": 3,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          { "name": "url", "value": "{{2.url}}" },
+          { "name": "diffStatus", "value": "{{2.sitemapDiffStatus}}" },
+          { "name": "httpStatus", "value": "{{2.httpStatus}}" },
+          { "name": "securityGrade", "value": "{{2.securityHeadersGrade}}" },
+          { "name": "tlsDaysRemaining", "value": "{{2.tlsDaysRemaining}}" }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": { "designer": { "x": 600, "y": 0 } }
+    }
+  ],
+  "metadata": {
+    "version": 1,
+    "scenario": { "roundtrips": 1, "maxErrors": 3, "autoCommit": true, "sequential": true }
+  }
+}
