@@ -1,0 +1,84 @@
+{
+  "name": "StructMint Bulk File & Media Downloader (WebP + R2/S3/ZIP)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.apify.com/v2/actors/structmint~bulk-file-media-downloader/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{YOUR_APIFY_TOKEN_IN_MAKE_CREDENTIALS}}"
+          },
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "bodyType": "raw",
+        "parseResponse": true,
+        "contentType": "application/json",
+        "data": "{\"urls\":[\"https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/pdf-structured-tables-watch.png\",\"https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf\"],\"concurrency\":6,\"optimizeImages\":true,\"imageFormat\":\"webp\",\"imageQuality\":82,\"maxWidth\":1600,\"storeInKvs\":true,\"createZipArchive\":true,\"deduplicateByHash\":true,\"watchMode\":true,\"onlyNew\":true,\"watchStateKey\":\"make-media-sync\"}"
+      },
+      "metadata": {
+        "designer": { "x": 0, "y": 0 }
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "filter": {
+        "name": "Only Newly Downloaded Files",
+        "conditions": [
+          [
+            {
+              "a": "{{length(1.data)}}",
+              "b": "0",
+              "o": "number:greater"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "array": "{{1.data}}"
+      },
+      "metadata": {
+        "designer": { "x": 300, "y": 0 }
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          { "name": "filename", "value": "{{2.filename}}" },
+          { "name": "status", "value": "{{2.status}}" },
+          { "name": "mimeType", "value": "{{2.mimeType}}" },
+          { "name": "bytesSaved", "value": "{{2.bytesSaved}}" },
+          { "name": "targetUrl", "value": "{{ifempty(2.cloudUrl; 2.kvsUrl)}}" }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": { "x": 600, "y": 0 }
+      }
+    }
+  ],
+  "metadata": {
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "sequential": true
+    }
+  }
+}
