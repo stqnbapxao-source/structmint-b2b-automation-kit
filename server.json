@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.stqnbapxao-source/structmint-media-pdf-mcp",
+  "title": "StructMint Media, Audio & PDF Automation MCP",
+  "description": "Podcast Whisper RAG, bulk R2/S3/WebP downloads, PDF table diffs, and 10k-row CSV/Excel dedupe.",
+  "version": "1.0.0",
+  "websiteUrl": "https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/",
+  "repository": {
+    "url": "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/audio-podcast-transcriber.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.apify.com/?tools=structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/dataset-lead-dedupe-normalizer"
+    }
+  ]
+}
