@@ -49,8 +49,19 @@
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/actors/structmint~pdf-structured-tables-watch/run-sync-get-dataset-items?maxTotalChargeUsd=0.05",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ pdfUrls: [$json.pdfUrl], watchMode: true, onlyChanged: true, watchStateKey: $json.watchStateKey, storeCellValuesForDiff: true, tableStrategy: 'auto', includeMarkdown: false, includeRagChunks: false }) }}",
