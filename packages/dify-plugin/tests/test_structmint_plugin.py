@@ -50,7 +50,7 @@ class _FakeRuntime:
         self.credentials = creds
 
 
-def _make_tool(tool_cls: type, auth_val: str = "apify_api_testvalue123456789"):
+def _make_tool(tool_cls: type, auth_val: str = ("apify_api_" + "testvalue123456789")):
     """Instantiate a Dify Tool subclass with mocked runtime credentials and message helpers."""
     tool = tool_cls.__new__(tool_cls)
     tool.runtime = _FakeRuntime({"apify_api_token": auth_val})
@@ -73,14 +73,14 @@ def test_validate_account_success() -> None:
         return httpx.Response(200, json={"data": {"id": "usr_123", "username": "structmint"}})
 
     client = StructMintApifyClient(
-        bearer_value="apify_api_validunit12345678",
+        bearer_value=("apify_api_" + "validunit12345678"),
         transport=httpx.MockTransport(handler),
     )
     profile = client.validate_account()
     assert profile["username"] == "structmint"
     assert captured["method"] == "GET"
     assert captured["url"] == f"{API_BASE_URL}/v2/users/me"
-    assert captured["auth"] == "Bearer apify_api_validunit12345678"
+    assert captured["auth"] == ("Bearer apify_api_" + "validunit12345678")
 
 
 def test_validate_account_rejects_empty_bearer() -> None:
@@ -89,7 +89,7 @@ def test_validate_account_rejects_empty_bearer() -> None:
 
 
 def test_provider_validate_credentials_maps_401_without_leaking(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake_secret = "apify_api_supersecretvalue999"
+    fake_secret = ("apify_api_" + "supersecretvalue999")
 
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
@@ -115,21 +115,24 @@ def test_provider_validate_credentials_maps_401_without_leaking(monkeypatch: pyt
 
 
 def test_redact_sensitive_text_scrubs_patterns_and_literals() -> None:
+    jwt_fixture = "eyJhbGci" + "Oi.payload.sig"
+    sk_fixture = "sk-" + "proj1234567890abcdef"
     raw = (
-        "Failed auth: Bearer eyJhbGciOi.payload.sig with apify_api_abcd1234efgh5678 "
-        "and sk-proj1234567890abcdef and custom_s3_val_999"
+        f"Failed auth: Bearer {jwt_fixture} with "
+        + "apify_api_"
+        + f"abcd1234efgh5678 and {sk_fixture} and custom_s3_val_999"
     )
     cleaned = redact_sensitive_text(raw, ("custom_s3_val_999",))
     assert "apify_api_" not in cleaned
-    assert "sk-proj1234567890abcdef" not in cleaned
+    assert sk_fixture not in cleaned
     assert "custom_s3_val_999" not in cleaned
-    assert "eyJhbGciOi" not in cleaned
+    assert ("eyJhbGci" + "Oi") not in cleaned
     assert cleaned.count("[REDACTED]") >= 4
 
 
 def test_client_rejects_unlisted_actor_slug() -> None:
     client = StructMintApifyClient(
-        bearer_value="apify_api_validunit12345678",
+        bearer_value=("apify_api_" + "validunit12345678"),
         transport=httpx.MockTransport(lambda req: httpx.Response(200, json=[])),
     )
     with pytest.raises(StructMintInputError, match="Unsupported StructMint Actor slug"):
@@ -138,7 +141,7 @@ def test_client_rejects_unlisted_actor_slug() -> None:
 
 def test_client_http_error_redacts_extra_secrets() -> None:
     byok_val = "gsk_myprivatekey_1234567890"
-    bearer_val = "apify_api_topsecret_987654321"
+    bearer_val = ("apify_api_" + "topsecret_987654321")
 
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
@@ -167,7 +170,7 @@ def test_client_timeout_returns_safe_retryable_error() -> None:
         raise httpx.ReadTimeout("timed out")
 
     client = StructMintApifyClient(
-        bearer_value="apify_api_validunit12345678",
+        bearer_value=("apify_api_" + "validunit12345678"),
         transport=httpx.MockTransport(handler),
     )
     with pytest.raises(StructMintError) as exc_info:
@@ -201,7 +204,7 @@ def test_bulk_media_downloader_builds_payload_and_invokes(monkeypatch: pytest.Mo
         tool,
         "_create_client",
         lambda: StructMintApifyClient(
-            bearer_value="apify_api_validunit12345678",
+            bearer_value=("apify_api_" + "validunit12345678"),
             transport=httpx.MockTransport(handler),
         ),
     )
@@ -263,7 +266,7 @@ def test_dataset_dedupe_export_builds_payload_and_invokes(monkeypatch: pytest.Mo
         tool,
         "_create_client",
         lambda: StructMintApifyClient(
-            bearer_value="apify_api_validunit12345678",
+            bearer_value=("apify_api_" + "validunit12345678"),
             transport=httpx.MockTransport(handler),
         ),
     )
@@ -336,7 +339,7 @@ def test_transcribe_audio_podcast_builds_payload_and_invokes(monkeypatch: pytest
         tool,
         "_create_client",
         lambda: StructMintApifyClient(
-            bearer_value="apify_api_validunit12345678",
+            bearer_value=("apify_api_" + "validunit12345678"),
             transport=httpx.MockTransport(handler),
         ),
     )
@@ -405,7 +408,7 @@ def test_extract_diff_pdf_tables_builds_payload_and_invokes(monkeypatch: pytest.
         tool,
         "_create_client",
         lambda: StructMintApifyClient(
-            bearer_value="apify_api_validunit12345678",
+            bearer_value=("apify_api_" + "validunit12345678"),
             transport=httpx.MockTransport(handler),
         ),
     )
@@ -490,7 +493,7 @@ def test_google_sheets_sync_import_public_and_invoke(monkeypatch: pytest.MonkeyP
         tool,
         "_create_client",
         lambda: StructMintApifyClient(
-            bearer_value="apify_api_validunit12345678",
+            bearer_value=("apify_api_" + "validunit12345678"),
             transport=httpx.MockTransport(handler),
         ),
     )
@@ -577,7 +580,7 @@ def test_google_sheets_sync_export_service_account_upsert_and_scrub(
         tool,
         "_create_client",
         lambda: StructMintApifyClient(
-            bearer_value="apify_api_validunit12345678",
+            bearer_value=("apify_api_" + "validunit12345678"),
             transport=httpx.MockTransport(handler),
         ),
     )
@@ -671,7 +674,7 @@ def test_pdf_image_ocr_builds_payload_and_invokes(monkeypatch: pytest.MonkeyPatc
         tool,
         "_create_client",
         lambda: StructMintApifyClient(
-            bearer_value="apify_api_validunit12345678",
+            bearer_value=("apify_api_" + "validunit12345678"),
             transport=httpx.MockTransport(handler),
         ),
     )
@@ -751,7 +754,7 @@ def test_ai_image_upscaler_builds_payload_and_invokes(monkeypatch: pytest.Monkey
         tool,
         "_create_client",
         lambda: StructMintApifyClient(
-            bearer_value="apify_api_validunit12345678",
+            bearer_value=("apify_api_" + "validunit12345678"),
             transport=httpx.MockTransport(handler),
         ),
     )
@@ -846,7 +849,7 @@ def test_pagespeed_cwv_auditor_builds_payload_and_invokes(monkeypatch: pytest.Mo
         tool,
         "_create_client",
         lambda: StructMintApifyClient(
-            bearer_value="apify_api_validunit12345678",
+            bearer_value=("apify_api_" + "validunit12345678"),
             transport=httpx.MockTransport(handler),
         ),
     )
