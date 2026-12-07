@@ -3,7 +3,7 @@
   "name": "io.github.stqnbapxao-source/structmint-media-pdf-mcp",
   "title": "StructMint Automation MCP (PDF, OCR, Audio, Media, Sheets & CWV)",
   "description": "PDF tables & OCR, Whisper audio, bulk media, AI upscaler, PageSpeed CWV, dedupe & Sheets via Apify.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "websiteUrl": "https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/",
   "repository": {
     "url": "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit",
@@ -19,12 +19,12 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://mcp.apify.com/?tools=structmint/google-sheets-dataset-sync,structmint/pdf-image-ocr-text-extractor,structmint/ai-image-upscaler-2x-4x-batch,structmint/pagespeed-lighthouse-cwv-auditor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/dataset-lead-dedupe-normalizer",
+      "url": "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp",
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer <YOUR_APIFY_TOKEN> from console.apify.com/settings/integrations",
-          "isRequired": true,
+          "description": "Optional Bearer <YOUR_APIFY_TOKEN> for tools/call execution (initialize and tools/list require no auth)",
+          "isRequired": false,
           "isSecret": true
         }
       ]
