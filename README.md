@@ -1,14 +1,14 @@
 # StructMint B2B & Remote Jobs Automation Kit (Live Apify Storefront · `n8n` + `Make` + MCP + TypeScript SDK)
 
 [![Storefront](https://img.shields.io/badge/Apify_Store-Live_B2B_Extractors-10B981?style=flat-square)](https://apify.com/structmint)
-[![Glama MCP](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp)
-[![Samples](https://img.shields.io/badge/Samples-Zero--PII_JSONL_Bundles-0EA5E9?style=flat-square)](./samples/manifest.json)
+[![Dify Marketplace](https://img.shields.io/badge/Dify_Marketplace-Official_Plugin-2563EB?style=flat-square)](https://marketplace.dify.ai/plugin/structmint/structmint_automation)
+[![Glama MCP](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit/badges/score.svg)](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit)
+[![Grok Build Directory](https://img.shields.io/badge/Grok_Build-Live_MCP_Plugin-111827?style=flat-square)](https://grok-build.directory/plugins/structmint-media-pdf-audio-sheets-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
-[![External API Cost](https://img.shields.io/badge/Watch_Mode_Start-%240.00005-10B981?style=flat-square)](https://apify.com/structmint/remote-jobs-watch-aggregator)
 
 > **Official-Feed Remote Jobs Watch Mode (`onlyNew: true`) · Zero Personal PII · Transparent Pay-Per-Event Pricing · Built-in `?maxTotalChargeUsd` Guards**
 
-Production-ready **MIT open-source stdio MCP server** (`packages/mcp-server/` + root `Dockerfile` + `glama.json`), **`n8n` & `Make` automation templates**, **Zero-PII JSONL sample datasets**, **live-verified Claude Desktop & Cursor MCP configs**, and a **compiled TypeScript SDK** (`@structmint/b2b-automation-kit`) for [**apify.com/structmint**](https://apify.com/structmint).
+Production-ready **MIT open-source stdio MCP server** (`packages/mcp-server/` + root `Dockerfile` + `glama.json`, rated **Grade B on [Glama](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit)** and live on **[Grok Build Directory](https://grok-build.directory/plugins/structmint-media-pdf-audio-sheets-mcp)**), **Official [Dify Marketplace Plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation)** (`structmint/structmint_automation`), **`n8n` & `Make` automation templates**, **Zero-PII JSONL sample datasets**, and a **compiled TypeScript SDK** (`@structmint/b2b-automation-kit`) for [**apify.com/structmint**](https://apify.com/structmint).
 
 ---
 
