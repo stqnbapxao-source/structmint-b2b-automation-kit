@@ -3,6 +3,57 @@
   "nodes": [
     {
       "parameters": {
+        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\n### How it works\nThis workflow runs daily to download images and PDFs from a URL list, optimize raster images to WebP, deduplicate by SHA-256 hash so already-seen files cost **$0** on subsequent runs, and export a streaming `ARCHIVE.zip` plus individual optimized files.\n\n1. Schedules once daily at 07:30 and prepares your URL list and watch key.\n2. Calls **StructMint Bulk File & Media Downloader** on Apify with `onlyNew: true` and a `?maxTotalChargeUsd=0.25` spend guard.\n3. Filters only newly downloaded assets and builds a structured manifest row ready for Cloudflare R2, AWS S3, or Notion/Sheets.\n\n### Setup steps\n- [ ] Copy your Apify API token (`https://console.apify.com/settings/integrations`) and set `APIFY_API_TOKEN` in n8n environment variables.\n- [ ] Replace `sampleUrls` in **Media Source Config** with your static URLs or upstream dataset feed (optional: enable S3/R2 fields in the HTTP JSON body).\n- [ ] Click **Test workflow** to run once, then activate the schedule trigger.",
+        "height": 560,
+        "width": 560
+      },
+      "id": "sticky-overview-10",
+      "name": "Sticky Note — Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-440, 100]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 1. Schedule & configure sources\nRuns daily and defines source asset URLs plus a persistent `watchStateKey` for SHA-256 deduplication.",
+        "height": 360,
+        "width": 420
+      },
+      "id": "sticky-config-10",
+      "name": "Sticky Note — Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [160, 100]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 2. Download & optimize\nRuns WebP conversion and ZIP/cloud sync under `?maxTotalChargeUsd=0.25`.",
+        "height": 360,
+        "width": 220
+      },
+      "id": "sticky-run-10",
+      "name": "Sticky Note — Download & Convert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [610, 100]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 3. Filter & format manifest\nSkips unchanged assets (`status !== downloaded`) and formats file hashes, byte savings, and archive links.",
+        "height": 360,
+        "width": 440
+      },
+      "id": "sticky-output-10",
+      "name": "Sticky Note — Output",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [860, 100]
+    },
+    {
+      "parameters": {
         "rule": {
           "interval": [
             {

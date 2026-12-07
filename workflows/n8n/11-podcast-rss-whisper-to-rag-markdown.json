@@ -3,6 +3,57 @@
   "nodes": [
     {
       "parameters": {
+        "content": "## Podcast RSS & Voice-Note Whisper Transcriber to RAG Chunks\n\n### How it works\nThis workflow watches any Podcast RSS feed every 6 hours, skips already-transcribed episodes (`onlyNew: true` = **$0** on repeats), runs local INT8 Whisper transcription + Silero VAD, and outputs timestamped SRT/VTT captions, Markdown, and token-bounded RAG chunks.\n\n1. Triggers every 6 hours and sets the target `rssFeedUrl` and persistent `watchStateKey`.\n2. Calls **StructMint Audio & Podcast Transcriber** on Apify with `?maxTotalChargeUsd=0.50` spend protection.\n3. Filters newly transcribed episodes and fans out each episode's `ragChunks` for vector database ingestion (Pinecone, Qdrant, Supabase, or Postgres pgvector).\n\n### Setup steps\n- [ ] Copy your Apify API token (`https://console.apify.com/settings/integrations`) and set `APIFY_API_TOKEN` in n8n.\n- [ ] Update `rssFeedUrl` in **Podcast Feed Config** (or pass direct MP3/WAV/MP4 URLs; optionally add BYOK Groq/OpenAI key for faster lower-cost transcription).\n- [ ] Connect your vector store or Notion/Slack node after **Expand Vector-Ready RAG Chunks** and activate.",
+        "height": 560,
+        "width": 560
+      },
+      "id": "sticky-overview-11",
+      "name": "Sticky Note — Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-440, 100]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 1. Schedule & configure RSS\nChecks your Podcast RSS feed every 6 hours with a persistent `watchStateKey` so seen episodes cost $0.",
+        "height": 360,
+        "width": 420
+      },
+      "id": "sticky-config-11",
+      "name": "Sticky Note — Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [160, 100]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 2. Whisper & RAG\nTranscribes new audio, removes silence via Silero VAD, and builds 300-token RAG chunks.",
+        "height": 360,
+        "width": 220
+      },
+      "id": "sticky-run-11",
+      "name": "Sticky Note — Transcribe",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [610, 100]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 3. Expand RAG chunks\nFilters new episodes and splits transcript segments with timestamps and SRT/VTT/Markdown URLs.",
+        "height": 360,
+        "width": 440
+      },
+      "id": "sticky-output-11",
+      "name": "Sticky Note — Output",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [860, 100]
+    },
+    {
+      "parameters": {
         "rule": {
           "interval": [
             {
