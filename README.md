@@ -8,7 +8,7 @@
 
 > **Official-Feed Remote Jobs Watch Mode (`onlyNew: true`) · Zero Personal PII · Transparent Pay-Per-Event Pricing · Built-in `?maxTotalChargeUsd` Guards**
 
-Production-ready **MIT open-source stdio MCP server** (`packages/mcp-server/` + root `Dockerfile` + `glama.json`, rated **Grade B on [Glama](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit)** and live on **[Grok Build Directory](https://grok-build.directory/plugins/structmint-media-pdf-audio-sheets-mcp)**), **Official [Dify Marketplace Plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation)** (`structmint/structmint_automation`), **`n8n` & `Make` automation templates**, **Zero-PII JSONL sample datasets**, and a **compiled TypeScript SDK** (`@structmint/b2b-automation-kit`) for [**apify.com/structmint**](https://apify.com/structmint).
+Production-ready **MIT open-source Remote Streamable HTTP (`https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp`) & zero-dependency `npx` stdio MCP server** ([`packages/mcp-server/`](./packages/mcp-server/), root [`Dockerfile`](./Dockerfile), and [`glama.json`](./glama.json), rated **`83%` Discovery & `A` Tool Quality (`4.0/5`) on [Glama](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit)**, **Healthy (`4.0/5` Grade A)** on [Glama Connectors](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp), published in the **[Official MCP Registry (`v1.2.0`)](https://registry.modelcontextprotocol.io/v0/servers?search=structmint)**, and live on **[Grok Build Directory](https://grok-build.directory/plugins/structmint-media-pdf-audio-sheets-mcp)**), **Official [Dify Marketplace Plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation)** (`structmint/structmint_automation`), **`n8n` & `Make` automation templates**, **Zero-PII JSONL sample datasets**, and a **compiled TypeScript SDK** (`@structmint/b2b-automation-kit`) for [**apify.com/structmint**](https://apify.com/structmint).
 
 ---
 
@@ -99,7 +99,27 @@ Visit the StructMint MCP listing on Glama ([`glama.ai/mcp/servers/@stqnbapxao-so
 - browse the server's tools and check its quality score
 - test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
 
-### Option A — One-Command Zero-Dependency `npx` (Claude Desktop, Cursor & VS Code)
+### Option A — Hosted Streamable HTTP Endpoint (Zero Install · Free Discovery)
+
+Connect any Streamable HTTP MCP client directly to StructMint's Cloudflare edge gateway (`initialize` and `tools/list` return all 8 tools with **zero credentials**; supply your `APIFY_TOKEN` only when calling `tools/call`):
+
+```json
+{
+  "mcpServers": {
+    "structmint": {
+      "type": "http",
+      "url": "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_APIFY_TOKEN"
+      }
+    }
+  }
+}
+```
+
+Direct Apify-hosted MCP alternative (requires `APIFY_TOKEN` upfront on handshake): `https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pdf-image-ocr-text-extractor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/google-sheets-dataset-sync,structmint/dataset-lead-dedupe-normalizer,structmint/ai-image-upscaler-2x-4x-batch,structmint/pagespeed-lighthouse-cwv-auditor`
+
+### Option B — One-Command Zero-Dependency `npx` (Claude Desktop, Cursor & VS Code)
 
 Inspect all 8 tools immediately (zero dependencies, zero clone, zero build required):
 
@@ -128,7 +148,7 @@ Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor
 
 *(Prefer cloning? `git clone https://github.com/stqnbapxao-source/structmint-b2b-automation-kit.git && cd structmint-b2b-automation-kit/packages/mcp-server && npm ci && npm run build` and point to `packages/mcp-server/dist/index.js`.)*
 
-### Option B — Docker (Zero Local Node Setup)
+### Option C — Docker (Zero Local Node Setup)
 
 Build the root multi-stage Node 22 slim image once:
 
