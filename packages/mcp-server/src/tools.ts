@@ -1975,7 +1975,7 @@ export class StructMintToolRegistry {
 				defaultMaxTotalChargeUsd: 0.25,
 				defaultTimeoutMs: 240_000,
 				description:
-					"Audit webpage URLs, XML sitemaps, or Apify Datasets in bulk with official Google Lighthouse & Core Web Vitals (LCP, CLS, TBT, FCP, TTFB, Performance, Accessibility, Best Practices, SEO) on Mobile and Desktop, optional Google PSI v5 28-day CrUX real-user field data, agency regression watch diffing, and CSV export (Actor: structmint/pagespeed-lighthouse-cwv-auditor). Transparent PPE pricing: $0.00005 start + $0.006/URL strategy audit ($0 on bot-blocked, SSRF-rejected, or failed URLs; OUTPUT.csv free). Default spend guard: maxTotalChargeUsd=0.25.",
+					"Audit webpage URLs, XML sitemaps, or Apify Datasets in bulk with official Google Lighthouse & Core Web Vitals (LCP, CLS, TBT, FCP, TTFB, Performance, Accessibility, Best Practices, SEO) on Mobile and Desktop, optional Google PSI v5 28-day CrUX real-user field data, agency regression watch diffing, and CSV export (Actor: structmint/pagespeed-lighthouse-cwv-auditor). Transparent PPE pricing: $0.00005 start + $0.0035/URL strategy audit ($0 on bot-blocked, SSRF-rejected, or failed URLs; OUTPUT.csv free). Default spend guard: maxTotalChargeUsd=0.25.",
 				annotations: {
 					title: "StructMint PageSpeed & Lighthouse Core Web Vitals Auditor",
 					readOnlyHint: true,
