@@ -11,8 +11,14 @@
 - [Official MCP Registry Entry](https://registry.modelcontextprotocol.io/v0/servers?search=structmint): Canonical `io.github.stqnbapxao-source/structmint-media-pdf-mcp` listing (`v1.2.0`)
 - [StructMint Automation Kit Repository](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit): Zero-dependency `npx` stdio MCP, `SKILL.md` (`npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit`), and Claude Code `/plugin marketplace add` manifest
 - [skills.sh Skill Page](https://www.skills.sh/stqnbapxao-source/structmint-b2b-automation-kit/structmint-automation): Verified `structmint-automation` Agent Skill page
+- [ClawHub — structmint-automation](https://clawhub.ai/stqnbapxao-source/skills/structmint-automation): Security-clean public ClawHub skill covering all 8 StructMint Pay-Per-Event MCP tools
+- [ClawHub — structmint-pdf-ocr-tables](https://clawhub.ai/stqnbapxao-source/skills/structmint-pdf-ocr-tables): Security-clean public ClawHub skill for scanned PDF OCR and table diffs
+- [ClawHub — structmint-bulk-media-upscaler](https://clawhub.ai/stqnbapxao-source/skills/structmint-bulk-media-upscaler): Security-clean public ClawHub skill for bulk media WebP/R2/S3 downloads and 2x/4x upscaling
+- [ClawHub — structmint-audio-whisper-rag](https://clawhub.ai/stqnbapxao-source/skills/structmint-audio-whisper-rag): Security-clean public ClawHub skill for Whisper podcast/audio transcription and RAG chunks
+- [agentskill.sh Creator Profile](https://agentskill.sh/@stqnbapxao-source): All 4 StructMint skills (`Security 100`) indexed with zero-login `/learn` install
+- [SkillsDirectory — structmint-pdf-ocr-tables](https://www.skillsdirectory.com/skills/stqnbapxao-source-structmint-pdf-ocr-tables): Verified Grade `A` (`100/100`) security analysis listing
 - [Glama Verified Connector](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp): `100%` profile completion, healthy endpoint, and `3.9/5` Grade A TDQS across all 8 tools
-- [Glama Server Listing](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit): `83%` discovery score and `4.0/5` Grade A TDQS
+- [Glama Server Listing](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit): `92%` discovery score (`v0.1.1`) and `4.0/5` Grade A TDQS
 
 ## Apify Store Flagship Actors
 
