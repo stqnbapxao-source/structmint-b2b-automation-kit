@@ -3,6 +3,53 @@
   "nodes": [
     {
       "parameters": {
+        "content": "## Google Sheets Upsert Sync from Apify Dataset\n\n### How it works\nSyncs any Apify Dataset into Google Sheets on a schedule with automatic nested-JSON flattening and key-based deduplication.\n\n1. Triggers every 6 hours and prepares target spreadsheet + dataset IDs.\n2. Calls **StructMint Google Sheets Sync** (`?maxTotalChargeUsd=0.10`) with backoff retries for 429 limits.\n\n### Setup steps\n- [ ] Set `APIFY_API_TOKEN` and `GOOGLE_SERVICE_ACCOUNT_JSON` in n8n environment variables.\n- [ ] Replace `YOUR_SHEET_ID` and `YOUR_APIFY_DATASET_ID` in **Configure Sheet & Dataset** (or switch to `import_public` mode for read-only sheet ingestion).",
+        "height": 480,
+        "width": 520
+      },
+      "id": "sticky-overview-13",
+      "name": "Sticky Note \u2014 Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -380,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 1. Configure Sheet & Dataset\nDefines target Sheet URL, Apify dataset ID, and upsert primary key.",
+        "height": 340,
+        "width": 400
+      },
+      "id": "sticky-config-13",
+      "name": "Sticky Note \u2014 Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 2. Sync & Upsert Rows\nRuns deterministic upsert under `?maxTotalChargeUsd=0.10`.",
+        "height": 340,
+        "width": 260
+      },
+      "id": "sticky-run-13",
+      "name": "Sticky Note \u2014 Run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        610,
+        100
+      ]
+    },
+    {
+      "parameters": {
         "rule": {
           "interval": [
             {
@@ -16,7 +63,10 @@
       "name": "Schedule Every 6 Hours",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [220, 300]
+      "position": [
+        220,
+        300
+      ]
     },
     {
       "parameters": {
@@ -47,7 +97,10 @@
       "name": "Configure Sheet & Dataset",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [440, 300]
+      "position": [
+        440,
+        300
+      ]
     },
     {
       "parameters": {
@@ -77,15 +130,34 @@
       "name": "Upsert Dataset to Google Sheets",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [680, 300]
+      "position": [
+        680,
+        300
+      ]
     }
   ],
   "connections": {
     "Schedule Every 6 Hours": {
-      "main": [[{ "node": "Configure Sheet & Dataset", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Configure Sheet & Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Configure Sheet & Dataset": {
-      "main": [[{ "node": "Upsert Dataset to Google Sheets", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Upsert Dataset to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {

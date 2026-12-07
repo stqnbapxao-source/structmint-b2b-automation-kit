@@ -2,12 +2,62 @@
   "name": "15 - AI Image Upscaler 2x / 4x Batch (Real-ESRGAN ONNX + ZIP)",
   "nodes": [
     {
+      "parameters": {
+        "content": "## AI Image Upscaler 2x / 4x Batch (Real-ESRGAN + ZIP)\n\n### How it works\nUpscales e-commerce product photos, icons, or thumbnails 2x/4x locally inside Apify using pre-baked Real-ESRGAN ONNX weights while preserving PNG alpha transparency.\n\n1. Prepares one or more image URLs.\n2. Calls **StructMint AI Image Upscaler** (`?maxTotalChargeUsd=0.10`) to upscale and package `ARCHIVE.zip` + individual signed links.\n\n### Setup steps\n- [ ] Set `APIFY_API_TOKEN` in n8n environment variables.\n- [ ] Click **Test workflow** with the prefilled image URL, then connect your catalog image feed.",
+        "height": 480,
+        "width": 520
+      },
+      "id": "sticky-overview-15",
+      "name": "Sticky Note \u2014 Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -380,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 1. Product Image URLs\nPrefilled with a public PNG sample; supports newline-delimited batches.",
+        "height": 340,
+        "width": 400
+      },
+      "id": "sticky-config-15",
+      "name": "Sticky Note \u2014 Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 2. Real-ESRGAN 2x Upscale\nExports upscaled WebP/PNG + `ARCHIVE.zip` under `?maxTotalChargeUsd=0.10`.",
+        "height": 340,
+        "width": 260
+      },
+      "id": "sticky-run-15",
+      "name": "Sticky Note \u2014 Run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        610,
+        100
+      ]
+    },
+    {
       "parameters": {},
       "id": "manual-upscale-trigger",
       "name": "Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [220, 300]
+      "position": [
+        220,
+        300
+      ]
     },
     {
       "parameters": {
@@ -26,7 +76,10 @@
       "name": "Product Image URLs",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [440, 300]
+      "position": [
+        440,
+        300
+      ]
     },
     {
       "parameters": {
@@ -56,15 +109,34 @@
       "name": "Upscale Images 2x via Real-ESRGAN",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [680, 300]
+      "position": [
+        680,
+        300
+      ]
     }
   ],
   "connections": {
     "Manual Trigger": {
-      "main": [[{ "node": "Product Image URLs", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Product Image URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Product Image URLs": {
-      "main": [[{ "node": "Upscale Images 2x via Real-ESRGAN", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Upscale Images 2x via Real-ESRGAN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {

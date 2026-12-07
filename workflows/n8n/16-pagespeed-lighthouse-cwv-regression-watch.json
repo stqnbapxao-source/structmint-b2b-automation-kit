@@ -3,12 +3,77 @@
   "nodes": [
     {
       "parameters": {
+        "content": "## Weekly PageSpeed & Core Web Vitals Regression Watch\n\n### How it works\nRuns headless Lighthouse audits across production URLs every Monday, compares Performance/LCP/CLS against the previous run, and triggers alerts only on real regressions.\n\n1. Schedules weekly at 08:00 and sets target URLs + `watchNamespace`.\n2. Calls **StructMint PageSpeed & Lighthouse Bulk Auditor** (`?maxTotalChargeUsd=0.15`, `$0` for failed/blocked URLs).\n3. Branches downstream Slack/email alerts only when `regressionDetected === true`.\n\n### Setup steps\n- [ ] Set `APIFY_API_TOKEN` in n8n environment variables.\n- [ ] Replace `urlsText` with your storefront or landing page URLs (or sitemap URL).",
+        "height": 520,
+        "width": 520
+      },
+      "id": "sticky-overview-16",
+      "name": "Sticky Note \u2014 Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -380,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 1. Schedule & Target URLs\nSets weekly trigger, target URLs, and persistent `watchNamespace`.",
+        "height": 340,
+        "width": 400
+      },
+      "id": "sticky-config-16",
+      "name": "Sticky Note \u2014 Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 2. Lighthouse Audit & Diff\nComputes LCP/CLS/TBT/SEO & compares against baseline (`$0.0035/audit`).",
+        "height": 340,
+        "width": 260
+      },
+      "id": "sticky-run-16",
+      "name": "Sticky Note \u2014 Run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        610,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 3. Regression Gate\nPasses items downstream only when score drops >= threshold.",
+        "height": 340,
+        "width": 240
+      },
+      "id": "sticky-if-16",
+      "name": "Sticky Note \u2014 Alert Gate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        890,
+        100
+      ]
+    },
+    {
+      "parameters": {
         "rule": {
           "interval": [
             {
               "field": "weeks",
               "weeksInterval": 1,
-              "triggerAtDay": [1],
+              "triggerAtDay": [
+                1
+              ],
               "triggerAtHour": 8,
               "triggerAtMinute": 0
             }
@@ -19,7 +84,10 @@
       "name": "Weekly Schedule (Mon 08:00)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [220, 300]
+      "position": [
+        220,
+        300
+      ]
     },
     {
       "parameters": {
@@ -33,7 +101,7 @@
             },
             {
               "id": "cwv-watch-key",
-              "name": "watchStateKey",
+              "name": "watchNamespace",
               "value": "weekly-cwv-prod",
               "type": "string"
             }
@@ -44,7 +112,10 @@
       "name": "CWV Watch Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [440, 300]
+      "position": [
+        440,
+        300
+      ]
     },
     {
       "parameters": {
@@ -65,7 +136,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ urlsText: $json.urlsText, strategy: 'mobile', engine: 'lighthouse_local', watchMode: true, watchStateKey: $json.watchStateKey, regressionThresholdPoints: 5, exportCsv: true }) }}",
+        "jsonBody": "={{ JSON.stringify({ urlsText: $json.urlsText, strategy: 'mobile', engine: 'lighthouse_local', watchMode: true, watchNamespace: $json.watchNamespace, regressionThresholdPoints: 5, exportCsv: true }) }}",
         "options": {
           "timeout": 180000
         }
@@ -74,7 +145,10 @@
       "name": "Audit Core Web Vitals & Regression",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [680, 300]
+      "position": [
+        680,
+        300
+      ]
     },
     {
       "parameters": {
@@ -103,18 +177,45 @@
       "name": "Alert Only on Performance Regression",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [920, 300]
+      "position": [
+        920,
+        300
+      ]
     }
   ],
   "connections": {
     "Weekly Schedule (Mon 08:00)": {
-      "main": [[{ "node": "CWV Watch Config", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "CWV Watch Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "CWV Watch Config": {
-      "main": [[{ "node": "Audit Core Web Vitals & Regression", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Audit Core Web Vitals & Regression",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Audit Core Web Vitals & Regression": {
-      "main": [[{ "node": "Alert Only on Performance Regression", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Alert Only on Performance Regression",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {

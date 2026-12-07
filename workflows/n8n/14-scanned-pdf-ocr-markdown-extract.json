@@ -2,12 +2,62 @@
   "name": "14 - Scanned PDF & Receipt OCR to Clean Markdown & RAG Chunks",
   "nodes": [
     {
+      "parameters": {
+        "content": "## Scanned PDF & Receipt OCR to Markdown & RAG Chunks\n\n### How it works\nExtracts text from both digital and scanned PDFs or smartphone photos using fast PyMuPDF text-layer detection + local RapidOCR ONNX (including 180-degree rotation recovery).\n\n1. Prepares public PDF or receipt image URLs.\n2. Calls **StructMint PDF & Image OCR Extractor** (`?maxTotalChargeUsd=0.10`) with Markdown and RAG chunk export.\n\n### Setup steps\n- [ ] Set `APIFY_API_TOKEN` in n8n environment variables.\n- [ ] Click **Test workflow** with the prefilled `scanned.pdf` fixture, then swap in your own PDF/receipt URLs.",
+        "height": 480,
+        "width": 520
+      },
+      "id": "sticky-overview-14",
+      "name": "Sticky Note \u2014 Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -380,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 1. Set Target PDF / Receipt URLs\nPrefilled with a verified public 3-page scanned PDF test fixture.",
+        "height": 340,
+        "width": 400
+      },
+      "id": "sticky-config-14",
+      "name": "Sticky Note \u2014 Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 2. Extract Clean Markdown & RAG Chunks\nHybrid text-layer fast-path + RapidOCR under `?maxTotalChargeUsd=0.10`.",
+        "height": 340,
+        "width": 260
+      },
+      "id": "sticky-run-14",
+      "name": "Sticky Note \u2014 Run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        610,
+        100
+      ]
+    },
+    {
       "parameters": {},
       "id": "manual-ocr-trigger",
       "name": "Manual or Webhook Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [220, 300]
+      "position": [
+        220,
+        300
+      ]
     },
     {
       "parameters": {
@@ -26,7 +76,10 @@
       "name": "Target PDF / Receipt URLs",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [440, 300]
+      "position": [
+        440,
+        300
+      ]
     },
     {
       "parameters": {
@@ -56,15 +109,34 @@
       "name": "Run Hybrid RapidOCR Extractor",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [680, 300]
+      "position": [
+        680,
+        300
+      ]
     }
   ],
   "connections": {
     "Manual or Webhook Trigger": {
-      "main": [[{ "node": "Target PDF / Receipt URLs", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Target PDF / Receipt URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Target PDF / Receipt URLs": {
-      "main": [[{ "node": "Run Hybrid RapidOCR Extractor", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Run Hybrid RapidOCR Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
