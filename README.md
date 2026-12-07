@@ -96,8 +96,14 @@ Run StructMint locally as a lightweight **MIT open-source stdio MCP server** ([`
 
 Visit the StructMint MCP listing on Glama ([`glama.ai/mcp/servers/@stqnbapxao-source/structmint-b2b-automation-kit`](https://glama.ai/mcp/servers/@stqnbapxao-source/structmint-b2b-automation-kit) · hosted connector badge: [`glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp`](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp)) so you can try the server before installing it locally:
 
-- browse the server's tools and check its quality score
+- browse the server's tools and check its quality score (`100%` Connector Profile · `3.9/5` Grade A TDQS across all 8 tools)
 - test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
+
+**Install Agent Skill (`SKILL.md` for Claude Code, Cursor, Codex & Antigravity):**
+
+```bash
+npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit
+```
 
 ### Option A — Hosted Streamable HTTP Endpoint (Zero Install · Free Discovery)
 
