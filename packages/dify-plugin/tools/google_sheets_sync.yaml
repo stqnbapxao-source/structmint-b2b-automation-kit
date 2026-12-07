@@ -1,0 +1,364 @@
+identity:
+  name: google_sheets_sync
+  author: structmint
+  label:
+    en_US: Google Sheets Dataset Sync
+    zh_Hans: Google Sheets 数据集同步
+description:
+  human:
+    en_US: Import public or private Google Sheets into typed JSON datasets, or export Apify Datasets, inline JSON records, or public JSON/CSV URLs into Google Sheets (append, replace, or upsert by primary key) using Service Account OAuth2 or 1-click Apps Script with nested JSON flattening and Watch Mode.
+    zh_Hans: 将公开或私密 Google Sheets 导入为结构化 JSON 数据集，或通过 Service Account OAuth2 / 一键 Apps Script 将 Apify 数据集、内联 JSON 记录或公开 JSON/CSV 链接导出到 Google Sheets（支持追加、覆盖、按主键更新、嵌套字段展平与增量监听模式）。
+  llm: Import public or private Google Sheets into JSON rows or export Apify Datasets, inline JSON records, or public JSON/CSV URLs to Google Sheets using StructMint's google-sheets-dataset-sync Apify Actor. Supports import_public (zero-auth), import_service_account, export_service_account, and export_apps_script with append, replace, or upsert by primaryKeyColumn.
+parameters:
+  - name: operation_mode
+    type: select
+    required: false
+    default: import_public
+    options:
+      - value: import_public
+        label:
+          en_US: Import Public Sheet (Zero Auth)
+          zh_Hans: 导入公开表格（免认证）
+      - value: export_service_account
+        label:
+          en_US: Export to Sheet (Service Account)
+          zh_Hans: 导出到表格（Service Account）
+      - value: import_service_account
+        label:
+          en_US: Import Private Sheet (Service Account)
+          zh_Hans: 导入私密表格（Service Account）
+      - value: export_apps_script
+        label:
+          en_US: Export to Sheet (Apps Script Web App)
+          zh_Hans: 导出到表格（Apps Script 端点）
+    label:
+      en_US: Operation Mode
+      zh_Hans: 同步模式
+    human_description:
+      en_US: Choose import_public for zero-auth public Google Sheet import, export_service_account / import_service_account for Google Service Account OAuth2, or export_apps_script for zero-GCP-Console webhook export.
+      zh_Hans: 选择免认证导入公开表格、使用 Google Service Account 进行私密读写，或通过 Google Apps Script Web App 零 GCP 配置导出。
+    llm_description: Sync operation mode (import_public, export_service_account, import_service_account, or export_apps_script). Defaults to import_public.
+    form: llm
+  - name: spreadsheet_url_or_id
+    type: string
+    required: false
+    label:
+      en_US: Google Sheet URL or Spreadsheet ID
+      zh_Hans: Google Sheet 链接或表格 ID
+    human_description:
+      en_US: Full Google Sheets URL or raw Spreadsheet ID. Required for import_public, import_service_account, and export_service_account (unless dry_run is enabled). Optional for export_apps_script.
+      zh_Hans: 完整的 Google Sheets 链接或原始 Spreadsheet ID。公开导入及 Service Account 模式必填，Apps Script 模式可选。
+    llm_description: Google Sheets URL or raw Spreadsheet ID.
+    form: llm
+  - name: sheet_name
+    type: string
+    required: false
+    default: ""
+    label:
+      en_US: Worksheet Tab Name
+      zh_Hans: 工作表标签名称
+    human_description:
+      en_US: Target worksheet tab name (for example Class Data or Catalog). Missing tabs are created automatically on export; leave blank to use the first sheet or gid.
+      zh_Hans: 目标工作表名称（如 Class Data 或 Catalog）。导出模式下若不存在将自动创建；留空则使用首个工作表或 gid。
+    llm_description: Optional target worksheet tab name.
+    form: llm
+  - name: gid
+    type: string
+    required: false
+    default: ""
+    label:
+      en_US: Worksheet GID (Optional)
+      zh_Hans: 工作表 GID（可选）
+    human_description:
+      en_US: Optional numeric tab GID (for example 0) used for import_public when sheet_name is empty.
+      zh_Hans: 可选的数字工作表 GID（例如 0），在 sheet_name 为空时用于公开导入。
+    form: form
+  - name: write_mode
+    type: select
+    required: false
+    default: append
+    options:
+      - value: append
+        label:
+          en_US: Append Rows
+          zh_Hans: 追加行（Append）
+      - value: replace
+        label:
+          en_US: Replace Tab Contents
+          zh_Hans: 覆盖清空重建（Replace）
+      - value: upsert
+        label:
+          en_US: Upsert by Primary Key
+          zh_Hans: 按主键更新或新增（Upsert）
+    label:
+      en_US: Export Write Mode
+      zh_Hans: 导出写入方式
+    human_description:
+      en_US: Controls how exported rows are written to Google Sheets (append, replace, or upsert using primary_key_column).
+      zh_Hans: 控制导出数据写入方式：追加、清空覆盖，或按主键列原地更新并追加新行。
+    form: form
+  - name: dry_run
+    type: boolean
+    required: false
+    default: false
+    label:
+      en_US: Dry Run (Validate Without Writing)
+      zh_Hans: 试运行（仅校验预览，不写入）
+    human_description:
+      en_US: When enabled on export modes, validates sources, flattens nested JSON, and builds OUTPUT.csv without writing to Google Sheets.
+      zh_Hans: 导出模式下启用时，仅读取并展平数据、生成 OUTPUT.csv 预览而不实际写入 Google Sheets。
+    form: form
+  - name: source_dataset_id
+    type: string
+    required: false
+    label:
+      en_US: Source Apify Dataset ID
+      zh_Hans: 源 Apify 数据集 ID
+    human_description:
+      en_US: Optional Apify Dataset ID to export into Google Sheets.
+      zh_Hans: 可选的源 Apify 数据集 ID，用于导出至 Google Sheets。
+    form: form
+  - name: records_json
+    type: string
+    required: false
+    label:
+      en_US: Inline JSON Records
+      zh_Hans: 内联 JSON 记录数组
+    human_description:
+      en_US: Optional JSON array of objects to export directly into Google Sheets.
+      zh_Hans: 可选的 JSON 对象数组字符串，用于直接导出至 Google Sheets。
+    llm_description: Optional JSON array string of row objects to export into Google Sheets.
+    form: llm
+  - name: source_url
+    type: string
+    required: false
+    label:
+      en_US: Source Data URL (JSON / NDJSON / CSV)
+      zh_Hans: 源数据链接（JSON / NDJSON / CSV）
+    human_description:
+      en_US: Optional public HTTP/HTTPS URL returning JSON, NDJSON, or CSV/TSV rows to export.
+      zh_Hans: 可选的公开 HTTP/HTTPS 数据文件链接（支持 JSON、NDJSON、CSV/TSV）。
+    llm_description: Optional public HTTP/HTTPS URL serving JSON, NDJSON, or CSV data to export.
+    form: llm
+  - name: max_rows
+    type: number
+    required: false
+    default: 50000
+    label:
+      en_US: Maximum Rows Per Run
+      zh_Hans: 单次最大行数
+    human_description:
+      en_US: Maximum number of rows to import or export in a single run (1 to 250000).
+      zh_Hans: 单次运行允许导入或导出的最大行数（1 至 250000）。
+    form: form
+  - name: service_account_json
+    type: secret-input
+    required: false
+    label:
+      en_US: Google Service Account JSON
+      zh_Hans: Google Service Account JSON 凭证
+    human_description:
+      en_US: Full Google Cloud Service Account JSON key (required for import_service_account and export_service_account). Share the Sheet with the Service Account email first.
+      zh_Hans: 完整的 Google Cloud Service Account JSON 密钥内容（Service Account 读写模式必填，请先将表格共享给该服务账号邮箱）。
+    form: form
+  - name: apps_script_url
+    type: string
+    required: false
+    label:
+      en_US: Google Apps Script Web App URL
+      zh_Hans: Google Apps Script Web App 链接
+    human_description:
+      en_US: Deployed HTTPS Google Apps Script Web App URL for export_apps_script mode.
+      zh_Hans: 用于 export_apps_script 模式的已部署 HTTPS Google Apps Script Web App 链接。
+    form: form
+  - name: webhook_secret
+    type: secret-input
+    required: false
+    label:
+      en_US: Apps Script Webhook Secret (Optional)
+      zh_Hans: Apps Script 校验密钥（可选）
+    human_description:
+      en_US: Optional shared validation value sent to your Apps Script Web App to prevent unauthorized writes.
+      zh_Hans: 可选的共享校验值，随请求体发往您的 Apps Script 端点以防止未授权写入。
+    form: form
+  - name: primary_key_column
+    type: string
+    required: false
+    default: ""
+    label:
+      en_US: Primary Key Column (For Upsert)
+      zh_Hans: 主键列名（Upsert 模式必填）
+    human_description:
+      en_US: Column name used to match existing rows when write_mode is upsert (for example id, sku, or url).
+      zh_Hans: 当写入模式为 upsert 时用于匹配现有行的列名（如 id、sku 或 url）。
+    form: form
+  - name: deduplicate_by_column
+    type: string
+    required: false
+    default: ""
+    label:
+      en_US: Deduplicate Rows by Column
+      zh_Hans: 按列去重
+    human_description:
+      en_US: Optional column name used to remove duplicate rows within this run before syncing.
+      zh_Hans: 可选列名，用于在同步前对本次运行的重复行进行去重。
+    form: form
+  - name: flatten_nested_objects
+    type: boolean
+    required: false
+    default: true
+    label:
+      en_US: Flatten Nested JSON Objects
+      zh_Hans: 展平嵌套 JSON 对象
+    human_description:
+      en_US: Recursively flatten nested objects into dot-notation columns (for example pricing.amount) so spreadsheet writes succeed cleanly.
+      zh_Hans: 递归将嵌套对象展平为点号列名（例如 pricing.amount），避免表格写入失败。
+    form: form
+  - name: array_join_delimiter
+    type: string
+    required: false
+    default: ", "
+    label:
+      en_US: Array Join Delimiter
+      zh_Hans: 数组拼接分隔符
+    human_description:
+      en_US: Delimiter used when joining primitive arrays into a single spreadsheet cell.
+      zh_Hans: 将基础类型数组拼接为单个单元格文本时使用的分隔符。
+    form: form
+  - name: columns
+    type: string
+    required: false
+    label:
+      en_US: Include & Order Specific Columns
+      zh_Hans: 指定保留列与顺序
+    human_description:
+      en_US: Optional comma- or newline-separated ordered list of column names to keep.
+      zh_Hans: 可选的逗号或换行分隔列名列表，用于仅保留并按顺序排列指定列。
+    form: form
+  - name: exclude_columns
+    type: string
+    required: false
+    label:
+      en_US: Exclude Columns
+      zh_Hans: 排除列
+    human_description:
+      en_US: Optional comma- or newline-separated list of column names to drop before syncing.
+      zh_Hans: 可选的逗号或换行分隔列名列表，同步前自动移除。
+    form: form
+  - name: value_input_option
+    type: select
+    required: false
+    default: USER_ENTERED
+    options:
+      - value: USER_ENTERED
+        label:
+          en_US: USER_ENTERED (Parse Numbers, Dates & Formulas)
+          zh_Hans: USER_ENTERED（自动解析数字、日期与公式）
+      - value: RAW
+        label:
+          en_US: RAW (Store Literal Strings)
+          zh_Hans: RAW（按原始文本字面值存储）
+    label:
+      en_US: Google Sheets Value Input Option
+      zh_Hans: 单元格写入解析模式
+    human_description:
+      en_US: Controls whether Google Sheets parses numbers, dates, and formulas (USER_ENTERED) or stores raw literal strings (RAW).
+      zh_Hans: 控制 Google Sheets 是否解析数字、日期与公式（USER_ENTERED）或按纯文本字面值存储（RAW）。
+    form: form
+  - name: infer_types
+    type: boolean
+    required: false
+    default: true
+    label:
+      en_US: Infer Numeric & Boolean Types on Import
+      zh_Hans: 导入时自动推断数字与布尔类型
+    human_description:
+      en_US: Convert clean numeric and boolean cells into JSON numbers and booleans on public sheet imports while keeping leading-zero IDs as strings.
+      zh_Hans: 导入公开表格时自动将数字与布尔值转换为对应 JSON 类型，同时保留前导零编码为字符串。
+    form: form
+  - name: chunk_size
+    type: number
+    required: false
+    default: 5000
+    label:
+      en_US: Rows Per API Batch Chunk
+      zh_Hans: 单批写入行数
+    human_description:
+      en_US: Number of rows written per batch request (50 to 5000; auto-capped at 1000 for Apps Script).
+      zh_Hans: 每次批量请求写入的行数（50 至 5000；Apps Script 模式下自动上限 1000）。
+    form: form
+  - name: max_retries
+    type: number
+    required: false
+    default: 4
+    label:
+      en_US: Max Retries on HTTP 429 / 5xx
+      zh_Hans: 限流/瞬态错误最大重试次数
+    human_description:
+      en_US: Number of automatic exponential-backoff retries on HTTP 429 or 5xx responses (0 to 8).
+      zh_Hans: 遇到 HTTP 429 或 5xx 时的自动指数退避重试次数（0 至 8）。
+    form: form
+  - name: watch_mode
+    type: boolean
+    required: false
+    default: false
+    label:
+      en_US: Enable Incremental Watch Mode
+      zh_Hans: 启用增量监听模式（Watch Mode）
+    human_description:
+      en_US: Persist row fingerprints in Apify Key-Value Store so recurring schedules only sync new or modified rows.
+      zh_Hans: 在 Apify 键值存储中记录已同步行指纹，使定时任务仅处理新增或变更行。
+    form: form
+  - name: only_new
+    type: boolean
+    required: false
+    default: true
+    label:
+      en_US: Skip Unchanged Rows in Watch Mode
+      zh_Hans: 监听模式下跳过未变更行
+    human_description:
+      en_US: Used with watch_mode enabled; skips unchanged rows already synced in prior runs at zero row fee.
+      zh_Hans: 配合监听模式使用，跳过先前已同步且未变更的行且不产生行费用。
+    form: form
+  - name: watch_state_key
+    type: string
+    required: false
+    default: default-gsheets-watch
+    label:
+      en_US: Watch State Namespace Key
+      zh_Hans: 监听状态命名空间键
+    human_description:
+      en_US: Stable namespace key separating watch checkpoints for different spreadsheets or recurring schedules.
+      zh_Hans: 用于隔离不同表格或定时同步任务的监听断点命名空间键。
+    form: form
+  - name: max_spend_usd
+    type: number
+    required: false
+    default: 0.15
+    label:
+      en_US: Max Spend Cap (USD)
+      zh_Hans: 最大费用上限（USD）
+    human_description:
+      en_US: Hard USD spend limit passed to Apify maxTotalChargeUsd (0.01 to 100.00).
+      zh_Hans: 传递给 Apify maxTotalChargeUsd 的严格美元消费上限（0.01 至 100.00）。
+    form: form
+output_schema:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        type: object
+      description: Imported Google Sheet rows (on import modes) or export sync receipt records (on export modes).
+    item_count:
+      type: integer
+      description: Number of imported rows or export receipt items returned.
+    actor_slug:
+      type: string
+      description: Canonical StructMint Apify Actor identifier executed.
+    max_spend_usd:
+      type: number
+      description: USD spend cap enforced on the Apify run.
+extra:
+  python:
+    source: tools/google_sheets_sync.py
