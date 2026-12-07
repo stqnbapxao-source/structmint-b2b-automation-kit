@@ -2,6 +2,57 @@
   "name": "StructMint 00 — Live B2B ATS Hiring Velocity & Disclosed Salary Tracker",
   "nodes": [
     {
+      "parameters": {
+        "content": "## B2B ATS Hiring Velocity & Disclosed Salary Tracker\n\n### How it works\nThis workflow pulls public job-board listings, disclosed salary bands, and department hiring counts across **Ashby**, **Lever**, and **Greenhouse** boards via StructMint's Apify Actors, then aggregates per-company hiring velocity and remote ratios into one clean JSON summary.\n\n1. Starts from a manual trigger (swap to a Schedule Trigger for weekly runs).\n2. Fetches structured jobs and compensation bands from Ashby, Lever, and Greenhouse with built-in `?maxTotalChargeUsd=0.25` spend caps.\n3. Merges and summarizes roles, disclosed salary coverage, remote job ratios, and sample departments per organization.\n\n### Setup steps\n- [ ] Create an Apify account and copy your API token (`https://console.apify.com/settings/integrations`).\n- [ ] Set the `APIFY_API_TOKEN` environment variable in n8n (or switch the `Authorization` header to an n8n Header Auth credential).\n- [ ] Customize `ashbySlugs`, `leverSlugs`, and `greenhouseTokens` in the HTTP Request nodes for your target companies, then click **Execute workflow**.",
+        "height": 560,
+        "width": 540
+      },
+      "id": "sticky-overview",
+      "name": "Sticky Note — Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-460, 140]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 1. Trigger workflow\nStart manually for testing or swap to a Schedule Trigger for automated runs.",
+        "height": 320,
+        "width": 200
+      },
+      "id": "sticky-trigger",
+      "name": "Sticky Note — Trigger",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [120, 140]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 2. Extract public ATS boards & salary tiers\nFetches live openings from Ashby, Lever, and Greenhouse via Apify with `?maxTotalChargeUsd=0.25` spend caps on every request.",
+        "height": 320,
+        "width": 680
+      },
+      "id": "sticky-extract",
+      "name": "Sticky Note — Extract ATS",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [360, 140]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 3. Aggregate signals\nComputes per-company open roles, disclosed salary counts, remote ratios, and sample departments.",
+        "height": 320,
+        "width": 240
+      },
+      "id": "sticky-aggregate",
+      "name": "Sticky Note — Aggregate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1080, 140]
+    },
+    {
       "parameters": {},
       "id": "manual-trigger",
       "name": "When clicking Execute workflow",
