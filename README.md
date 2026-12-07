@@ -142,7 +142,7 @@ Direct Apify-hosted MCP alternative (requires `APIFY_TOKEN` upfront on handshake
 Inspect all 8 tools immediately (zero dependencies, zero clone, zero build required):
 
 ```bash
-npx -y github:stqnbapxao-source/structmint-b2b-automation-kit --list
+npx -y github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0 --list
 ```
 
 Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor/mcp.json`) — for **VS Code** (`.vscode/mcp.json`), replace the top-level `"mcpServers"` key with `"servers"` and add `"type": "stdio"`. Replace `YOUR_APIFY_TOKEN` and override `maxTotalChargeUsd` per tool call whenever you want a tighter or higher spend guard:
@@ -154,7 +154,7 @@ Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor
       "command": "npx",
       "args": [
         "-y",
-        "github:stqnbapxao-source/structmint-b2b-automation-kit"
+        "github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0"
       ],
       "env": {
         "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
