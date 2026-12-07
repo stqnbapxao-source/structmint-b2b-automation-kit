@@ -1,34 +1,36 @@
-# StructMint — Apify Storefront, Remote Streamable HTTP MCP & Automation Kit
+# StructMint
 
-> MIT-licensed Remote Streamable HTTP MCP gateway (zero-auth discovery), zero-dependency `npx` stdio CLI, Claude Code/Codex `SKILL.md`, Official Dify Marketplace plugin (`structmint/structmint_automation`), n8n & Make workflows, and 20 live pay-per-event Apify Actors.
+> Pay-per-event Apify Actors, Cloudflare Remote Streamable HTTP MCP gateway (zero-auth discovery), zero-dependency stdio CLI, Agent Skill (`SKILL.md`), Official Dify Marketplace plugin (`structmint/structmint_automation`), and MIT n8n/Make workflows.
 
-## Instant Agent & MCP Connection
+## Agent & MCP Quickstart
 
-- **Remote Streamable HTTP Endpoint (`HTTP 200` on `initialize` & `tools/list` with zero auth):** `https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp`
-- **Health Endpoint:** `https://structmint-mcp.denkiz-aurora-web.workers.dev/health`
-- **Official MCP Registry (`v1.2.0`):** `io.github.stqnbapxao-source/structmint-media-pdf-mcp` (`https://registry.modelcontextprotocol.io/v0/servers?search=structmint`)
-- **Zero-Dependency `npx` Stdio CLI:** `npx -y github:stqnbapxao-source/structmint-b2b-automation-kit` (`--list` inspects all 8 tools locally)
-- **Install Agent Skill (`SKILL.md`):** `npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit` · [skills.sh listing](https://www.skills.sh/stqnbapxao-source/structmint-b2b-automation-kit/structmint-automation)
-- **Install Claude Code Plugin Marketplace:** `/plugin marketplace add stqnbapxao-source/structmint-b2b-automation-kit`
-- **Glama Verified:** [Glama Connector (`100%` Profile · Healthy · `3.9/5` Grade A TDQS)](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp) · [Glama Server (`83%` Discovery · `4.0/5` Grade A TDQS)](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit)
+- [Remote Streamable HTTP MCP Endpoint](https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp): Streamable HTTP MCP endpoint (`HTTP 200` on `initialize` and `tools/list` with zero auth; pass `Authorization: Bearer APIFY_TOKEN` for `tools/call`)
+- [Gateway Health Check](https://structmint-mcp.denkiz-aurora-web.workers.dev/health): Live worker version (`1.2.0`) and 8-tool manifest check
+- [Official MCP Registry Entry](https://registry.modelcontextprotocol.io/v0/servers?search=structmint): Canonical `io.github.stqnbapxao-source/structmint-media-pdf-mcp` listing (`v1.2.0`)
+- [StructMint Automation Kit Repository](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit): Zero-dependency `npx` stdio MCP, `SKILL.md` (`npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit`), and Claude Code `/plugin marketplace add` manifest
+- [skills.sh Skill Page](https://www.skills.sh/stqnbapxao-source/structmint-b2b-automation-kit/structmint-automation): Verified `structmint-automation` Agent Skill page
+- [Glama Verified Connector](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp): `100%` profile completion, healthy endpoint, and `3.9/5` Grade A TDQS across all 8 tools
+- [Glama Server Listing](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit): `83%` discovery score and `4.0/5` Grade A TDQS
 
-## Core MCP Tools & Apify Actors (`https://apify.com/structmint`)
+## Apify Store Flagship Actors
 
-- `structmint_pdf_image_ocr_text_extractor` -> `https://apify.com/structmint/pdf-image-ocr-text-extractor` — Hybrid RapidOCR ONNX + digital PDF text layer OCR (`$0.0025/OCR page`, `$0.0005/text page`, `$0` failed files).
-- `structmint_extract_diff_pdf_tables` -> `https://apify.com/structmint/pdf-structured-tables-watch` — Deterministic PDF table extraction (JSON/CSV/Markdown/RAG chunks) and cell-level report diffs (`$0.006/PDF`).
-- `structmint_transcribe_audio_podcast` -> `https://apify.com/structmint/audio-podcast-transcriber` — Local INT8 Whisper + BYOK Groq/OpenAI/Deepgram transcription for MP3/MP4/WAV & Podcast RSS (`onlyNew: true`, SRT/VTT/RAG).
-- `structmint_bulk_media_download` -> `https://apify.com/structmint/bulk-file-media-downloader` — Parallel media & HTML asset downloader with WebP/AVIF optimization, SHA-256 Watch Mode dedup, `ARCHIVE.zip`, and R2/S3/B2 sync.
-- `structmint_ai_image_upscaler_2x_4x` -> `https://apify.com/structmint/ai-image-upscaler-2x-4x-batch` — 2x/4x Real-ESRGAN ONNX batch super-resolution with RGBA alpha preservation.
-- `structmint_dedupe_merge_dataset` -> `https://apify.com/structmint/dataset-lead-dedupe-normalizer` — Merge and Jaro-Winkler deduplicate large CSV/JSON/Apify datasets to `OUTPUT.csv` + native `.xlsx` (`$0.30/1k rows`).
-- `structmint_sync_google_sheets` -> `https://apify.com/structmint/google-sheets-dataset-sync` — Reliable Apify Dataset <-> Google Sheets upsert/export/import via RS256 Service Account OAuth2 or Apps Script.
-- `structmint_pagespeed_lighthouse_cwv_auditor` -> `https://apify.com/structmint/pagespeed-lighthouse-cwv-auditor` — Bulk Mobile & Desktop Google Lighthouse / Core Web Vitals auditing with CrUX, regression alerts, and CSV export (`$3.20/1k`).
+- [PDF & Image OCR Text Extractor](https://apify.com/structmint/pdf-image-ocr-text-extractor): Hybrid RapidOCR ONNX and digital PDF text layer OCR (`$0.0025/OCR page`, `$0.0005/text page`, `$0` failed files)
+- [PDF Structured Tables & Report-Change Watch](https://apify.com/structmint/pdf-structured-tables-watch): Deterministic PDF table extraction (JSON/CSV/Markdown/RAG chunks) and cell-level diffs (`$0.006/PDF`)
+- [Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber): Local INT8 Whisper and BYOK Groq/OpenAI/Deepgram transcription for MP3/MP4/WAV and Podcast RSS (`onlyNew: true`, SRT/VTT/RAG)
+- [Bulk File & Image Downloader](https://apify.com/structmint/bulk-file-media-downloader): Parallel media and HTML asset extraction with WebP/AVIF optimization, SHA-256 Watch Mode dedup, `ARCHIVE.zip`, and R2/S3/B2 sync
+- [AI Image Upscaler 2x / 4x Batch](https://apify.com/structmint/ai-image-upscaler-2x-4x-batch): 2x/4x Real-ESRGAN ONNX batch super-resolution with RGBA alpha preservation (`$0.008/image`)
+- [Dataset Merger, Deduplicator & CSV/Excel Exporter](https://apify.com/structmint/dataset-lead-dedupe-normalizer): Merge and Jaro-Winkler deduplicate large CSV/JSON/Apify datasets to `OUTPUT.csv` and native `.xlsx` (`$0.30/1k` rows)
+- [Google Sheets Dataset Sync](https://apify.com/structmint/google-sheets-dataset-sync): Export, upsert, and import between Apify Datasets and Google Sheets via RS256 Service Account OAuth2 or Apps Script
+- [PageSpeed & Lighthouse Bulk Auditor](https://apify.com/structmint/pagespeed-lighthouse-cwv-auditor): Bulk Mobile & Desktop Lighthouse and Core Web Vitals auditing with CrUX, regression alerts, and CSV export
+- [All 20 StructMint Apify Actors](https://apify.com/structmint): Full Apify Store catalog
 
-## Additional Live Channels
+## Integrations & Open Benchmarks
 
-- **Dify Marketplace Official Plugin (`v0.2.0`):** `https://marketplace.dify.ai/plugin/structmint/structmint_automation`
-- **Source Repository (MIT):** `https://github.com/stqnbapxao-source/structmint-b2b-automation-kit`
-- **Open Hugging Face Evaluation Datasets:**
-  - `https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark`
-  - `https://huggingface.co/datasets/Structmint/ai-devtools-core-web-vitals-2026`
-  - `https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples`
-  - `https://huggingface.co/datasets/Structmint/german-public-it-procurement-cpv72-sample`
+- [Official Dify Marketplace Plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation): Official verified `structmint/structmint_automation` (`v0.2.0`) plugin
+- [Scanned PDF & Receipt OCR Benchmark](https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark): Open OCR evaluation dataset on Hugging Face
+- [AI DevTools Core Web Vitals 2026](https://huggingface.co/datasets/Structmint/ai-devtools-core-web-vitals-2026): Open Lighthouse & CWV benchmark dataset on Hugging Face
+- [PDF Tables & Podcast RAG Eval Samples](https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples): Open table diff and Whisper RAG evaluation dataset on Hugging Face
+
+## Optional
+
+- [German Public IT Procurement Sample (CPV 72)](https://huggingface.co/datasets/Structmint/german-public-it-procurement-cpv72-sample): Zero-PII EU TED and GLEIF LEI procurement sample dataset (`CC BY 4.0`)

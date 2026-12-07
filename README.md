@@ -99,15 +99,19 @@ Visit the StructMint MCP listing on Glama ([`glama.ai/mcp/servers/@stqnbapxao-so
 - browse the server's tools and check its quality score (`100%` Connector Profile · `3.9/5` Grade A TDQS across all 8 tools)
 - test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
 
-**Install Agent Skill (`SKILL.md` for Claude Code, Cursor, Codex & Antigravity):**
+**Install Agent Skill (`SKILL.md` for Claude Code, Cursor, Codex & Antigravity) or Claude Code Plugin Marketplace:**
 
 ```bash
 npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit
+# Or inside Claude Code:
+/plugin marketplace add stqnbapxao-source/structmint-b2b-automation-kit
 ```
 
 ### Option A — Hosted Streamable HTTP Endpoint (Zero Install · Free Discovery)
 
 Connect any Streamable HTTP MCP client directly to StructMint's Cloudflare edge gateway (`initialize` and `tools/list` return all 8 tools with **zero credentials**; supply your `APIFY_TOKEN` only when calling `tools/call`):
+
+- **Claude Code (`.mcp.json`) / Cursor (`.cursor/mcp.json`):** (`type: "http"` for Claude Code; Cursor also accepts `"url"` directly, and VS Code `.vscode/mcp.json` uses `"servers"` instead of `"mcpServers"`)
 
 ```json
 {
@@ -121,6 +125,14 @@ Connect any Streamable HTTP MCP client directly to StructMint's Cloudflare edge 
     }
   }
 }
+```
+
+- **OpenAI Codex (`~/.codex/config.toml`):**
+
+```toml
+[mcp_servers.structmint]
+url = "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp"
+bearer_token_env_var = "APIFY_TOKEN"
 ```
 
 Direct Apify-hosted MCP alternative (requires `APIFY_TOKEN` upfront on handshake): `https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pdf-image-ocr-text-extractor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/google-sheets-dataset-sync,structmint/dataset-lead-dedupe-normalizer,structmint/ai-image-upscaler-2x-4x-batch,structmint/pagespeed-lighthouse-cwv-auditor`
