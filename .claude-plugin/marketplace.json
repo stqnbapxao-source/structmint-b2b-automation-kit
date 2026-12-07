@@ -1,0 +1,33 @@
+{
+  "name": "structmint-b2b-automation-kit",
+  "owner": {
+    "name": "StructMint",
+    "email": "stqn.bapxao@gmail.com"
+  },
+  "metadata": {
+    "description": "StructMint Agent Skill & MCP gateway for OCR, PDF table diffing, Whisper transcription, bulk media WebP/R2/S3 sync, AI upscaling, dataset dedupe, Google Sheets upsert, and Lighthouse Core Web Vitals audits on Apify",
+    "version": "1.2.0"
+  },
+  "plugins": [
+    {
+      "name": "structmint-automation",
+      "source": "./skills/structmint-automation",
+      "skills": "./",
+      "description": "Automate document OCR, deterministic PDF table extraction and diffing, Whisper podcast/video transcription, bulk media WebP/R2/S3 downloads, AI image upscaling, CSV/Excel deduplication, Google Sheets upserts, and bulk PageSpeed Core Web Vitals audits via StructMint's zero-dependency MCP server or Remote Streamable HTTP gateway.",
+      "keywords": [
+        "apify",
+        "mcp",
+        "ocr",
+        "whisper",
+        "google-sheets",
+        "pagespeed",
+        "lighthouse",
+        "web-scraping",
+        "deduplication",
+        "r2-s3"
+      ],
+      "category": "data-extraction",
+      "version": "1.2.0"
+    }
+  ]
+}
