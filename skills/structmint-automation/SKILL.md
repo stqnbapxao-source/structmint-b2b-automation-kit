@@ -34,7 +34,7 @@ Discovery (`initialize` and `tools/list`) works with **zero credentials** (`HTTP
   "mcpServers": {
     "structmint": {
       "command": "npx",
-      "args": ["-y", "github:stqnbapxao-source/structmint-b2b-automation-kit"],
+      "args": ["-y", "github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0"],
       "env": {
         "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
       }
@@ -46,7 +46,7 @@ Discovery (`initialize` and `tools/list`) works with **zero credentials** (`HTTP
 Inspect all tools locally before configuring tokens:
 
 ```bash
-npx -y github:stqnbapxao-source/structmint-b2b-automation-kit --list
+npx -y github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0 --list
 ```
 
 ## Available Tools & When to Use Them
