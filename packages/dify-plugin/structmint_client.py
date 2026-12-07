@@ -8,6 +8,7 @@ caps on Actor executions.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ import httpx
 
 API_BASE_URL = "https://api.apify.com"
 ACTOR_NAMESPACE = "structmint"
-USER_AGENT = "structmint-automation-dify-plugin/0.1.0"
+USER_AGENT = "structmint-automation-dify-plugin/0.2.0"
 
 VALIDATE_TIMEOUT = httpx.Timeout(connect=10.0, read=15.0, write=10.0, pool=10.0)
 RUN_TIMEOUT = httpx.Timeout(connect=10.0, read=150.0, write=15.0, pool=10.0)
@@ -33,6 +34,10 @@ ALLOWED_ACTOR_SLUGS = frozenset(
         "dataset-lead-dedupe-normalizer",
         "audio-podcast-transcriber",
         "pdf-structured-tables-watch",
+        "google-sheets-dataset-sync",
+        "pdf-image-ocr-text-extractor",
+        "ai-image-upscaler-2x-4x-batch",
+        "pagespeed-lighthouse-cwv-auditor",
     }
 )
 
@@ -41,7 +46,10 @@ _SENSITIVE_PATTERNS = (
     re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,}\b", re.IGNORECASE),
     re.compile(r"\b(?:sk|gsk)_[A-Za-z0-9_-]{12,}\b"),
     re.compile(r"\bsk-[A-Za-z0-9_-]{12,}\b"),
+    re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b"),
 )
+
+_BLOCKED_HOST_SUFFIXES = (".localhost", ".local", ".internal")
 
 
 class StructMintError(Exception):
@@ -134,25 +142,57 @@ def parse_csv_or_line_list(raw_value: Any) -> list[str]:
     return entries
 
 
-def validate_http_urls(urls: list[str], field_name: str) -> list[str]:
-    """Ensure every URL uses http:// or https:// with a non-empty hostname.
+def _is_disallowed_ssrf_host(hostname: str) -> bool:
+    """Return True if a hostname targets localhost, internal domains, or non-global IPs."""
+    host = hostname.strip().lower().rstrip(".")
+    if not host or host == "localhost" or host.endswith(_BLOCKED_HOST_SUFFIXES):
+        return True
+    try:
+        ip_obj = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return (
+        ip_obj.is_private
+        or ip_obj.is_loopback
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_reserved
+        or ip_obj.is_unspecified
+    )
+
+
+def validate_http_urls(
+    urls: list[str],
+    field_name: str,
+    *,
+    require_https: bool = False,
+) -> list[str]:
+    """Ensure every URL uses public http:// or https:// with SSRF host filtering.
 
     Args:
         urls: Candidate URL strings.
         field_name: Parameter name used in validation errors.
+        require_https: When True, reject plain ``http://`` URLs.
 
     Returns:
         Validated list of URL strings.
 
     Raises:
-        StructMintInputError: If any URL is malformed or uses a disallowed scheme.
+        StructMintInputError: If any URL is malformed, uses a disallowed scheme,
+            or targets a private, loopback, link-local, or metadata host.
     """
+    allowed_schemes = {"https"} if require_https else {"http", "https"}
+    scheme_label = "HTTPS" if require_https else "HTTP/HTTPS"
     validated: list[str] = []
     for url in urls:
         parsed = urlparse(url)
-        if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+        if parsed.scheme.lower() not in allowed_schemes or not parsed.netloc or not parsed.hostname:
             raise StructMintInputError(
-                f"{field_name} contains an invalid HTTP/HTTPS URL: {url[:120]}"
+                f"{field_name} contains an invalid {scheme_label} URL: {url[:120]}"
+            )
+        if _is_disallowed_ssrf_host(parsed.hostname):
+            raise StructMintInputError(
+                f"{field_name} cannot target private, loopback, or metadata hosts: {url[:120]}"
             )
         validated.append(url)
     return validated
@@ -247,44 +287,82 @@ def parse_int_in_range(
     return value
 
 
+def parse_float_in_range(
+    raw_value: Any,
+    field_name: str,
+    minimum: float,
+    maximum: float,
+    default: float | None = None,
+) -> float | None:
+    """Parse a floating-point parameter and enforce inclusive bounds.
+
+    Args:
+        raw_value: Incoming parameter value.
+        field_name: Parameter name for clear error reporting.
+        minimum: Minimum allowed numeric value.
+        maximum: Maximum allowed numeric value.
+        default: Value returned when raw_value is None or blank.
+
+    Returns:
+        Validated float or ``default`` when omitted.
+
+    Raises:
+        StructMintInputError: If non-numeric or outside ``[minimum, maximum]``.
+    """
+    if raw_value is None or str(raw_value).strip() == "":
+        return default
+    try:
+        value = float(raw_value)
+    except (TypeError, ValueError):
+        raise StructMintInputError(f"{field_name} must be a number") from None
+    if value != value or value < minimum or value > maximum:
+        raise StructMintInputError(
+            f"{field_name} must be between {minimum} and {maximum}"
+        )
+    return value
+
+
 def parse_choice(
     raw_value: Any,
     field_name: str,
     allowed: tuple[str, ...],
     default: str,
 ) -> str:
-    """Validate an enumerated string option.
+    """Validate an enumerated string option and return its canonical casing.
 
     Args:
         raw_value: Incoming string value.
         field_name: Parameter name for error reporting.
-        allowed: Tuple of accepted lowercase values.
+        allowed: Tuple of accepted canonical option strings.
         default: Default value when input is empty.
 
     Returns:
-        Validated choice string.
+        Validated canonical choice string from ``allowed``.
 
     Raises:
-        StructMintInputError: If value is not in ``allowed``.
+        StructMintInputError: If value is not in ``allowed`` (case-insensitive).
     """
-    cleaned = str(raw_value or "").strip().lower()
-    if not cleaned:
+    raw_text = str(raw_value or "").strip()
+    if not raw_text:
         return default
-    if cleaned not in allowed:
+    lookup = {option.lower(): option for option in allowed}
+    matched = lookup.get(raw_text.lower())
+    if matched is None:
         raise StructMintInputError(
             f"{field_name} must be one of: {', '.join(allowed)}"
         )
-    return cleaned
+    return matched
 
 
-def parse_records_json(raw_value: Any) -> list[dict[str, Any]]:
-    """Parse a JSON array of record objects for dataset deduplication.
+def parse_json_object_list(raw_value: Any, field_name: str) -> list[dict[str, Any]]:
+    """Parse a JSON array of plain objects from a string or pre-parsed list.
 
     Args:
         raw_value: JSON string or pre-parsed list of dictionaries.
+        field_name: Parameter name used in error reporting.
 
     Returns:
-        List of dictionary records.
+        List of dictionary objects.
 
     Raises:
         StructMintInputError: If JSON cannot be parsed or is not a list of objects.
@@ -299,11 +377,26 @@ def parse_records_json(raw_value: Any) -> list[dict[str, Any]]:
             data = json.loads(text)
         except json.JSONDecodeError as exc:
             raise StructMintInputError(
-                f"records_json is not valid JSON: {exc.msg}"
+                f"{field_name} is not valid JSON: {exc.msg}"
             ) from None
     if not isinstance(data, list) or not all(isinstance(row, dict) for row in data):
-        raise StructMintInputError("records_json must be a JSON array of objects")
+        raise StructMintInputError(f"{field_name} must be a JSON array of objects")
     return data
+
+
+def parse_records_json(raw_value: Any) -> list[dict[str, Any]]:
+    """Parse a JSON array of record objects for dataset or spreadsheet tools.
+
+    Args:
+        raw_value: JSON string or pre-parsed list of dictionaries.
+
+    Returns:
+        List of dictionary records.
+
+    Raises:
+        StructMintInputError: If JSON cannot be parsed or is not a list of objects.
+    """
+    return parse_json_object_list(raw_value, "records_json")
 
 
 def format_spend_param(amount: float) -> str:

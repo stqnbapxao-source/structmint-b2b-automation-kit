@@ -1,11 +1,13 @@
-version: 0.1.0
+version: 0.2.0
 type: plugin
 author: structmint
 name: structmint_automation
 label:
   en_US: StructMint Automation
+  zh_Hans: StructMint 自动化工具集
 description:
-  en_US: Run StructMint Apify data automation tools from Dify workflows and agents. Download and optimize bulk media to WebP/AVIF/ZIP/S3/R2, merge and deduplicate datasets to JSON/CSV/XLSX, transcribe audio or podcast RSS to SRT/VTT/Markdown/RAG chunks, and extract or diff structured PDF tables with strict spend caps.
+  en_US: Run all 8 flagship StructMint Apify data, media, document, and web performance automation tools from Dify workflows and agents with strict maxTotalChargeUsd spend caps — PDF Tables & Diff Watch, PDF & Image OCR, Whisper Audio & Podcast Transcriber, Bulk File & Media Downloader, Dataset Merge/Dedupe/Excel, Google Sheets Sync, AI Image Upscaler (2x/4x), and PageSpeed Lighthouse Core Web Vitals Auditor.
+  zh_Hans: 在 Dify 工作流与智能体中一键调用 StructMint 8 款旗舰 Apify 自动化工具（内置 maxTotalChargeUsd 费用上限保护）：PDF 表格提取与变更对比、PDF 与图片本地 OCR、Whisper 音频/播客转录、批量媒体下载与优化、数据集去重与 Excel 导出、Google Sheets 双向同步、AI 图片 2x/4x 批量超分放大、以及 PageSpeed Lighthouse 核心网页指标批量审计。
 icon: icon.png
 tags:
   - productivity

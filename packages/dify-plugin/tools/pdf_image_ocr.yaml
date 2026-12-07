@@ -1,0 +1,256 @@
+identity:
+  name: pdf_image_ocr
+  author: structmint
+  label:
+    en_US: PDF & Image OCR Text Extractor
+    zh_Hans: PDF 与图片本地 OCR 文字提取
+description:
+  human:
+    en_US: Extract clean text, page-headed Markdown, optional bounding boxes, and token-bounded RAG chunks from scanned PDFs, receipts, invoices, screenshots, and rotated images using pre-baked local RapidOCR (ONNX) with a fast hybrid text-layer path.
+    zh_Hans: 使用内置本地 RapidOCR（ONNX）与智能混合文本层路由，从扫描版 PDF、收据、发票、截图和旋转照片中提取精准文本、分页 Markdown、可选边界框坐标及 RAG 切片。
+  llm: Extract text, page-headed Markdown, optional bounding boxes, and RAG chunks from scanned PDFs, receipts, screenshots, and images using StructMint's pdf-image-ocr-text-extractor Apify Actor. Supply newline URLs in urls_text, an Apify Dataset ID in source_dataset_id, or inline base64 files in base64_files_json.
+parameters:
+  - name: urls_text
+    type: string
+    required: false
+    label:
+      en_US: PDF & Image URLs (One Per Line)
+      zh_Hans: PDF 与图片链接（每行一个）
+    human_description:
+      en_US: One public HTTP/HTTPS URL per line pointing to PDFs (.pdf) or images (.png, .jpg, .jpeg, .webp, .bmp, .tiff, .gif). Blank lines and # comments are ignored.
+      zh_Hans: 每行一个公开 HTTP/HTTPS 链接，支持 PDF 及常见图片格式（PNG/JPG/WebP/BMP/TIFF/GIF），自动忽略空行与 # 注释。
+    llm_description: Newline-separated public HTTP/HTTPS URLs of scanned or digital PDFs and images to OCR.
+    form: llm
+  - name: source_dataset_id
+    type: string
+    required: false
+    label:
+      en_US: Source Apify Dataset ID (Optional)
+      zh_Hans: 源 Apify 数据集 ID（可选）
+    human_description:
+      en_US: Optional Apify Dataset ID containing PDF or image URLs to OCR.
+      zh_Hans: 可选的上游 Apify 数据集 ID，自动读取其中的 PDF 或图片链接。
+    form: form
+  - name: url_field
+    type: string
+    required: false
+    default: ""
+    label:
+      en_US: Dataset URL Field Path (Optional)
+      zh_Hans: 数据集链接字段路径（可选）
+    human_description:
+      en_US: Optional field name or dot/bracket path inside each dataset item (for example pdfUrl or images[].url). Leave blank for auto-discovery.
+      zh_Hans: 可选字段名或路径（如 pdfUrl、images[].url）；留空则自动识别常见链接字段。
+    form: form
+  - name: base64_files_json
+    type: string
+    required: false
+    label:
+      en_US: Inline Base64 Files JSON (Optional)
+      zh_Hans: 内联 Base64 文件 JSON（可选）
+    human_description:
+      en_US: Optional JSON array of inline files so private receipts or PDFs can be OCR'd without public hosting. Format [{"filename":"receipt.png","base64":"..."}].
+      zh_Hans: 可选的内联文件 JSON 数组（格式 [{"filename":"receipt.png","base64":"..."}]），无需公网托管即可识别私密文件。
+    llm_description: Optional JSON array of inline base64 file objects with filename and base64 fields.
+    form: form
+  - name: ocr_mode
+    type: select
+    required: false
+    default: auto
+    options:
+      - value: auto
+        label:
+          en_US: Auto Hybrid (Fast Digital Text + RapidOCR for Scans)
+          zh_Hans: 智能混合（电子版直提文本 + 扫描件/图片 OCR）
+      - value: force_ocr
+        label:
+          en_US: Force OCR (Rasterize Every Page)
+          zh_Hans: 强制全页 OCR（逐页栅格化识别）
+      - value: text_only
+        label:
+          en_US: Text Layer Only (Skip OCR)
+          zh_Hans: 仅提取电子文本层（跳过 OCR）
+    label:
+      en_US: OCR Routing Mode
+      zh_Hans: OCR 路由模式
+    human_description:
+      en_US: Controls how digital PDF text layers versus scanned pages and images are routed through PyMuPDF and RapidOCR.
+      zh_Hans: 控制电子 PDF 文本层与扫描页/图片在 PyMuPDF 与本地 RapidOCR 之间的路由方式。
+    form: form
+  - name: min_text_chars_per_page
+    type: number
+    required: false
+    default: 50
+    label:
+      en_US: Min Embedded Text Chars Per Page
+      zh_Hans: 每页最少内嵌字符阈值
+    human_description:
+      en_US: In auto mode, PDF pages with at least this many embedded characters use the fast text-layer path; pages below fall back to RapidOCR (0 to 2000).
+      zh_Hans: 在 auto 模式下，内嵌字符数达到该阈值的页面直接走高速文本层，低于阈值则自动回退到 RapidOCR（0 至 2000）。
+    form: form
+  - name: dpi
+    type: number
+    required: false
+    default: 220
+    label:
+      en_US: PDF Rasterization DPI
+      zh_Hans: PDF 栅格化分辨率（DPI）
+    human_description:
+      en_US: Rendering resolution in DPI when rasterizing PDF pages for OCR (120 to 350; default 220).
+      zh_Hans: 将 PDF 页面渲染为图像供 OCR 识别时的分辨率（120 至 350，默认 220）。
+    form: form
+  - name: auto_rotate
+    type: boolean
+    required: false
+    default: true
+    label:
+      en_US: Auto-Orient EXIF & Rotated Text
+      zh_Hans: 自动校正 EXIF 方向与旋转文字
+    human_description:
+      en_US: Apply EXIF orientation transposition on camera images and enable RapidOCR's rotated text classifier.
+      zh_Hans: 自动校正手机拍照 EXIF 方向并启用 RapidOCR 旋转文本分类器。
+    form: form
+  - name: min_confidence
+    type: number
+    required: false
+    default: 0
+    label:
+      en_US: Minimum Line Confidence (0.0 - 0.99)
+      zh_Hans: 最低行置信度过滤（0.0 - 0.99）
+    human_description:
+      en_US: Optional confidence threshold (0.0 to 0.99) to filter noisy OCR lines; leave at 0 to keep all lines.
+      zh_Hans: 可选置信度阈值（0.0 至 0.99），用于过滤低置信度噪点行；设为 0 则保留全部结果。
+    form: form
+  - name: include_markdown
+    type: boolean
+    required: false
+    default: true
+    label:
+      en_US: Include Page-Headed Markdown
+      zh_Hans: 输出分页 Markdown
+    human_description:
+      en_US: Include clean page-headed Markdown (## Page 1, ## Page 2) in each dataset item.
+      zh_Hans: 在每条输出记录中包含结构清晰的分页 Markdown。
+    form: form
+  - name: include_bounding_boxes
+    type: boolean
+    required: false
+    default: false
+    label:
+      en_US: Include Line Bounding Boxes
+      zh_Hans: 输出文本行坐标框
+    human_description:
+      en_US: Include 4-point polygon coordinates, text, and confidence for each recognized line inside pages[].
+      zh_Hans: 在 pages[] 中附带每行识别结果的四点多边形坐标、文本与置信度。
+    form: form
+  - name: include_rag_chunks
+    type: boolean
+    required: false
+    default: false
+    label:
+      en_US: Include Token-Bounded RAG Chunks
+      zh_Hans: 输出带页码引用的 RAG 切片
+    human_description:
+      en_US: Split extracted text into page-cited, token-bounded chunks ready for LLM and RAG vector pipelines.
+      zh_Hans: 将提取文本拆分为带页码范围与 Token 上限的 RAG 切片，便于直接入库检索。
+    form: form
+  - name: rag_max_tokens
+    type: number
+    required: false
+    default: 400
+    label:
+      en_US: Target Max Tokens Per RAG Chunk
+      zh_Hans: 单个 RAG 切片最大 Token 数
+    human_description:
+      en_US: Soft estimated token ceiling per RAG chunk when include_rag_chunks is enabled (50 to 2000).
+      zh_Hans: 启用 RAG 切片时每个分块的预估 Token 上限（50 至 2000）。
+    form: form
+  - name: save_files_to_kvs
+    type: boolean
+    required: false
+    default: true
+    label:
+      en_US: Save OUTPUT.md & OUTPUT.txt to Key-Value Store
+      zh_Hans: 保存 OUTPUT.md 与 OUTPUT.txt 到键值存储
+    human_description:
+      en_US: Save consolidated downloadable OUTPUT.md and OUTPUT.txt files to the run's Key-Value Store at no extra fee.
+      zh_Hans: 将汇总后的可下载 OUTPUT.md 与 OUTPUT.txt 保存至本次运行的 Apify 键值存储（免费包含）。
+    form: form
+  - name: max_file_size_mb
+    type: number
+    required: false
+    default: 50
+    label:
+      en_US: Max File Size (MB)
+      zh_Hans: 单文件最大体积（MB）
+    human_description:
+      en_US: Maximum allowed file size per PDF or image in MB (1 to 150).
+      zh_Hans: 单个 PDF 或图片允许的最大文件体积（1 至 150 MB）。
+    form: form
+  - name: max_pages_per_pdf
+    type: number
+    required: false
+    default: 50
+    label:
+      en_US: Max Pages Per PDF / TIFF
+      zh_Hans: 单文档最大处理页数
+    human_description:
+      en_US: Maximum number of pages processed per PDF or multi-page TIFF file (1 to 500).
+      zh_Hans: 每个 PDF 或多页 TIFF 文件最多处理的页数（1 至 500）。
+    form: form
+  - name: max_files
+    type: number
+    required: false
+    default: 100
+    label:
+      en_US: Max Files Per Run
+      zh_Hans: 单次运行最大文件数
+    human_description:
+      en_US: Upper limit on total unique files processed per run (1 to 500).
+      zh_Hans: 单次运行处理的不重复文件数量上限（1 至 500）。
+    form: form
+  - name: request_timeout_secs
+    type: number
+    required: false
+    default: 45
+    label:
+      en_US: HTTP Download Timeout (Seconds)
+      zh_Hans: HTTP 下载超时（秒）
+    human_description:
+      en_US: Per-file HTTP download timeout in seconds (5 to 180).
+      zh_Hans: 单个文件的 HTTP 下载超时秒数（5 至 180）。
+    form: form
+  - name: max_spend_usd
+    type: number
+    required: false
+    default: 0.25
+    label:
+      en_US: Max Spend Cap (USD)
+      zh_Hans: 最大费用上限（USD）
+    human_description:
+      en_US: Hard USD spend limit passed to Apify maxTotalChargeUsd (0.01 to 100.00).
+      zh_Hans: 传递给 Apify maxTotalChargeUsd 的严格美元消费上限（0.01 至 100.00）。
+    form: form
+output_schema:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        type: object
+      description: Extracted OCR document records containing text, markdown, pages, avgConfidence, optional bounding boxes, and optional ragChunks.
+    item_count:
+      type: integer
+      description: Number of processed document or image records returned.
+    extracted_markdown:
+      type: string
+      description: Combined extracted Markdown or plain text across all returned files for downstream LLM/RAG nodes.
+    actor_slug:
+      type: string
+      description: Canonical StructMint Apify Actor identifier executed.
+    max_spend_usd:
+      type: number
+      description: USD spend cap enforced on the Apify run.
+extra:
+  python:
+    source: tools/pdf_image_ocr.py
