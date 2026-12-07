@@ -5,6 +5,8 @@
 ## Agent & MCP Quickstart
 
 - [Remote Streamable HTTP MCP Endpoint](https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp): Streamable HTTP MCP endpoint (`HTTP 200` on `initialize` and `tools/list` with zero auth; pass `Authorization: Bearer APIFY_TOKEN` for `tools/call`)
+- [MCP Server Card JSON](https://structmint-mcp.denkiz-aurora-web.workers.dev/.well-known/mcp/server-card.json): SEP-1649 machine-readable MCP server discovery metadata (`HTTP 200`)
+- [Hugging Face MCP Playground](https://huggingface.co/spaces/Structmint/b2b-automation-mcp-playground): Live zero-token browser MCP endpoint playground (`Static` Space)
 - [Gateway Health Check](https://structmint-mcp.denkiz-aurora-web.workers.dev/health): Live worker version (`1.2.0`) and 8-tool manifest check
 - [Official MCP Registry Entry](https://registry.modelcontextprotocol.io/v0/servers?search=structmint): Canonical `io.github.stqnbapxao-source/structmint-media-pdf-mcp` listing (`v1.2.0`)
 - [StructMint Automation Kit Repository](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit): Zero-dependency `npx` stdio MCP, `SKILL.md` (`npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit`), and Claude Code `/plugin marketplace add` manifest
@@ -29,8 +31,10 @@
 - [Official Dify Marketplace Plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation): Official verified `structmint/structmint_automation` (`v0.2.0`) plugin
 - [Scanned PDF & Receipt OCR Benchmark (Hugging Face)](https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark): Open OCR evaluation dataset on Hugging Face
 - [Scanned PDF & Receipt OCR Benchmark (Kaggle)](https://www.kaggle.com/datasets/structmint/scanned-pdf-and-receipt-ocr-benchmark-zero-pii): Open zero-PII OCR benchmark dataset on Kaggle (MIT)
+- [Scanned PDF & Receipt OCR EDA Notebook (Kaggle)](https://www.kaggle.com/code/structmint/scanned-pdf-receipt-ocr-benchmark-eda-zero-pii): Reproducible public Kaggle notebook evaluating orientation and recall metrics
 - [AI DevTools Core Web Vitals 2026 (Hugging Face)](https://huggingface.co/datasets/Structmint/ai-devtools-core-web-vitals-2026): Open Lighthouse & CWV benchmark dataset on Hugging Face
 - [AI & DevTools Core Web Vitals Benchmark (Kaggle)](https://www.kaggle.com/datasets/structmint/ai-and-devtools-core-web-vitals-benchmark-2026): Open Lighthouse & CWV benchmark dataset on Kaggle (MIT)
+- [AI DevTools Core Web Vitals EDA Notebook (Kaggle)](https://www.kaggle.com/code/structmint/2026-ai-devtools-core-web-vitals-benchmark-eda): Reproducible public Kaggle notebook analyzing 12 live 2026 AI & DevTools sites
 - [PDF Tables & Podcast RAG Eval Samples](https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples): Open table diff and Whisper RAG evaluation dataset on Hugging Face
 
 ## Optional

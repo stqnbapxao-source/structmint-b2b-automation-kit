@@ -125,10 +125,11 @@
       <span class="eyebrow">Includes Free $5/mo Apify Credit · Pay-Per-Event · Zero Subscriptions</span>
       <h1>Deterministic Apify Actors &amp; Remote MCP Tools for n8n, Make &amp; AI Pipelines</h1>
       <p class="lead">
-        Stateless, memory-bounded automation tools built for real production edge cases — run free with Apify's built-in <strong>$5/mo free platform credit</strong> (~2,000 scanned PDF OCR pages, ~1,400 Lighthouse CWV audits, or ~900 min Whisper audio) with strict SSRF protection, <code>maxSpendUsd</code> caps, and <strong>$0 charge</strong> on unchanged Watch Mode inputs or errors.
+        Stateless, memory-bounded automation tools built for real production edge cases — run free with Apify's built-in <strong>$5/mo free platform credit</strong> (~2,000 scanned PDF OCR pages, ~1,400 Lighthouse CWV audits, ~900 min Whisper audio, or ~625 AI 2x/4x upscales) with strict SSRF protection, <code>maxSpendUsd</code> caps, and <strong>$0 charge</strong> on unchanged Watch Mode inputs or errors.
       </p>
       <div class="cta-row">
         <a class="btn primary" href="https://apify.com/structmint/pdf-image-ocr-text-extractor">Run Scanned PDF OCR ($0.0025/pg) &rarr;</a>
+        <a class="btn" href="https://huggingface.co/spaces/Structmint/b2b-automation-mcp-playground">HF MCP Playground</a>
         <a class="btn" href="https://apify.com/structmint/pdf-structured-tables-watch">PDF Table Diff Watch</a>
         <a class="btn" href="https://apify.com/structmint/ai-image-upscaler-2x-4x-batch">AI Upscaler 2x/4x ($0.008)</a>
         <a class="btn" href="https://apify.com/structmint/pagespeed-lighthouse-cwv-auditor">PageSpeed CWV ($0.0035)</a>
@@ -237,6 +238,7 @@
           <div class="card-links">
             <a href="https://apify.com/structmint/pdf-image-ocr-text-extractor">Run on Apify &rarr;</a>
             <a href="https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark">Open OCR Benchmark</a>
+            <a href="https://www.kaggle.com/code/structmint/scanned-pdf-receipt-ocr-benchmark-eda-zero-pii">Kaggle EDA Notebook</a>
           </div>
         </article>
 
@@ -261,7 +263,7 @@
           <div class="card-links">
             <a href="https://apify.com/structmint/pagespeed-lighthouse-cwv-auditor">Run on Apify &rarr;</a>
             <a href="https://huggingface.co/datasets/Structmint/ai-devtools-core-web-vitals-2026">12-Site CWV Benchmark</a>
-            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit">MIT MCP &amp; Docs</a>
+            <a href="https://www.kaggle.com/code/structmint/2026-ai-devtools-core-web-vitals-benchmark-eda">Kaggle EDA Notebook</a>
           </div>
         </article>
 
@@ -281,13 +283,13 @@
 
     <section>
       <h2>Connect Directly via Official Dify Plugin, MCP Server &amp; AI Directories</h2>
-      <p class="lead" style="font-size:15px;">Available directly on the <a href="https://marketplace.dify.ai/plugin/structmint/structmint_automation">Official Dify Marketplace</a> (<code>structmint/structmint_automation</code>), the <a href="https://registry.modelcontextprotocol.io/v0/servers?search=structmint">Official MCP Registry</a> (<code>io.github.stqnbapxao-source/structmint-media-pdf-mcp</code>), <a href="https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit">Glama MCP Servers (Grade A)</a>, <a href="https://www.skills.sh/stqnbapxao-source/structmint-b2b-automation-kit/structmint-automation">skills.sh</a>, and <a href="https://grok-build.directory/plugins/structmint-media-pdf-audio-sheets-mcp">Grok Build Directory</a>:</p>
+      <p class="lead" style="font-size:15px;">Available directly on the <a href="https://marketplace.dify.ai/plugin/structmint/structmint_automation">Official Dify Marketplace</a> (<code>structmint/structmint_automation</code>), the <a href="https://registry.modelcontextprotocol.io/v0/servers?search=structmint">Official MCP Registry</a> (<code>io.github.stqnbapxao-source/structmint-media-pdf-mcp</code>), <a href="https://huggingface.co/spaces/Structmint/b2b-automation-mcp-playground">Hugging Face Space Playground</a>, <a href="https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit">Glama MCP Servers (Grade A)</a>, <a href="https://www.skills.sh/stqnbapxao-source/structmint-b2b-automation-kit/structmint-automation">skills.sh</a>, and <a href="https://grok-build.directory/plugins/structmint-media-pdf-audio-sheets-mcp">Grok Build Directory</a> (machine-readable SEP-1649 <a href="https://structmint-mcp.denkiz-aurora-web.workers.dev/.well-known/mcp/server-card.json"><code>/.well-known/mcp/server-card.json</code></a>):</p>
       <p style="margin: 0 0 12px;">
         <a href="https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp">
           <img src="https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp/badges/score.svg" alt="StructMint Media, Audio &amp; PDF Automation MCP connector on Glama" height="44" />
         </a>
       </p>
-      <p class="lead" style="font-size:14px; margin-bottom:10px;">Install as an Agent Skill (<code>npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit</code>), add in Claude Code (<code>/plugin marketplace add stqnbapxao-source/structmint-b2b-automation-kit</code>), run stdio inspection (<code>npx -y github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0 --list</code>), or connect straight to our zero-auth-discovery Streamable HTTP endpoint:</p>
+      <p class="lead" style="font-size:14px; margin-bottom:10px;">Install as an Agent Skill (<code>npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit</code>), add in Claude Code (<code>/plugin marketplace add stqnbapxao-source/structmint-b2b-automation-kit</code>), run commit-pinned stdio inspection (<code>npx -y github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0 --list</code> · SHA <code>fee3f3b</code>), or connect straight to our zero-auth-discovery Streamable HTTP endpoint:</p>
       <div class="cta-row" style="margin-bottom:12px;">
         <button type="button" id="mcp-probe-btn" class="btn primary" style="cursor:pointer;">Test Live MCP Endpoint (0 Tokens)</button>
         <button type="button" id="mcp-copy-btn" class="btn" style="cursor:pointer;">Copy MCP JSON Config</button>
