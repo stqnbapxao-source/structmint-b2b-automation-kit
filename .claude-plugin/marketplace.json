@@ -28,6 +28,60 @@
       ],
       "category": "data-extraction",
       "version": "1.2.0"
+    },
+    {
+      "name": "structmint-pdf-ocr-tables",
+      "source": "./skills/structmint-pdf-ocr-tables",
+      "skills": "./",
+      "description": "Extract structured JSON/CSV tables, line-item price diffs, bounding boxes, and clean Markdown from scanned supplier invoices, receipts, and digital PDFs using RapidOCR ONNX and deterministic table extraction on Apify.",
+      "keywords": [
+        "pdf",
+        "ocr",
+        "invoice",
+        "receipt",
+        "tables",
+        "diff",
+        "apify",
+        "mcp"
+      ],
+      "category": "data-extraction",
+      "version": "1.0.0"
+    },
+    {
+      "name": "structmint-bulk-media-upscaler",
+      "source": "./skills/structmint-bulk-media-upscaler",
+      "skills": "./",
+      "description": "Bulk download images and files from URLs/HTML into WebP/AVIF, SHA-256 deduped ZIP, or Cloudflare R2/AWS S3/B2, and batch upscale 2x/4x PNG/JPG assets preserving RGBA alpha for e-commerce catalogs.",
+      "keywords": [
+        "bulk-download",
+        "image-upscaler",
+        "webp",
+        "r2",
+        "s3",
+        "ecommerce",
+        "apify",
+        "mcp"
+      ],
+      "category": "media-processing",
+      "version": "1.0.0"
+    },
+    {
+      "name": "structmint-audio-whisper-rag",
+      "source": "./skills/structmint-audio-whisper-rag",
+      "skills": "./",
+      "description": "Transcribe long MP3/MP4/WAV audio and Podcast RSS feeds into timestamped SRT/VTT captions, Markdown, and RAG chunks with automatic >25 MB chunking and incremental watch deduplication.",
+      "keywords": [
+        "whisper",
+        "transcription",
+        "podcast",
+        "rss",
+        "rag",
+        "srt",
+        "apify",
+        "mcp"
+      ],
+      "category": "media-processing",
+      "version": "1.0.0"
     }
   ]
 }

@@ -1,17 +1,33 @@
 ---
 name: structmint-automation
+version: 1.2.0
 description: Automate document OCR, deterministic PDF table extraction and diffing, Whisper podcast/video transcription, bulk media WebP/R2/S3 downloads, AI image upscaling, CSV/Excel deduplication, Google Sheets upserts, and bulk PageSpeed Core Web Vitals audits via StructMint's zero-dependency MCP server or Remote Streamable HTTP gateway.
+metadata:
+  openclaw:
+    requires:
+      env:
+        - APIFY_TOKEN
+    primaryEnv: APIFY_TOKEN
 ---
 
 # StructMint Automation Skill (8 Pay-Per-Event Apify Tools via MCP)
 
 Use this skill when a user needs deterministic, stateless document, media, audio, spreadsheet, or web-performance processing without installing Python OCR stacks, Ghostscript, Java, local Whisper weights, or headless Chrome pipelines.
 
+## Mandatory Consent & Cost Gate (Required Before Any Paid Action)
+
+Every `tools/call` execution invokes a Pay-Per-Event Apify Actor billed to the caller's Apify account (every Apify account includes **`$5/mo` free starter credit**). Before invoking any billed `tools/call` run, and before enabling external destination writes (`uploadToS3: true` to Cloudflare R2 / AWS S3 / Backblaze B2, or `writeMode` writes to Google Sheets), **MUST ask the user for explicit confirmation** covering:
+1. Target tool name and input URLs/datasets/spreadsheets.
+2. Estimated maximum billable cost and the `maxTotalChargeUsd` hard spend cap (default `$0.15`–`$0.25` for single tests).
+3. Any external cloud bucket or spreadsheet write target.
+
+Discovery (`initialize`, `tools/list`, `--list`, `--mcp-config`) is always `$0.00` and requires zero credentials.
+
 ## Connection Options
 
 ### 1. Remote Streamable HTTP MCP (Zero-Auth Discovery)
 
-Discovery (`initialize` and `tools/list`) works with **zero credentials** (`HTTP 200`). Supply an Apify API token only when running `tools/call`:
+Discovery (`initialize` and `tools/list`) works with **zero credentials** (`HTTP 200`). Supply `APIFY_TOKEN` via Bearer header only when running `tools/call`:
 
 ```json
 {
@@ -20,14 +36,16 @@ Discovery (`initialize` and `tools/list`) works with **zero credentials** (`HTTP
       "type": "http",
       "url": "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp",
       "headers": {
-        "Authorization": "Bearer YOUR_APIFY_TOKEN"
+        "Authorization": "Bearer <APIFY_TOKEN>"
       }
     }
   }
 }
 ```
 
-### 2. Zero-Dependency Stdio CLI (`npx`)
+### 2. Pinned Stdio CLI (`npx`)
+
+Pin the exact tagged release (`#mcp-v1.2.0`, commit `fee3f3bee25e9adcf8182fd23495ac1013904580`):
 
 ```json
 {
@@ -36,7 +54,7 @@ Discovery (`initialize` and `tools/list`) works with **zero credentials** (`HTTP
       "command": "npx",
       "args": ["-y", "github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0"],
       "env": {
-        "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
+        "APIFY_TOKEN": "<APIFY_TOKEN>"
       }
     }
   }
