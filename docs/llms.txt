@@ -27,8 +27,10 @@
 ## Integrations & Open Benchmarks
 
 - [Official Dify Marketplace Plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation): Official verified `structmint/structmint_automation` (`v0.2.0`) plugin
-- [Scanned PDF & Receipt OCR Benchmark](https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark): Open OCR evaluation dataset on Hugging Face
-- [AI DevTools Core Web Vitals 2026](https://huggingface.co/datasets/Structmint/ai-devtools-core-web-vitals-2026): Open Lighthouse & CWV benchmark dataset on Hugging Face
+- [Scanned PDF & Receipt OCR Benchmark (Hugging Face)](https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark): Open OCR evaluation dataset on Hugging Face
+- [Scanned PDF & Receipt OCR Benchmark (Kaggle)](https://www.kaggle.com/datasets/structmint/scanned-pdf-and-receipt-ocr-benchmark-zero-pii): Open zero-PII OCR benchmark dataset on Kaggle (MIT)
+- [AI DevTools Core Web Vitals 2026 (Hugging Face)](https://huggingface.co/datasets/Structmint/ai-devtools-core-web-vitals-2026): Open Lighthouse & CWV benchmark dataset on Hugging Face
+- [AI & DevTools Core Web Vitals Benchmark (Kaggle)](https://www.kaggle.com/datasets/structmint/ai-and-devtools-core-web-vitals-benchmark-2026): Open Lighthouse & CWV benchmark dataset on Kaggle (MIT)
 - [PDF Tables & Podcast RAG Eval Samples](https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples): Open table diff and Whisper RAG evaluation dataset on Hugging Face
 
 ## Optional
