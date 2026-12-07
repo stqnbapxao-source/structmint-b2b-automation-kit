@@ -371,6 +371,15 @@ export class StructMintToolRegistry {
 	}
 
 	/**
+	 * Returns serializable tool metadata including Actor slugs and default spend caps
+	 * for the zero-dependency root `npx` CLI.
+	 * @returns Array of tool catalog entries without imperative `prepareCall` hooks.
+	 */
+	public listToolCatalog(): Array<Omit<StructMintToolSpec, "prepareCall">> {
+		return this.orderedTools.map(({ prepareCall: _prepareCall, ...meta }) => meta);
+	}
+
+	/**
 	 * Looks up a tool specification by its exact MCP tool name.
 	 * @param name MCP tool name.
 	 * @returns Tool specification or `undefined` if unknown.

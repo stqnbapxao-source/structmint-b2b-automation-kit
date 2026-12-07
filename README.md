@@ -99,14 +99,12 @@ Visit the StructMint MCP listing on Glama ([`glama.ai/mcp/servers/@stqnbapxao-so
 - browse the server's tools and check its quality score
 - test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
 
-### Option A — Local Node.js / `npx` (Claude Desktop, Cursor & VS Code)
+### Option A — One-Command Zero-Dependency `npx` (Claude Desktop, Cursor & VS Code)
 
-Clone once and compile the stdio bridge (Node.js 20+ / 22 LTS):
+Inspect all 8 tools immediately (zero dependencies, zero clone, zero build required):
 
 ```bash
-git clone https://github.com/stqnbapxao-source/structmint-b2b-automation-kit.git
-cd structmint-b2b-automation-kit/packages/mcp-server
-npm ci && npm run build
+npx -y github:stqnbapxao-source/structmint-b2b-automation-kit --list
 ```
 
 Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor/mcp.json`) — for **VS Code** (`.vscode/mcp.json`), replace the top-level `"mcpServers"` key with `"servers"` and add `"type": "stdio"`. Replace `YOUR_APIFY_TOKEN` and override `maxTotalChargeUsd` per tool call whenever you want a tighter or higher spend guard:
@@ -117,10 +115,8 @@ Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor
     "structmint": {
       "command": "npx",
       "args": [
-        "--no-install",
-        "--prefix",
-        "/ABSOLUTE/PATH/TO/structmint-b2b-automation-kit/packages/mcp-server",
-        "structmint-mcp-server"
+        "-y",
+        "github:stqnbapxao-source/structmint-b2b-automation-kit"
       ],
       "env": {
         "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
@@ -130,7 +126,7 @@ Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor
 }
 ```
 
-*(You can also run `"command": "node"` with `"args": ["/ABSOLUTE/PATH/TO/structmint-b2b-automation-kit/packages/mcp-server/dist/index.js"]`.)*
+*(Prefer cloning? `git clone https://github.com/stqnbapxao-source/structmint-b2b-automation-kit.git && cd structmint-b2b-automation-kit/packages/mcp-server && npm ci && npm run build` and point to `packages/mcp-server/dist/index.js`.)*
 
 ### Option B — Docker (Zero Local Node Setup)
 

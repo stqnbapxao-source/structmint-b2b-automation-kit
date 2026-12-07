@@ -103,7 +103,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const ep = $input.first().json;\nconst chunks = Array.isArray(ep.ragChunks) ? ep.ragChunks : [];\nreturn chunks.map((chunk) => ({\n  json: {\n    episodeTitle: ep.title || 'Untitled Episode',\n    showTitle: ep.showTitle || '',\n    sourceUrl: ep.sourceUrl,\n    detectedLanguage: ep.detectedLanguage,\n    durationSec: ep.durationSec,\n    chunkIndex: chunk.chunkIndex,\n    startSec: chunk.startSec,\n    endSec: chunk.endSec,\n    estimatedTokens: chunk.estimatedTokens,\n    text: chunk.text,\n    srtUrl: ep.kvsArtifacts?.srtUrl || null,\n    markdownUrl: ep.kvsArtifacts?.markdownUrl || null\n  }\n}));"
+        "jsCode": "const output = [];\nfor (const item of $input.all()) {\n  const ep = item.json || {};\n  const chunks = Array.isArray(ep.ragChunks) ? ep.ragChunks : [];\n  for (const chunk of chunks) {\n    output.push({\n      json: {\n        episodeTitle: ep.title || 'Untitled Episode',\n        showTitle: ep.showTitle || '',\n        episodeGuid: ep.episodeGuid || null,\n        publishedAt: ep.publishedAt || null,\n        sourceUrl: ep.sourceUrl,\n        detectedLanguage: ep.detectedLanguage,\n        durationSec: ep.durationSec,\n        wordCount: ep.wordCount,\n        chunkIndex: chunk.chunkIndex,\n        startSec: chunk.startSec,\n        endSec: chunk.endSec,\n        estimatedTokens: chunk.estimatedTokens,\n        text: chunk.text,\n        srtUrl: ep.kvsArtifacts?.srtUrl || null,\n        vttUrl: ep.kvsArtifacts?.vttUrl || null,\n        markdownUrl: ep.kvsArtifacts?.markdownUrl || null\n      }\n    });\n  }\n}\nreturn output;"
       },
       "id": "expand-rag-chunks",
       "name": "Expand Vector-Ready RAG Chunks",

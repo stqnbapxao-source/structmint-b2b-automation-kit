@@ -5,6 +5,9 @@
   "type": "module",
   "main": "./dist/StructMintClient.js",
   "types": "./dist/StructMintClient.d.ts",
+  "bin": {
+    "structmint-mcp": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/StructMintClient.d.ts",
@@ -23,7 +26,8 @@
   "homepage": "https://apify.com/structmint",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test test/*.test.mjs"
   },
   "devDependencies": {
     "typescript": "^5.8.2"
