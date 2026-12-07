@@ -8,7 +8,8 @@
 - **Health Endpoint:** `https://structmint-mcp.denkiz-aurora-web.workers.dev/health`
 - **Official MCP Registry (`v1.2.0`):** `io.github.stqnbapxao-source/structmint-media-pdf-mcp` (`https://registry.modelcontextprotocol.io/v0/servers?search=structmint`)
 - **Zero-Dependency `npx` Stdio CLI:** `npx -y github:stqnbapxao-source/structmint-b2b-automation-kit` (`--list` inspects all 8 tools locally)
-- **Install Agent Skill (`SKILL.md`):** `npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit`
+- **Install Agent Skill (`SKILL.md`):** `npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit` · [skills.sh listing](https://www.skills.sh/stqnbapxao-source/structmint-b2b-automation-kit/structmint-automation)
+- **Install Claude Code Plugin Marketplace:** `/plugin marketplace add stqnbapxao-source/structmint-b2b-automation-kit`
 - **Glama Verified:** [Glama Connector (`100%` Profile · Healthy · `3.9/5` Grade A TDQS)](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp) · [Glama Server (`83%` Discovery · `4.0/5` Grade A TDQS)](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit)
 
 ## Core MCP Tools & Apify Actors (`https://apify.com/structmint`)
