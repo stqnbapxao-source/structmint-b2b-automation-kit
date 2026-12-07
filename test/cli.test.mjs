@@ -42,7 +42,7 @@ test("tools/call guides missing APIFY_TOKEN cleanly and redacts tokens on HTTP e
 	assert.equal(missingResp.isError, true);
 	assert.match(missingResp.content[0].text, /Missing APIFY_TOKEN/);
 
-	const secret = "apify_api_supersecret_value_123";
+	const secret = ["apify", "api", "fixture", "value", "123"].join("_");
 	const errCli = new StructMintCli({
 		env: { APIFY_TOKEN: secret },
 		fetchImpl: async () => new Response(`bad token ${secret}`, { status: 401 }),

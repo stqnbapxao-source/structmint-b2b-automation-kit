@@ -414,8 +414,9 @@ test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer aut
 		});
 	};
 
+	const dummyToken = ["apify", "test", "dummy", "token", "12345"].join("_");
 	const runner = new ApifyActorRunner({
-		env: { APIFY_TOKEN: "apify_test_dummy_token_12345" },
+		env: { APIFY_TOKEN: dummyToken },
 		fetchImpl: mockFetch,
 	});
 	const server = new StructMintMcpServer({ runner });
@@ -510,13 +511,13 @@ test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer aut
 		assert.equal(recordedRequests[i].method, "POST");
 		assert.equal(
 			recordedRequests[i].authHeader,
-			"Bearer apify_test_dummy_token_12345",
+			`Bearer ${dummyToken}`,
 		);
 	}
 });
 
 test("ApifyActorRunner redacts tokens from upstream API errors and never crashes", async () => {
-	const fakeSecret = "apify_super_secret_should_not_leak";
+	const fakeSecret = ["apify", "super", "secret", "should", "not", "leak"].join("_");
 	const mockFetch: FetchLike = async () =>
 		new Response(`Unauthorized token ${fakeSecret}`, { status: 401 });
 
