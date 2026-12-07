@@ -93,7 +93,7 @@ export class ApifyActorRunner {
 		);
 		this.fetchImpl = options.fetchImpl ?? fetch;
 		this.env = options.env ?? process.env;
-		this.serverVersion = options.serverVersion ?? "1.0.0";
+		this.serverVersion = options.serverVersion ?? "1.1.0";
 	}
 
 	/**
@@ -230,7 +230,7 @@ export class ApifyActorRunner {
 			return `Actor structmint/${call.actorSlug} was not found or is not yet publicly available (${call.actorUrl}).`;
 		}
 		if (status === 408 || status === 504) {
-			return "The synchronous run timed out; try reducing batch size (e.g. maxFiles/maxPagesPerPdf/maxEpisodesPerFeed).";
+			return "The synchronous run timed out; try reducing batch size (e.g. maxFiles/maxPagesPerPdf/maxEpisodesPerFeed/maxImages/maxUrls).";
 		}
 		return "";
 	}

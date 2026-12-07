@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.stqnbapxao-source/structmint-media-pdf-mcp",
-  "title": "StructMint Media, Audio & PDF Automation MCP",
-  "description": "Podcast Whisper RAG, bulk R2/S3/WebP downloads, PDF table diffs, and 10k-row CSV/Excel dedupe.",
-  "version": "1.0.0",
+  "title": "StructMint Automation MCP (PDF, OCR, Audio, Media, Sheets & CWV)",
+  "description": "PDF tables & OCR, Whisper audio, bulk media, AI upscaler, PageSpeed CWV, dedupe & Sheets via Apify.",
+  "version": "1.1.0",
   "websiteUrl": "https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/",
   "repository": {
     "url": "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit",
@@ -13,15 +13,38 @@
     {
       "src": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/audio-podcast-transcriber.png",
       "mimeType": "image/png",
-      "sizes": [
-        "512x512"
-      ]
+      "sizes": ["512x512"]
     }
   ],
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://mcp.apify.com/?tools=structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/dataset-lead-dedupe-normalizer"
+      "url": "https://mcp.apify.com/?tools=structmint/google-sheets-dataset-sync,structmint/pdf-image-ocr-text-extractor,structmint/ai-image-upscaler-2x-4x-batch,structmint/pagespeed-lighthouse-cwv-auditor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/dataset-lead-dedupe-normalizer",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer <YOUR_APIFY_TOKEN> from console.apify.com/settings/integrations",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "APIFY_TOKEN",
+          "description": "Your Apify API token from console.apify.com/settings/integrations",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
     }
   ]
 }

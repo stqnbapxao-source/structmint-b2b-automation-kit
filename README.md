@@ -77,7 +77,7 @@ The following 5 specialized technical utilities are currently held in staging wh
 
 ## Installable MCP Server (Claude Desktop, Cursor, VS Code & Glama Inspector)
 
-Run StructMint locally as a lightweight **MIT open-source stdio MCP server** ([`packages/mcp-server/`](./packages/mcp-server/), root [`Dockerfile`](./Dockerfile), and [`glama.json`](./glama.json)) built on `@modelcontextprotocol/sdk`. It exposes **5 high-intent StructMint Apify tools** with transparent pay-per-event cost hints, built-in `?maxTotalChargeUsd` spend guards, and clean unauthenticated `initialize` + `tools/list` inspection (never crashes when `APIFY_TOKEN` is unset):
+Run StructMint locally as a lightweight **MIT open-source stdio MCP server** ([`packages/mcp-server/`](./packages/mcp-server/), root [`Dockerfile`](./Dockerfile), and [`glama.json`](./glama.json)) built on `@modelcontextprotocol/sdk`. It exposes **all 8 flagship StructMint Apify tools** with transparent pay-per-event cost hints, built-in `?maxTotalChargeUsd` spend guards, and clean unauthenticated `initialize` + `tools/list` inspection (never crashes when `APIFY_TOKEN` is unset):
 
 | MCP Tool | StructMint Apify Actor | Default `maxTotalChargeUsd` |
 |---|---|---|
@@ -85,7 +85,10 @@ Run StructMint locally as a lightweight **MIT open-source stdio MCP server** ([`
 | `structmint_dedupe_merge_dataset` | [`structmint/dataset-lead-dedupe-normalizer`](https://apify.com/structmint/dataset-lead-dedupe-normalizer) — merge & deduplicate Apify datasets/CSV/JSON and export `.xlsx`/`.csv` | `$0.25` |
 | `structmint_transcribe_audio_podcast` | [`structmint/audio-podcast-transcriber`](https://apify.com/structmint/audio-podcast-transcriber) — transcribe audio/video/Podcast RSS to text, SRT/VTT, Markdown & RAG chunks | `$0.25` |
 | `structmint_extract_diff_pdf_tables` | [`structmint/pdf-structured-tables-watch`](https://apify.com/structmint/pdf-structured-tables-watch) — extract & diff structured PDF tables (including rotated Form XObjects) | `$0.15` |
-| `structmint_sync_google_sheets` | [`structmint/google-sheets-dataset-sync`](https://apify.com/structmint/google-sheets-dataset-sync) — sync, import & upsert Apify Datasets with Google Sheets | `$0.15` |
+| `structmint_sync_google_sheets` | [`structmint/google-sheets-dataset-sync`](https://apify.com/structmint/google-sheets-dataset-sync) — import/export/upsert Apify Datasets & JSON with Google Sheets (OAuth2 or Apps Script) | `$0.15` |
+| `structmint_pdf_image_ocr_text_extractor` | [`structmint/pdf-image-ocr-text-extractor`](https://apify.com/structmint/pdf-image-ocr-text-extractor) — hybrid local RapidOCR (ONNX) + digital PDF text-layer OCR to text, Markdown, boxes & RAG | `$0.25` |
+| `structmint_ai_image_upscaler_2x_4x` | [`structmint/ai-image-upscaler-2x-4x-batch`](https://apify.com/structmint/ai-image-upscaler-2x-4x-batch) — local Real-ESRGAN ONNX 2x/4x batch super-resolution with RGBA alpha & WebP/PNG/JPEG/ZIP | `$0.25` |
+| `structmint_pagespeed_lighthouse_cwv_auditor` | [`structmint/pagespeed-lighthouse-cwv-auditor`](https://apify.com/structmint/pagespeed-lighthouse-cwv-auditor) — bulk Google Lighthouse & Core Web Vitals (Mobile/Desktop, sitemaps, CrUX, regression watch & CSV) | `$0.25` |
 
 ### Try Online on Glama MCP Directory & Inspector
 

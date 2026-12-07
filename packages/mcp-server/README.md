@@ -1,8 +1,8 @@
 # `@structmint/mcp-server` (Stdio MCP Server for StructMint on Apify)
 
-MIT open-source Model Context Protocol (`stdio`) server exposing **5 production StructMint Apify Actors** to **Claude Desktop**, **Cursor**, **VS Code**, and the **Glama MCP Inspector** with built-in `?maxTotalChargeUsd` spend protection.
+MIT open-source Model Context Protocol (`stdio`) server (`v1.1.0`) exposing **all 8 flagship StructMint Apify Actors** to **Claude Desktop**, **Cursor**, **VS Code**, and the **Glama MCP Inspector** with built-in `?maxTotalChargeUsd` spend protection.
 
-## Exposed Tools
+## Exposed Tools (8 Flagship StructMint Actors)
 
 | MCP Tool | Apify Actor | Default Spend Guard |
 |---|---|---|
@@ -11,6 +11,9 @@ MIT open-source Model Context Protocol (`stdio`) server exposing **5 production 
 | `structmint_transcribe_audio_podcast` | [`structmint/audio-podcast-transcriber`](https://apify.com/structmint/audio-podcast-transcriber) | `$0.25` |
 | `structmint_extract_diff_pdf_tables` | [`structmint/pdf-structured-tables-watch`](https://apify.com/structmint/pdf-structured-tables-watch) | `$0.15` |
 | `structmint_sync_google_sheets` | [`structmint/google-sheets-dataset-sync`](https://apify.com/structmint/google-sheets-dataset-sync) | `$0.15` |
+| `structmint_pdf_image_ocr_text_extractor` | [`structmint/pdf-image-ocr-text-extractor`](https://apify.com/structmint/pdf-image-ocr-text-extractor) | `$0.25` |
+| `structmint_ai_image_upscaler_2x_4x` | [`structmint/ai-image-upscaler-2x-4x-batch`](https://apify.com/structmint/ai-image-upscaler-2x-4x-batch) | `$0.25` |
+| `structmint_pagespeed_lighthouse_cwv_auditor` | [`structmint/pagespeed-lighthouse-cwv-auditor`](https://apify.com/structmint/pagespeed-lighthouse-cwv-auditor) | `$0.25` |
 
 ## Local Build & Test
 
@@ -20,7 +23,7 @@ npm run build
 npm test
 ```
 
-Running the server without `APIFY_TOKEN` cleanly serves `initialize` and `tools/list` (for automated inspection such as Glama MCP Inspector) and returns actionable setup guidance on `tools/call`.
+Running the server without `APIFY_TOKEN` cleanly serves `initialize` and `tools/list` with zero stderr output (for automated inspection such as Glama MCP Inspector) and returns actionable setup guidance on `tools/call`.
 
 ## Docker Usage
 

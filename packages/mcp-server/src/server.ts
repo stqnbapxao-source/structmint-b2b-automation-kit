@@ -18,7 +18,7 @@ import {
 /** Package name reported during MCP `initialize`. */
 export const SERVER_NAME = "structmint-mcp-server";
 /** Package version reported during MCP `initialize`. */
-export const SERVER_VERSION = "1.0.0";
+export const SERVER_VERSION = "1.1.0";
 
 const MAX_RESPONSE_CHARS = 400_000;
 
@@ -31,7 +31,7 @@ export interface StructMintMcpServerOptions {
 }
 
 /**
- * Stdio-compatible MCP server exposing 5 StructMint Apify automation tools.
+ * Stdio-compatible MCP server exposing 8 StructMint Apify automation tools.
  * Starts cleanly and serves `initialize` + `tools/list` with zero credentials so
  * automated MCP inspectors (such as Glama) can inspect schemas without `APIFY_TOKEN`.
  */

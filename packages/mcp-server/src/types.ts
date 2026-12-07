@@ -6,7 +6,10 @@ export type StructMintMcpActorSlug =
 	| "dataset-lead-dedupe-normalizer"
 	| "audio-podcast-transcriber"
 	| "pdf-structured-tables-watch"
-	| "google-sheets-dataset-sync";
+	| "google-sheets-dataset-sync"
+	| "pdf-image-ocr-text-extractor"
+	| "ai-image-upscaler-2x-4x-batch"
+	| "pagespeed-lighthouse-cwv-auditor";
 
 /**
  * JSON Schema object compatible with MCP `tools/list` definitions.

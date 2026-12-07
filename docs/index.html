@@ -189,6 +189,42 @@
 
         <article class="card">
           <div>
+            <h3>PDF &amp; Image OCR Text Extractor (Hybrid RapidOCR)</h3>
+            <p>Extract clean plain text, page-headed Markdown, bounding boxes, and RAG chunks from scanned PDFs, receipts, screenshots, and mixed digital+scanned documents with EXIF/angle auto-rotation.</p>
+            <div class="metric"><strong>Verified Cloud run:</strong> <strong>99.23% accuracy</strong> on real 3-page <code>scanned.pdf</code> in 19.2s. <strong>Cost guide:</strong> $0.0025/OCR page ($0.0005/digital text page) &mdash; 6&times; cheaper than $0.015 OCR tools; $0 on errors.</div>
+          </div>
+          <div class="card-links">
+            <a href="https://apify.com/structmint/pdf-image-ocr-text-extractor">Run on Apify &rarr;</a>
+            <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples">OCR Eval Samples</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <div>
+            <h3>AI Image Upscaler 2x / 4x Batch (Real-ESRGAN ONNX)</h3>
+            <p>Upscale low-res product photos, thumbnails, and transparent PNG assets 2&times; or 4&times; using pre-baked Qualcomm Real-ESRGAN ONNX with overlapping tile blending and RGBA alpha preservation.</p>
+            <div class="metric"><strong>Verified Cloud run:</strong> 512&rarr;1024 upscale in 7.2s with signed public URLs and <code>ARCHIVE.zip</code>. <strong>Cost guide:</strong> $0.008/image (60% cheaper than $0.02/image upscalers); $0 on failed URLs.</div>
+          </div>
+          <div class="card-links">
+            <a href="https://apify.com/structmint/ai-image-upscaler-2x-4x-batch">Run on Apify &rarr;</a>
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit">MIT MCP &amp; Docs</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <div>
+            <h3>PageSpeed &amp; Lighthouse Core Web Vitals Auditor</h3>
+            <p>Audit full sitemaps, URL lists, or Apify Datasets using local Google Lighthouse 12 + optional PSI v5 CrUX field data, bot-interstitial gating ($0 on Cloudflare blocks), and Watch Mode regression alerts.</p>
+            <div class="metric"><strong>Verified Cloud runs:</strong> Mobile &amp; Desktop audits + <code>OUTPUT.csv</code> with full LCP/CLS/TBT/INP &amp; top opportunities. <strong>Cost guide:</strong> $0.006/URL-strategy (94% cheaper than $0.10&ndash;$0.15 batch auditors).</div>
+          </div>
+          <div class="card-links">
+            <a href="https://apify.com/structmint/pagespeed-lighthouse-cwv-auditor">Run on Apify &rarr;</a>
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit">MIT MCP &amp; Docs</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <div>
             <h3>Dataset Merger, Deduplicator &amp; CSV / Excel Exporter</h3>
             <p>Merge multiple Apify Datasets, JSON, JSONL, or CSV files with custom or fuzzy B2B keys, normalize domains/fields, and export clean <code>OUTPUT.csv</code> and native <code>OUTPUT.xlsx</code>.</p>
             <div class="metric"><strong>Verified 10,000-row run:</strong> 10,000 raw &rarr; 6,000 clean rows + <code>OUTPUT.csv</code> (613 KB) + native <code>OUTPUT.xlsx</code> (177 KB) in 2.82s at 18 MB RAM. <strong>Cost guide:</strong> ~$1.80 (Bronze) / ~$1.20 (Gold) per 6,000 clean output rows.</div>
@@ -212,7 +248,7 @@
       <pre><code>{
   "mcpServers": {
     "structmint-media-pdf-kit": {
-      "url": "https://mcp.apify.com/?tools=structmint/google-sheets-dataset-sync,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/dataset-lead-dedupe-normalizer",
+      "url": "https://mcp.apify.com/?tools=structmint/google-sheets-dataset-sync,structmint/pdf-image-ocr-text-extractor,structmint/ai-image-upscaler-2x-4x-batch,structmint/pagespeed-lighthouse-cwv-auditor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/dataset-lead-dedupe-normalizer",
       "headers": {
         "Authorization": "Bearer YOUR_APIFY_API_TOKEN"
       }

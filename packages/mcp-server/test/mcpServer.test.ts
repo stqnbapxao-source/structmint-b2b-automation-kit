@@ -25,6 +25,9 @@ const EXPECTED_TOOLS = [
 	{ name: "structmint_transcribe_audio_podcast", slug: "audio-podcast-transcriber", cap: 0.25 },
 	{ name: "structmint_extract_diff_pdf_tables", slug: "pdf-structured-tables-watch", cap: 0.15 },
 	{ name: "structmint_sync_google_sheets", slug: "google-sheets-dataset-sync", cap: 0.15 },
+	{ name: "structmint_pdf_image_ocr_text_extractor", slug: "pdf-image-ocr-text-extractor", cap: 0.25 },
+	{ name: "structmint_ai_image_upscaler_2x_4x", slug: "ai-image-upscaler-2x-4x-batch", cap: 0.25 },
+	{ name: "structmint_pagespeed_lighthouse_cwv_auditor", slug: "pagespeed-lighthouse-cwv-auditor", cap: 0.25 },
 ] as const;
 
 /**
@@ -170,7 +173,7 @@ test("stdio JSON-RPC: initialize, tools/list, and tools/call work cleanly WITHOU
 				};
 			}>;
 		};
-		assert.equal(listResult.tools.length, 5);
+		assert.equal(listResult.tools.length, 8);
 		assert.deepEqual(
 			listResult.tools.map((t) => t.name),
 			EXPECTED_TOOLS.map((t) => t.name),
@@ -207,16 +210,16 @@ test("stdio JSON-RPC: initialize, tools/list, and tools/call work cleanly WITHOU
 		);
 		assert.match(callResult.content[0]?.text ?? "", /maxTotalChargeUsd=0\.15/);
 
-		// Prove the process remained healthy after the unauthenticated tool call.
+		// Prove the process remained healthy after the unauthenticated tool call with 0 stderr bytes.
 		const followUpList = await harness.sendRequest(4, "tools/list");
 		assert.equal(followUpList.error, undefined);
-		assert.equal(harness.getStderr(), "");
+		assert.equal(Buffer.byteLength(harness.getStderr(), "utf8"), 0);
 	} finally {
 		await harness.close();
 	}
 });
 
-test("StructMintToolRegistry validates inputs and rejects malformed payloads", () => {
+test("StructMintToolRegistry validates inputs and rejects malformed payloads across all 8 tools", () => {
 	const registry = new StructMintToolRegistry();
 
 	assert.throws(
@@ -248,8 +251,85 @@ test("StructMintToolRegistry validates inputs and rejects malformed payloads", (
 	assert.throws(
 		() =>
 			registry.validateAndPrepareCall("structmint_sync_google_sheets", {
-				spreadsheetId: "1abcDEF",
-				mode: "upsert",
+				operationMode: "import_public",
+			}),
+		ToolInputValidationError,
+	);
+	assert.throws(
+		() =>
+			registry.validateAndPrepareCall("structmint_sync_google_sheets", {
+				operationMode: "export_service_account",
+				spreadsheetUrlOrId: "1abcDEF",
+				writeMode: "upsert",
+				records: [{ id: 1 }],
+				serviceAccountJson: '{"client_email":"bot@example.iam.gserviceaccount.com"}',
+			}),
+		ToolInputValidationError,
+	);
+	assert.throws(
+		() =>
+			registry.validateAndPrepareCall("structmint_sync_google_sheets", {
+				operationMode: "export_apps_script",
+				records: [{ id: 1 }],
+				appsScriptUrl: "http://script.google.com/macros/s/abc/exec",
+			}),
+		ToolInputValidationError,
+	);
+	assert.throws(
+		() => registry.validateAndPrepareCall("structmint_pdf_image_ocr_text_extractor", {}),
+		ToolInputValidationError,
+	);
+	assert.throws(
+		() =>
+			registry.validateAndPrepareCall("structmint_pdf_image_ocr_text_extractor", {
+				urlsText: "https://example.com/scanned.pdf",
+				dpi: 600,
+			}),
+		ToolInputValidationError,
+	);
+	assert.throws(
+		() =>
+			registry.validateAndPrepareCall("structmint_pdf_image_ocr_text_extractor", {
+				base64Files: [{ filename: "receipt.png" }],
+			}),
+		ToolInputValidationError,
+	);
+	assert.throws(
+		() => registry.validateAndPrepareCall("structmint_ai_image_upscaler_2x_4x", {}),
+		ToolInputValidationError,
+	);
+	assert.throws(
+		() =>
+			registry.validateAndPrepareCall("structmint_ai_image_upscaler_2x_4x", {
+				urls: ["https://example.com/logo.png"],
+				scale: 3,
+			}),
+		ToolInputValidationError,
+	);
+	assert.throws(
+		() =>
+			registry.validateAndPrepareCall("structmint_ai_image_upscaler_2x_4x", {
+				urls: ["https://example.com/logo.png"],
+				quality: 10,
+			}),
+		ToolInputValidationError,
+	);
+	assert.throws(
+		() => registry.validateAndPrepareCall("structmint_pagespeed_lighthouse_cwv_auditor", {}),
+		ToolInputValidationError,
+	);
+	assert.throws(
+		() =>
+			registry.validateAndPrepareCall("structmint_pagespeed_lighthouse_cwv_auditor", {
+				urlsText: "https://example.com/",
+				categories: ["performance", "pwa"],
+			}),
+		ToolInputValidationError,
+	);
+	assert.throws(
+		() =>
+			registry.validateAndPrepareCall("structmint_pagespeed_lighthouse_cwv_auditor", {
+				sitemapUrl: "ftp://example.com/sitemap.xml",
 			}),
 		ToolInputValidationError,
 	);
@@ -262,19 +342,54 @@ test("StructMintToolRegistry validates inputs and rejects malformed payloads", (
 		ToolInputValidationError,
 	);
 
-	// Valid read-only Google Sheets sync succeeds without records/sourceDatasetId.
-	const readSync = registry.validateAndPrepareCall("structmint_sync_google_sheets", {
-		spreadsheetId: "1SheetIdExample",
-		mode: "read",
-		sheetName: "Leads",
+	// Valid public Google Sheets import succeeds with zero credentials and canonical schema fields.
+	const publicImport = registry.validateAndPrepareCall("structmint_sync_google_sheets", {
+		operationMode: "import_public",
+		spreadsheetUrlOrId: "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+		sheetName: "Class Data",
+		inferTypes: true,
 	});
-	assert.equal(readSync.actorSlug, "google-sheets-dataset-sync");
-	assert.equal(readSync.maxTotalChargeUsd, 0.15);
-	assert.deepEqual(readSync.actorInput, {
-		spreadsheetId: "1SheetIdExample",
-		mode: "read",
-		sheetName: "Leads",
+	assert.equal(publicImport.actorSlug, "google-sheets-dataset-sync");
+	assert.equal(publicImport.maxTotalChargeUsd, 0.15);
+	assert.deepEqual(publicImport.actorInput, {
+		operationMode: "import_public",
+		spreadsheetUrlOrId: "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+		sheetName: "Class Data",
+		inferTypes: true,
+		maxTotalChargeUsd: 0.15,
 	});
+
+	// Valid OCR base64 input and AI Upscaler 4x input prepare cleanly without body maxTotalChargeUsd.
+	const ocrCall = registry.validateAndPrepareCall("structmint_pdf_image_ocr_text_extractor", {
+		base64Files: [{ filename: "receipt.png", base64: "iVBORw0KGgo=" }],
+		ocrMode: "force_ocr",
+		dpi: 250,
+		includeRagChunks: true,
+	});
+	assert.equal(ocrCall.actorSlug, "pdf-image-ocr-text-extractor");
+	assert.equal(ocrCall.maxTotalChargeUsd, 0.25);
+	assert.equal(ocrCall.actorInput.maxTotalChargeUsd, undefined);
+
+	const upscaleCall = registry.validateAndPrepareCall("structmint_ai_image_upscaler_2x_4x", {
+		urlsText: "# comment\nhttps://example.com/logo.png",
+		scale: 4,
+		outputFormat: "png",
+		preserveAlpha: true,
+	});
+	assert.equal(upscaleCall.actorSlug, "ai-image-upscaler-2x-4x-batch");
+	assert.equal(upscaleCall.actorInput.urlsText, "https://example.com/logo.png");
+	assert.equal(upscaleCall.actorInput.scale, 4);
+
+	const cwvCall = registry.validateAndPrepareCall("structmint_pagespeed_lighthouse_cwv_auditor", {
+		sitemapUrl: "https://example.com/sitemap.xml",
+		strategy: "both",
+		engine: "hybrid",
+		watchMode: true,
+		watchStateKey: "client-acme-weekly",
+		regressionThresholdPoints: 5,
+	});
+	assert.equal(cwvCall.actorSlug, "pagespeed-lighthouse-cwv-auditor");
+	assert.equal(cwvCall.actorInput.maxTotalChargeUsd, 0.25);
 });
 
 test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer auth (mocked fetch)", async () => {
@@ -332,9 +447,49 @@ test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer aut
 		},
 		{
 			name: "structmint_sync_google_sheets",
-			args: { spreadsheetId: "1abc", sourceDatasetId: "ds123", mode: "upsert", dedupeKey: "id" },
+			args: {
+				operationMode: "export_service_account",
+				spreadsheetUrlOrId: "1abc",
+				sourceDatasetId: "ds123",
+				writeMode: "upsert",
+				primaryKeyColumn: "id",
+				serviceAccountJson: '{"client_email":"bot@example.iam.gserviceaccount.com","private_key":"dummy"}',
+			},
 			expectedUrl:
 				"https://api.apify.com/v2/acts/structmint~google-sheets-dataset-sync/run-sync-get-dataset-items?maxTotalChargeUsd=0.15",
+		},
+		{
+			name: "structmint_pdf_image_ocr_text_extractor",
+			args: {
+				urlsText: "https://example.com/scanned.pdf",
+				ocrMode: "auto",
+				dpi: 220,
+				maxTotalChargeUsd: 0.3,
+			},
+			expectedUrl:
+				"https://api.apify.com/v2/acts/structmint~pdf-image-ocr-text-extractor/run-sync-get-dataset-items?maxTotalChargeUsd=0.3",
+		},
+		{
+			name: "structmint_ai_image_upscaler_2x_4x",
+			args: {
+				urls: ["https://example.com/product.png"],
+				scale: 2,
+				mode: "ai_neural",
+				outputFormat: "webp",
+			},
+			expectedUrl:
+				"https://api.apify.com/v2/acts/structmint~ai-image-upscaler-2x-4x-batch/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
+		},
+		{
+			name: "structmint_pagespeed_lighthouse_cwv_auditor",
+			args: {
+				urlsText: "https://example.com/",
+				strategy: "mobile",
+				engine: "lighthouse_local",
+				exportCsv: true,
+			},
+			expectedUrl:
+				"https://api.apify.com/v2/acts/structmint~pagespeed-lighthouse-cwv-auditor/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
 		},
 	];
 
@@ -349,7 +504,7 @@ test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer aut
 		assert.equal(parsed.itemCount, 1);
 	}
 
-	assert.equal(recordedRequests.length, 5);
+	assert.equal(recordedRequests.length, 8);
 	for (let i = 0; i < calls.length; i++) {
 		assert.equal(recordedRequests[i].url, calls[i].expectedUrl);
 		assert.equal(recordedRequests[i].method, "POST");

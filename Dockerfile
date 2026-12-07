@@ -11,6 +11,12 @@ RUN npm run build
 
 FROM node:22-slim AS runtime
 
+LABEL org.opencontainers.image.source="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.title="StructMint MCP Server" \
+      org.opencontainers.image.description="MIT open-source stdio MCP server exposing all 8 flagship StructMint Apify automation Actors with maxTotalChargeUsd spend caps." \
+      io.modelcontextprotocol.server.name="io.github.stqnbapxao-source/structmint-media-pdf-mcp"
+
 WORKDIR /app
 ENV NODE_ENV=production
 
