@@ -85,6 +85,7 @@ test('imports inactive, uses Header Auth and sends one asynchronous launch with 
   assert.match(launchUrl.pathname, /audio-podcast-transcriber\/runs$/);
   assert.equal(launchUrl.searchParams.get('waitForFinish'), '0');
   assert.equal(launchUrl.searchParams.get('maxTotalChargeUsd'), '0.5');
+  assert.equal(launchUrl.searchParams.get('memory'), '2048');
   assert.throws(() => runInNewContext(url.slice(3, -2), { $json: { maxTotalChargeUsd: 0 } }), /positive USD cap/);
   const input = buildLaunchInput(values);
   assert.equal(input.maxEpisodesPerFeed, 1);
@@ -92,6 +93,26 @@ test('imports inactive, uses Header Auth and sends one asynchronous launch with 
   assert.equal(input.watchNamespace, values.watchNamespace);
   assert.equal(input.onlyNew, true);
   assert.ok(input.includeRagChunks);
+});
+
+test('launches with the selected RAM and captions-only budget without requesting RAG packs', () => {
+  const config = nodes.get('Podcast Feed Config').parameters.assignments.assignments;
+  assert.equal(config.find(entry => entry.name === 'memoryMbytes').value, 2048);
+  assert.equal(config.find(entry => entry.name === 'includeRagChunks').value, true);
+  const launchUrlExpression = nodes.get('Start Audio Run').parameters.url.slice(3, -2);
+  const values = { memoryMbytes: 4096, maxTotalChargeUsd: 0.34, includeRagChunks: false };
+  const url = new URL(runInNewContext(launchUrlExpression, { $json: values }));
+  assert.equal(url.searchParams.get('memory'), '4096');
+  assert.equal(url.searchParams.get('maxTotalChargeUsd'), '0.34');
+  for (const body of [buildLaunchInput(values), buildLaunchInput(values, { manualEpisodeUrls: 'https://example.test/archive.mp3' })]) {
+    assert.equal(body.includeRagChunks, false);
+    assert.equal(body.includeSrt, true);
+    assert.equal(body.includeVtt, true);
+    assert.equal(body.includeMarkdown, true);
+    assert.equal(body.saveFilesToKvs, true);
+  }
+  assert.throws(() => runInNewContext(launchUrlExpression, { $json: { ...values, memoryMbytes: 2000 } }), /1024, 2048, or 4096/);
+  assert.throws(() => buildLaunchInput({ includeRagChunks: 'false' }), /true or false/);
 });
 
 test('forwards the configured per-episode limit and rejects invalid values before launch', () => {
