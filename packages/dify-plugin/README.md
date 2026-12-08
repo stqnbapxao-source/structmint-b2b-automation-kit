@@ -1,6 +1,6 @@
 # StructMint Automation — Dify Plugin
 
-Official MIT-licensed Dify tool plugin (`structmint/structmint_automation`, `v0.2.0`) connecting Dify Workflows, Chatflows, and Agents to **all 8 flagship StructMint** data, media, document, and web performance automation Actors on [Apify](https://apify.com/structmint) with built-in spend caps (`maxTotalChargeUsd`).
+Official MIT-licensed Dify tool plugin (`structmint/structmint_automation`, `v0.2.1`) connecting Dify Workflows, Chatflows, and Agents to **all 8 flagship StructMint** data, media, document, and web performance automation Actors on [Apify](https://apify.com/structmint) with built-in spend caps (`maxTotalChargeUsd`).
 
 - **Source repository**: https://github.com/stqnbapxao-source/structmint-b2b-automation-kit
 - **Issues & support**: https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues
@@ -34,7 +34,7 @@ Optional per-tool credentials (only needed if you enable optional integrations):
 
 ## Setup and Installation
 
-1. Install **StructMint Automation** from the Dify Marketplace (or upload `structmint_automation-0.2.0.difypkg` in your Dify workspace).
+1. Install **StructMint Automation** from the Dify Marketplace or upload the packaged `structmint_automation-0.2.1.difypkg` in your Dify workspace.
 2. Open **Plugins → StructMint Automation → Authorize**.
 3. Paste your **Apify API Token** into the `Apify API Token` field and save.
 4. Dify validates your credentials automatically via a read-only `GET https://api.apify.com/v2/users/me` request (zero usage cost).
@@ -43,7 +43,7 @@ Optional per-tool credentials (only needed if you enable optional integrations):
 
 - **Fixed outbound host**: `https://api.apify.com` (HTTPS port `443` only; declared in `manifest.yaml` under `network.domains`).
 - The plugin does not allow arbitrary outbound host overrides and connects only to Apify's official API.
-- Explicit HTTP timeouts are enforced on every request (15 seconds for credential validation, 150 seconds for synchronous Actor runs; plugin max request timeout 180 seconds).
+- The plugin uses explicit request timeouts. Audio starts asynchronously and waits up to 60 seconds for Apify's status in one check. The other tool calls use a 150-second synchronous read timeout.
 - All user-provided HTTP/HTTPS URLs are pre-validated locally against private, loopback, link-local, and cloud metadata hosts before forwarding, and Apify's managed Actor runtimes enforce full DNS and redirect-hop SSRF filtering.
 
 ## Usage Instructions
@@ -63,7 +63,10 @@ Add any of the 8 tools as a node in a **Dify Workflow / Chatflow** or attach the
 ### 3. Audio & Podcast Transcriber (`transcribe_audio_podcast`)
 - Provide `media_urls`, `rss_feed_urls`, and/or `source_dataset_id`.
 - Choose built-in local Whisper (`tiny`, `base`, `small`) or BYOK (`groq`, `openai`, `deepgram`).
-- **Outputs**: `items`, `item_count`, `transcript_markdown`, `actor_slug`, `max_spend_usd`, full JSON, and a text summary.
+- Save `run_id` from the first call. Use `items` and `transcript_markdown` when `result_state` is `COMPLETE`. If the response says `PENDING` or `RESULT_UNAVAILABLE`, use the same tool with `existing_run_id` and clear the new media, RSS, and dataset inputs. That call reads the existing run. Open `run_url` to view progress or logs in Apify Console.
+- When Apify has no recorded spend cap for an older run, the transcript is still available. The Dify `max_spend_usd` output is omitted and its JSON value is `null`.
+- If the launch response is lost before a run ID appears, check the Audio Actor run history on Apify before submitting the input again.
+- **Outputs**: `items`, `item_count`, `transcript_markdown`, `actor_slug`, `max_spend_usd`, `run_id`, `run_status`, `run_url`, `result_state`, full JSON, and a text summary.
 
 ### 4. PDF Tables & Diff Watch (`extract_diff_pdf_tables`)
 - Pass public text-based PDF URLs in `pdf_urls`, select `table_strategy`, and optionally enable `watch_mode`.
@@ -100,6 +103,6 @@ All 8 StructMint Actors use Apify Pay-Per-Event pricing with zero monthly subscr
 | `google-sheets-dataset-sync` | `$0.0050` sync + `$0.00010` / synced row (`$0.00005` start) | Failed runs, dry runs, and unchanged watch/upsert rows cost `$0.00`. |
 | `pdf-image-ocr-text-extractor` | `$0.0025` / OCR page · `$0.0005` / text-layer page (`$0.00005` start) | `OUTPUT.md`, `OUTPUT.txt`, boxes, RAG chunks, and failed files are `$0.00`. |
 | `ai-image-upscaler-2x-4x-batch` | `$0.0080` / upscaled image (`$0.00005` start) | Alpha preservation, `ARCHIVE.zip`, and failed downloads are `$0.00`. |
-| `pagespeed-lighthouse-cwv-auditor` | `$0.0060` / URL strategy audit (`$0.00005` start) | Bot-blocked, SSRF-rejected, failed URLs, and `OUTPUT.csv` are `$0.00`. |
+| `pagespeed-lighthouse-cwv-auditor` | `$0.0035` / URL strategy audit (`$0.00005` start) | Bot-blocked, SSRF-rejected, failed URLs, and `OUTPUT.csv` are `$0.00`. |
 
 Volume discounts apply automatically on higher Apify tiers. Full pricing schedules are published on each Actor's page at https://apify.com/structmint.

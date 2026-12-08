@@ -125,6 +125,28 @@ class TranscribeAudioPodcastTool(base.StructMintBaseTool):
 
         return payload, spend_cap, tuple(extra_scrub)
 
+    def execute_actor(self, params: dict[str, Any]) -> ActorRunResult:
+        """Start an Audio run or recover a transcript from an existing run.
+
+        Args:
+            params: Audio tool parameters from Dify.
+
+        Returns:
+            A complete result or a receipt for a confirmed Audio run.
+
+        Raises:
+            StructMintInputError: If run recovery and new input are both requested.
+            StructMintError: If the existing run or the launch cannot be verified.
+        """
+        run_id = str(params.get("existing_run_id") or "").strip()
+        if run_id:
+            if any(params.get(field) for field in ("media_urls", "rss_feed_urls", "source_dataset_id")):
+                raise StructMintInputError("Clear the media, feed, and dataset inputs when using existing_run_id.")
+            return self._create_client().read_audio_run(run_id)
+        actor_input, spend_cap, scrub_values = self.build_actor_input(params)
+        client = self._create_client()
+        return client.start_audio_run(actor_input, max_spend_usd=spend_cap, extra_scrub_values=scrub_values)
+
     def build_extra_variables(self, result: ActorRunResult) -> dict[str, Any]:
         """Combine Markdown or plain-text transcripts into a single workflow variable."""
         blocks: list[str] = []
@@ -138,10 +160,19 @@ class TranscribeAudioPodcastTool(base.StructMintBaseTool):
 
     def format_summary(self, result: ActorRunResult) -> str:
         """Render concise transcript stats and preview."""
+        if result.result_state != "COMPLETE":
+            link = f"https://console.apify.com/view/runs/{result.run_id}"
+            if result.result_state == "FAILED":
+                return f"Audio run {result.run_id} ended with status {result.run_status}. Open its run log: {link}"
+            return (
+                f"Audio run {result.run_id} returned {result.result_state} (Apify status {result.run_status}). "
+                f"Pass {result.run_id} as existing_run_id to read this run. Apify Console: {link}"
+            )
         count = len(result.items)
+        cap = result.max_spend_usd
+        cap_summary = f"spend cap ${cap:.2f}" if cap is not None else "no spend cap reported for this existing run"
         lines = [
-            f"Audio & Podcast Transcriber returned {count} transcript item(s) "
-            f"(spend cap ${result.max_spend_usd:.2f})."
+            f"Audio & Podcast Transcriber returned {count} transcript item(s) ({cap_summary})."
         ]
         for item in result.items[:3]:
             title = item.get("title") or item.get("episodeTitle") or item.get("sourceUrl") or "audio"
