@@ -211,6 +211,7 @@
       <div class="cta-row">
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
+        <a class="btn" href="#bulk-mixed-sample">Download a PNG and PDF in one ZIP</a>
         <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Transcribe a 12-second audio clip</a>
         <a class="btn" href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">Extract tables from a text-based PDF</a>
         <a class="btn" href="#pdf-compare-sample">Compare two PDF editions</a>
@@ -255,6 +256,26 @@
             <div class="sample-json-actions">
               <button type="button" class="btn" data-copy-input="webp-sample-input" aria-label="Copy WebP conversion JSON" hidden>Copy JSON</button>
               <a class="btn" href="https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL" target="_blank" rel="noopener" aria-label="Open WebP downloader input">Open Actor input</a>
+            </div>
+          </div>
+          <div id="bulk-mixed-sample">
+            <label for="bulk-mixed-input">PNG and PDF to ZIP</label>
+            <textarea id="bulk-mixed-input" rows="7" readonly>{
+  "urlsText": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/bulk-file-media-downloader.png\nhttps://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf",
+  "extractFromWebpages": false,
+  "optimizeImages": true,
+  "imageFormat": "webp",
+  "maxWidth": 1200,
+  "createZipArchive": true,
+  "storeInKvs": true,
+  "watchMode": false,
+  "maxFiles": 2,
+  "maxTotalChargeUsd": 0.02
+}</textarea>
+            <p>Open <code>ARCHIVE.zip</code> in the run's key-value store. It contains one WebP and the original PDF. Estimated Free-tier Actor charge is <strong>$0.00765</strong> at 1 GB. Set the run limit to <strong>$0.02</strong> in Apify.</p>
+            <div class="sample-json-actions">
+              <button type="button" class="btn" data-copy-input="bulk-mixed-input" aria-label="Copy PNG and PDF JSON" hidden>Copy JSON</button>
+              <a class="btn" href="https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL" target="_blank" rel="noopener" aria-label="Open PNG and PDF downloader input">Open Actor input</a>
             </div>
           </div>
           <div>
@@ -1147,6 +1168,7 @@
           <div class="card-links">
             <a href="#bulk-media-cost">Estimate a batch &rarr;</a>
             <a href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Try the WebP sample &rarr;</a>
+            <a href="#bulk-mixed-sample">Try a PNG and PDF together &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#turn-a-catalog-csv-into-a-webp-zip">Convert a catalog CSV &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#send-one-file-to-s3-r2-or-backblaze-b2">Send a test file to your bucket &rarr;</a>
             <a href="https://apify.com/structmint/bulk-file-media-downloader">Run on Apify &rarr;</a>

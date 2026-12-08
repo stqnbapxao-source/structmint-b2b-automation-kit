@@ -8,9 +8,9 @@ const section = html.match(/<details class="sample-json">([\s\S]*?)<\/details>/)
 const script = html.match(/<script id="sample-json-script">([\s\S]*?)<\/script>/)[1];
 
 test('each valid sample input points to its Actor form and retains the intended sample options', () => {
-  const inputs = [...section.matchAll(/<textarea id="([^"]+)" rows="6" readonly>([\s\S]+?)<\/textarea>/g)];
+  const inputs = [...section.matchAll(/<textarea id="([^"]+)" rows="\d+" readonly>([\s\S]+?)<\/textarea>/g)];
   const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));
-  assert.deepEqual(Object.keys(json), ['catalog-sample-input', 'webp-sample-input', 'audio-sample-input', 'pdf-sample-input', 'pdf-compare-input']);
+  assert.deepEqual(Object.keys(json), ['catalog-sample-input', 'webp-sample-input', 'bulk-mixed-input', 'audio-sample-input', 'pdf-sample-input', 'pdf-compare-input']);
   assert.deepEqual(json['catalog-sample-input'].records.map(record => record.sku), ['00105', '00105']);
   assert.deepEqual(json['catalog-sample-input'].dedupeKeys, ['sku']);
   assert.equal(json['catalog-sample-input'].exportFormat, 'xlsx');
@@ -20,6 +20,17 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(json['webp-sample-input'].maxWidth, 1200);
   assert.equal(json['webp-sample-input'].storeInKvs, true);
   assert.equal(json['webp-sample-input'].extractFromWebpages, false);
+  const mixed = json['bulk-mixed-input'];
+  assert.deepEqual(mixed.urlsText.split('\n').map(url => new URL(url).pathname.split('/').at(-1)),
+    ['bulk-file-media-downloader.png', 'public-cloud-fee-schedule-q4-2026.pdf']);
+  assert.equal(mixed.imageFormat, 'webp');
+  assert.equal(mixed.optimizeImages, true);
+  assert.equal(mixed.createZipArchive, true);
+  assert.equal(mixed.storeInKvs, true);
+  assert.equal(mixed.watchMode, false);
+  assert.equal(mixed.maxFiles, 2);
+  assert.equal(mixed.maxTotalChargeUsd, 0.02);
+  assert.match(html, /href="#bulk-mixed-sample"/);
   assert.equal(json['audio-sample-input'].byokProvider, 'none');
   assert.equal(json['audio-sample-input'].includeVtt, true);
   assert.equal(json['audio-sample-input'].includeRagChunks, false);
@@ -51,7 +62,7 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(changedCells[0], '1,1,Starter,Overage Rate,$0.0040 / unit,$0.0045 / unit');
   const forms = [...section.matchAll(/href="(https:\/\/console\.apify\.com\/actors\/[^"]+)"/g)].map(([, link]) => new URL(link));
   assert.deepEqual(forms.map(url => url.pathname), [
-    '/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI',
+    '/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI',
     '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC',
   ]);
   assert.ok(forms.every(url => url.pathname.endsWith(`/${url.searchParams.get('addFromActorId')}`)));
