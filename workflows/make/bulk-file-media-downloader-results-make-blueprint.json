@@ -1,0 +1,278 @@
+{
+  "name": "StructMint Bulk File & Media Downloader (Read an Existing Run)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "PASTE_APIFY_RUN_ID"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Enter the existing Apify run ID"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{1.runId}}?waitForFinish=0",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_APIFY_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Check run status"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{1.runId}}/key-value-store/records/OUTPUT",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_APIFY_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Read run OUTPUT"
+        }
+      },
+      "filter": {
+        "name": "Apify run succeeded",
+        "conditions": [
+          [
+            {
+              "a": "{{2.data.data.status}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "{{2.data.data.id}}"
+          },
+          {
+            "name": "runStatus",
+            "value": "{{2.data.data.status}}"
+          },
+          {
+            "name": "outputStatus",
+            "value": "{{3.data.status}}"
+          },
+          {
+            "name": "downloadedCount",
+            "value": "{{3.data.downloadedCount}}"
+          },
+          {
+            "name": "budgetLimitReached",
+            "value": "{{3.data.budgetLimitReached}}"
+          },
+          {
+            "name": "budgetSkippedCount",
+            "value": "{{3.data.budgetSkippedCount}}"
+          },
+          {
+            "name": "failedCount",
+            "value": "{{3.data.failedCount}}"
+          },
+          {
+            "name": "zipArchiveKey",
+            "value": "{{3.data.zipArchiveKey}}"
+          },
+          {
+            "name": "zipArchiveUrl",
+            "value": "{{3.data.zipArchiveUrl}}"
+          },
+          {
+            "name": "zipArchiveBytes",
+            "value": "{{3.data.zipArchiveBytes}}"
+          },
+          {
+            "name": "runUrl",
+            "value": "https://console.apify.com/view/runs/{{2.data.data.id}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Keep ZIP and batch summary"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{1.runId}}/dataset/items?format=json",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_APIFY_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Read dataset rows"
+        }
+      },
+      "filter": {
+        "name": "There are new files",
+        "conditions": [
+          [
+            {
+              "a": "{{4.downloadedCount}}",
+              "b": "0",
+              "o": "number:greater"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{5.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1500,
+          "y": 0,
+          "name": "Iterate dataset rows"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "{{4.runId}}"
+          },
+          {
+            "name": "filename",
+            "value": "{{6.filename}}"
+          },
+          {
+            "name": "status",
+            "value": "{{6.status}}"
+          },
+          {
+            "name": "mimeType",
+            "value": "{{6.mimeType}}"
+          },
+          {
+            "name": "bytesSaved",
+            "value": "{{6.bytesSaved}}"
+          },
+          {
+            "name": "targetUrl",
+            "value": "{{ifempty(6.cloudUrl; 6.kvsUrl)}}"
+          },
+          {
+            "name": "zipEntryPath",
+            "value": "{{6.zipEntryPath}}"
+          },
+          {
+            "name": "zipArchiveUrl",
+            "value": "{{4.zipArchiveUrl}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1800,
+          "y": 0,
+          "name": "Map one newly downloaded file"
+        }
+      },
+      "filter": {
+        "name": "Downloaded files only",
+        "conditions": [
+          [
+            {
+              "a": "{{6.status}}",
+              "b": "downloaded",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      }
+    }
+  ],
+  "metadata": {
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "sequential": true
+    }
+  }
+}

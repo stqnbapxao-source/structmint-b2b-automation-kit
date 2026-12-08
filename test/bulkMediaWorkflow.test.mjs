@@ -59,6 +59,18 @@ test('all Apify requests use Header Auth without embedding an instance credentia
   }
 });
 
+test('Bulk launch uses the live Actor schema for URLs and the existing watch checkpoint', () => {
+  const inputExpression = nodes['Start Bulk Media Run'].parameters.jsonBody.match(/^=\{\{\s*(.*?)\s*\}\}$/)[1];
+  const sampleUrls = ['https://example.com/a.webp', 'https://example.com/b.pdf'];
+  const input = JSON.parse(runInNewContext(inputExpression, {
+    $json: { sampleUrls, watchStateKey: 'daily-catalog-media-sync' },
+  }));
+  assert.equal(input.urls, undefined);
+  assert.equal(input.urlsText, sampleUrls.join('\n'));
+  assert.equal(input.watchNamespace, 'daily-catalog-media-sync');
+  assert.equal(input.watchStateKey, undefined);
+});
+
 test('polling retains the ID through pending and terminal states', () => {
   const [receipt] = executeCode('Keep Apify Run ID', { data: { id: runId } }, {}, 1_000);
   const outputs = { 'Keep Apify Run ID': receipt.json };

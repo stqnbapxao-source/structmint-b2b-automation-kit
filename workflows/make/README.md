@@ -1,5 +1,22 @@
 # Make blueprints
 
+## Bulk Media ZIP delivery
+
+Import the [Bulk Media launcher](./bulk-file-media-downloader-make-blueprint.json) and the [existing-run reader](./bulk-file-media-downloader-results-make-blueprint.json) as separate, unscheduled scenarios. Use **Run once** while testing the included image and PDF. Replace them with one URL per line in `urlsText` when you use your own files. The launcher sets the watch namespace to `make-media-sync` and limits the Actor charge to $0.25 per run. The reader only makes GET requests.
+
+### Launch and keep the receipt
+
+1. Use your Apify token in the `Authorization` header of each HTTP module. To store the header as a credential, use [HTTP Version 4](https://apps.make.com/http) with the same method, URL and mappings, and enable **Parse response**. Set header name `Authorization` and value `Bearer <your Apify token>`, then remove the placeholder header. When replacing the launch module, copy its error route and **Skip** handler as well.
+2. Run the launcher once. Store `runId` and `runUrl` from **Keep the Apify run receipt** in the execution history or your job record. If the history shows **Record ambiguous launch** or the receipt has no ID, check the Actor's run history before repeating the request. The [Skip handler](https://help.make.com/skip-error-handler) drops the failed launch bundle. Make can otherwise [retry network failures automatically](https://help.make.com/exponential-backoff).
+
+### Read the ZIP and new files
+
+1. Paste the received ID into the reader's **Enter the existing Apify run ID** module and run the reader when Apify reports `SUCCEEDED`. A pending or failed run stops at the status check. You can repeat the reader for the same ID.
+2. Open **Keep ZIP and batch summary** for `zipArchiveUrl`, `zipArchiveKey`, `outputStatus`, `downloadedCount` and `budgetSkippedCount`. Check these even when there are no new file rows. A partial run may still produce a ZIP. If the archive URL is unavailable, use the run's **Key-value store** in Apify Console or [read its record with authorization](https://docs.apify.com/api/v2/actor-run-key-value-store-record-get).
+3. **Map one newly downloaded file** emits one bundle per new download. Connect your destination there for per-file records, or attach it after the batch summary for one record per run. Use the run ID and ZIP entry path as the key when updating an existing file record.
+
+For unattended results, replace the input step in the reader with [Apify → Watch Actor Runs](https://docs.apify.com/integrations/make#asynchronous-run-using-the-trigger-module) or **Watch Task Runs**, then map its run ID in the three GET URLs. When replacing an existing launcher, disable its schedule and let any active run finish. Preserve the last run's watch checkpoint by copying `watchNamespace` from its stored `INPUT`, or `watchStateKey` if the legacy key is the only value. Use one launcher or task schedule for each namespace.
+
 ## Long podcast transcription
 
 Import the [asynchronous podcast launcher](./audio-podcast-transcriber-async-make-blueprint.json) for full episodes. The launcher returns an Apify run ID immediately. The [short-clip blueprint](./audio-podcast-transcriber-make-blueprint.json) waits for results in the same scenario and is suitable for clips that finish within both platforms' synchronous time limits. Apify's synchronous API times out after 300 seconds.

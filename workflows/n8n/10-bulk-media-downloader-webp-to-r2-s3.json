@@ -137,7 +137,7 @@
         "url": "={{ (() => { const cap = $json.maxTotalChargeUsd; if (!Number.isFinite(cap) || cap <= 0) throw new Error('Media Source Config requires a positive USD cap.'); return 'https://api.apify.com/v2/actors/structmint~bulk-file-media-downloader/runs?waitForFinish=0&maxTotalChargeUsd=' + cap; })() }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ urls: $json.sampleUrls, concurrency: 6, optimizeImages: true, imageFormat: 'webp', imageQuality: 82, maxWidth: 1600, stripMetadata: true, storeInKvs: true, createZipArchive: true, deduplicateByHash: true, watchMode: true, onlyNew: true, watchStateKey: $json.watchStateKey }) }}",
+        "jsonBody": "={{ JSON.stringify({ urlsText: $json.sampleUrls.join('\\n'), concurrency: 6, optimizeImages: true, imageFormat: 'webp', imageQuality: 82, maxWidth: 1600, stripMetadata: true, storeInKvs: true, createZipArchive: true, deduplicateByHash: true, watchMode: true, onlyNew: true, watchNamespace: $json.watchStateKey }) }}",
         "options": {
           "timeout": 30000
         },
