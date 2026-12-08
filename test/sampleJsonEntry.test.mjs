@@ -31,7 +31,7 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(mixed.maxFiles, 2);
   assert.equal(mixed.maxTotalChargeUsd, 0.02);
   assert.match(html, /href="#bulk-mixed-sample"/);
-  assert.match(html, /Maximum cost per run<\/strong> to <strong>\$0\.01<\/strong> for the five Apify Store samples/);
+  assert.match(html, /Maximum cost per run<\/strong> to <strong>\$0\.01<\/strong> for the Apify Store samples/);
   assert.match(html, /Use <strong>\$0\.02<\/strong> for the PNG and PDF ZIP or the two-PDF comparisons/);
   assert.equal(json['audio-sample-input'].byokProvider, 'none');
   assert.equal(json['audio-sample-input'].includeVtt, true);
@@ -164,4 +164,14 @@ test('Copy JSON updates the status and selects the sample if the clipboard is un
   await button.click();
   assert.ok(input.focused && input.selected);
   assert.match(status.textContent, /selected/);
+});
+
+test('the Google Sheets result links the downloaded preview to its prefilled Actor example', () => {
+  const output = html.match(/<li id="sheets-example-output">([\s\S]*?)<\/li>/)?.[1];
+  assert.ok(output);
+  assert.match(html, /href="#sheets-example-output"/);
+  assert.match(output, /href="\.\/sample-outputs\/google-sheets-preview\.csv" download/);
+  assert.match(output, /href="https:\/\/apify\.com\/structmint\/google-sheets-dataset-sync\/examples\/gsheets-export-apify-dataset-upsert-sync"/);
+  const csv = readFileSync(new URL('../docs/sample-outputs/google-sheets-preview.csv', import.meta.url), 'utf8');
+  assert.equal(csv, 'id,title,pricing.amount,pricing.currency\r\nsku-001,Sample Record,19.99,USD\r\n');
 });

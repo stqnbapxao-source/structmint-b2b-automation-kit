@@ -486,6 +486,8 @@ Use `stableUrlKey` as `primaryKeyColumn`. Dataset Merger's `normalizeUrls` group
 
 ### Preview an Apify Dataset for Google Sheets
 
+To try Google Sheets Sync with a single sample record, [see the preview CSV or open the prefilled example](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sheets-example-output). Keep `dryRun: true`, set the run cap to $0.01, and check for `DRY_RUN` and `rowsSynced: 0` in `OUTPUT`. Use the steps below to preview your own Dataset.
+
 1. In your saved Dataset Merger task, open **Integrations → Add integration**, select **Google Sheets Sync**, and choose **Run succeeded**. Open **Actor input → JSON** and paste the [preview input](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#native-sheets-preview). It maps the triggering run's default Dataset and keeps `dryRun: true`.
 2. Set **Maximum cost per run** to **$0.01** for the preview. Use Apify's integration test with a past catalog run. This starts a Sheets Actor run and uses Apify resources. Keep one integration for the same source and destination while you test. [Apify integration setup and testing](https://docs.apify.com/integrations/actors#test-your-integration).
 3. Open the **Sheets Sync** run, then **Storage → Key-value store → OUTPUT.csv**. Check the key values in the CSV and `status: DRY_RUN` in its `OUTPUT` summary. This preview uses up to two source rows and skips Google writes.

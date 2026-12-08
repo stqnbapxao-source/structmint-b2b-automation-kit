@@ -208,7 +208,7 @@
 
     <section id="apify-samples" aria-labelledby="apify-samples-title">
       <h2 id="apify-samples-title">Try StructMint on Apify</h2>
-      <p>Sign in to Apify to load the sample input. In <strong>Run options</strong>, set <strong>Maximum cost per run</strong> to <strong>$0.01</strong> for the five Apify Store samples below. Use <strong>$0.02</strong> for the PNG and PDF ZIP or the two-PDF comparisons. Check the inputs before using a saved task. If you change the sources, estimate the new batch before starting.</p>
+      <p>Sign in to Apify to load the sample input. In <strong>Run options</strong>, set <strong>Maximum cost per run</strong> to <strong>$0.01</strong> for the Apify Store samples below. Use <strong>$0.02</strong> for the PNG and PDF ZIP or the two-PDF comparisons. Check the inputs before using a saved task. If you change the sources, estimate the new batch before starting.</p>
       <p><a href="#sample-outputs">Preview sample results</a> &middot; <a href="#request-a-sample">Request a sample run</a> &middot; <a href="#own-run-files">Find files from your run</a></p>
       <div class="cta-row">
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
@@ -218,6 +218,7 @@
         <a class="btn" href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">Extract tables from a text-based PDF</a>
         <a class="btn" href="#pdf-compare-sample">Compare two PDF editions</a>
         <a class="btn" href="https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr">Read a scanned PDF with OCR</a>
+        <a class="btn" href="#sheets-example-output">Preview one row for Google Sheets</a>
         <a class="btn" href="#bulk-media-cost">Estimate an image batch</a>
         <a class="btn" href="#audio-cost">Estimate an audio batch</a>
       </div>
@@ -371,6 +372,10 @@
           <a href="./sample-outputs/catalog-sku-merged.xlsx" download>Excel</a>
           <span aria-hidden="true">&middot;</span>
           <a href="./sample-outputs/catalog-sku-merged.csv" download>CSV</a>
+        </li>
+        <li id="sheets-example-output"><strong>Google Sheets preview</strong> &middot; One sample record becomes a CSV row with <code>pricing.amount</code> and <code>pricing.currency</code> columns. The CSV below was generated locally from the prefilled example.
+          <a href="./sample-outputs/google-sheets-preview.csv" download>Download the Sheets preview CSV</a> or
+          <a href="https://apify.com/structmint/google-sheets-dataset-sync/examples/gsheets-export-apify-dataset-upsert-sync">open the prefilled example on Apify</a>. Keep <code>dryRun</code> enabled to preview without Google credentials or a Sheet write.
         </li>
         <li><strong>Catalog image ZIP</strong> &middot; Two WebP files from the <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#turn-a-catalog-csv-into-a-webp-zip">catalog CSV walkthrough</a>.
           <a href="./sample-outputs/catalog-webp-preview.zip" download>ZIP</a>
@@ -1306,6 +1311,7 @@
             <div class="metric"><strong>Verified 512 MB Cloud runs:</strong> Public Sheet import (30 rows + CSV) in 3.08s; private Dataset <code>LIMITED_PERMISSIONS</code> read &amp; flatten in 1.90s. <strong>Cost guide:</strong> $0.005/sync + $0.10 per 1,000 rows; $0 on failed or unchanged rows.</div>
           </div>
           <div class="card-links">
+            <a href="#sheets-example-output">Preview a sample row &rarr;</a>
             <a href="#sheets-url-key">Check URL keys before upserting &rarr;</a>
             <a href="https://apify.com/structmint/google-sheets-dataset-sync">Run on Apify &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit">MIT MCP &amp; Templates</a>
