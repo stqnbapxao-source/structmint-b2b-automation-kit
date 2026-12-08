@@ -1,0 +1,238 @@
+{
+  "name": "18 - Check Dedupe Dataset Before Bulk Media",
+  "nodes": [
+    {
+      "parameters": {
+        "height": 210,
+        "width": 650,
+        "content": "### Check an existing StructMint Dedupe run\n- Set **Existing Dedupe Run** to the run ID. Select an Apify Header Auth credential in the three GET nodes.\n- Check **Dataset Readiness**. Only `READY` provides a `sourceDatasetId`. When the Actor charge cap limits the Dataset, an existing CSV or Excel export can still contain more rows.\n- This workflow reads existing resources and never starts a Bulk Media or Dedupe run."
+      },
+      "id": "overview",
+      "name": "Sticky Note — Dataset handoff",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -130
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "manual",
+      "name": "Run Check Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -450,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "source-run-id",
+              "name": "existingRunId",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "source-config",
+      "name": "Existing Dedupe Run",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -230,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const configuredRunId = $input.first().json.existingRunId;\nconst runId = typeof configuredRunId === 'string' ? configuredRunId.trim() : '';\nif (!/^[A-Za-z0-9]{10,64}$/.test(runId)) {\n  throw new Error('Paste the Dedupe run ID from its Apify Console URL.');\n}\nreturn [{ json: { runId, runUrl: 'https://console.apify.com/view/runs/' + runId } }];"
+      },
+      "id": "validate-id",
+      "name": "Validate Run ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -10,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "run-status",
+      "name": "Read Apify Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        210,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { runId, runUrl } = $('Validate Run ID').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== runId || run.actId !== 'iWnUQnzjymvDBjVAV') {\n  throw new Error('Use a run from the StructMint Dataset Merger: ' + runUrl);\n}\nif (run.status !== 'SUCCEEDED') {\n  throw new Error('Wait for a successful Dedupe run, or review its log: ' + runUrl);\n}\nif (typeof run.defaultDatasetId !== 'string' || !/^[A-Za-z0-9]{10,64}$/.test(run.defaultDatasetId)) {\n  throw new Error('The Dedupe run did not return a usable Dataset ID: ' + runUrl);\n}\nreturn [{ json: { runId, runUrl, datasetId: run.defaultDatasetId } }];"
+      },
+      "id": "verify-run",
+      "name": "Verify Dedupe Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        430,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId + '/key-value-store/records/OUTPUT' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "run-output",
+      "name": "Read Dedupe OUTPUT",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        650,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.apify.com/v2/datasets/' + $('Verify Dedupe Run').first().json.datasetId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "dataset-info",
+      "name": "Read Dataset Metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        870,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { runId, runUrl, datasetId } = $('Verify Dedupe Run').first().json;\nconst output = $('Read Dedupe OUTPUT').first().json;\nconst dataset = $input.first().json.data;\nconst datasetRows = dataset?.itemCount;\nconst expectedRows = output?.data?.uniqueCount;\nif (output?.actorSlug !== 'dataset-lead-dedupe-normalizer' || output.status !== 'SUCCEEDED' ||\n    dataset?.id !== datasetId || !Number.isInteger(expectedRows) || expectedRows < 0 ||\n    !Number.isInteger(datasetRows) || datasetRows < 0) {\n  throw new Error('Could not confirm the Dedupe output and Dataset row counts: ' + runUrl);\n}\n\nconst ready = expectedRows > 0 && datasetRows === expectedRows;\nconst status = ready ? 'READY'\n  : datasetRows < expectedRows ? 'INCOMPLETE'\n  : datasetRows > expectedRows ? 'COUNT_MISMATCH'\n  : 'EMPTY';\nconst nextSteps = {\n  READY: 'Use sourceDatasetId in Bulk Media and select the image URL field. Check the file limit and run cap.',\n  INCOMPLETE: 'The Dataset contains fewer rows than Dedupe produced. Inspect OUTPUT and the run cap. Use a complete export if one already exists.',\n  COUNT_MISMATCH: 'The Dataset contains more rows than Dedupe reported. Check for changes to the Dataset before using it.',\n  EMPTY: 'There are no rows to send to Bulk Media. Inspect the upstream input.'\n};\nreturn [{ json: { runId, runUrl, status, expectedRows, datasetRows, sourceDatasetId: ready ? datasetId : null, nextStep: nextSteps[status] } }];"
+      },
+      "id": "report",
+      "name": "Dataset Readiness",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1090,
+        120
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Run Check Manually": {
+      "main": [
+        [
+          {
+            "node": "Existing Dedupe Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing Dedupe Run": {
+      "main": [
+        [
+          {
+            "node": "Validate Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Run ID": {
+      "main": [
+        [
+          {
+            "node": "Read Apify Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Apify Run": {
+      "main": [
+        [
+          {
+            "node": "Verify Dedupe Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Dedupe Run": {
+      "main": [
+        [
+          {
+            "node": "Read Dedupe OUTPUT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Dedupe OUTPUT": {
+      "main": [
+        [
+          {
+            "node": "Read Dataset Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Dataset Metadata": {
+      "main": [
+        [
+          {
+            "node": "Dataset Readiness",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": null,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
