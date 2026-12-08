@@ -106,7 +106,7 @@ test('accepts multiple exact headers for pasted or URL catalogs and keeps the or
   const csvText = 'sku,Image Src,"Style, Code"\n00105,https://example.test/front.jpg,A';
   const additionalDedupeColumns = ' Image Src \r\n\r\nStyle, Code\r\nsku';
   const inline = JSON.parse(evaluate(expression, { ...config, csvText, additionalDedupeColumns }));
-  assert.deepEqual(inline, { mode: 'generic', dedupeKeys: ['sku', 'Image Src', 'Style, Code'], exportFormat: 'xlsx', csvText });
+  assert.deepEqual(inline, { mode: 'generic', dedupeKeys: ['sku', 'Image Src', 'Style, Code'], exportFormat: 'xlsx', caseSensitive: true, normalizeUrls: false, csvText });
 
   const publicCsvUrl = 'https://example.test/catalog.csv';
   const fetched = JSON.parse(evaluate(expression, { ...config, publicCsvUrl, additionalDedupeColumns }));
@@ -117,4 +117,18 @@ test('accepts multiple exact headers for pasted or URL catalogs and keeps the or
   const extraHeaders = Array.from({ length: 20 }, (_, index) => `field ${index}`).join('\n');
   assert.throws(() => evaluate(expression, { ...config, csvText, additionalDedupeColumns: extraHeaders }), /up to 20/);
   assert.deepEqual(JSON.parse(evaluate(expression, config)).dedupeKeys, ['sku']);
+});
+
+test('matches the CSV preview by default and allows explicit case folding and URL normalization', () => {
+  const expression = nodes.get('Start Dedupe Run').parameters.jsonBody;
+  const config = Object.fromEntries(nodes.get('Workbook Config').parameters.assignments.assignments.map(field => [field.name, field.value]));
+  const csvText = 'sku,Name\nAb01,Shirt\nab01,Tee';
+  const exact = JSON.parse(evaluate(expression, { ...config, csvText }));
+  assert.equal(exact.caseSensitive, true);
+  assert.equal(exact.normalizeUrls, false);
+  const normalized = JSON.parse(evaluate(expression, { ...config, csvText, caseSensitive: false, normalizeUrls: true }));
+  assert.equal(normalized.caseSensitive, false);
+  assert.equal(normalized.normalizeUrls, true);
+  assert.throws(() => evaluate(expression, { ...config, csvText, caseSensitive: 'true' }), /Set caseSensitive to true or false/);
+  assert.throws(() => evaluate(expression, { ...config, csvText, normalizeUrls: 'false' }), /Set normalizeUrls to true or false/);
 });
