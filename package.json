@@ -27,9 +27,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test test/*.test.mjs"
+    "test": "npm run build && tsc --noEmit --strict --module NodeNext --target ES2022 test/featuredActorTypes.ts && node --test test/*.test.mjs"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "typescript": "^5.8.2"
   }
 }

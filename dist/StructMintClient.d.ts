@@ -1,7 +1,7 @@
 /**
- * Supported StructMint Actor slugs published (or staged) on Apify Store.
+ * StructMint Actor slugs accepted by the SDK.
  */
-export type StructMintActorSlug = "remote-jobs-watch-aggregator" | "lever-jobs-hiring-velocity-extractor" | "ashby-jobs-compensation-tiers-extractor" | "greenhouse-jobs-department-signals-api" | "shopify-app-store-delta-tracker" | "sec-edgar-corporate-form-d-extractor" | "corporate-entity-graph-lookup" | "b2b-email-dns-deliverability-verifier" | "dataset-lead-dedupe-normalizer" | "structured-document-invoice-extractor" | "phone-e164-region-validator" | "rss-podcast-appstore-feed-json" | "domain-rdap-dns-ssl-auditor" | "tech-stack-security-header-detector" | "url-redirect-broken-link-utm-auditor" | "jsonld-opengraph-seo-schema-auditor" | "iban-vat-bic-tax-id-validator";
+export type StructMintActorSlug = "remote-jobs-watch-aggregator" | "lever-jobs-hiring-velocity-extractor" | "ashby-jobs-compensation-tiers-extractor" | "greenhouse-jobs-department-signals-api" | "shopify-app-store-delta-tracker" | "sec-edgar-corporate-form-d-extractor" | "corporate-entity-graph-lookup" | "b2b-email-dns-deliverability-verifier" | "dataset-lead-dedupe-normalizer" | "structured-document-invoice-extractor" | "phone-e164-region-validator" | "rss-podcast-appstore-feed-json" | "domain-rdap-dns-ssl-auditor" | "tech-stack-security-header-detector" | "url-redirect-broken-link-utm-auditor" | "jsonld-opengraph-seo-schema-auditor" | "iban-vat-bic-tax-id-validator" | "bulk-file-media-downloader" | "audio-podcast-transcriber" | "pdf-structured-tables-watch" | "pdf-image-ocr-text-extractor" | "google-sheets-dataset-sync" | "ai-image-upscaler-2x-4x-batch" | "pagespeed-lighthouse-cwv-auditor";
 /** Optional per-run execution & spend protection parameters. */
 export interface StructMintRunOptions {
     /** Hard Apify platform cap (`?maxTotalChargeUsd=...`) guarding against unexpected spend. */
@@ -12,7 +12,7 @@ export interface StructMintRunOptions {
     memoryMbytes?: number;
 }
 /**
- * Zero-dependency typed client invoking all 17 StructMint Actors via Apify REST API v2.
+ * Zero-dependency typed client for StructMint Actors via Apify REST API v2.
  */
 export declare class StructMintClient {
     private readonly apiToken;

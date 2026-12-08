@@ -17,7 +17,8 @@ test("CLI --list renders all 8 StructMint Actors with Store URLs", () => {
 	assert.match(rendered, /8 MCP tools/);
 	assert.match(rendered, /https:\/\/apify\.com\/structmint\/pagespeed-lighthouse-cwv-auditor/);
 	assert.match(rendered, /ai-image-upscaler-2x-4x-batch/);
-	assert.match(rendered, /https:\/\/mcp\.apify\.com\?tools=/);
+	assert.match(rendered, /https:\/\/structmint-mcp\.denkiz-aurora-web\.workers\.dev\/mcp/);
+	assert.match(rendered, /--header "Authorization: Bearer YOUR_APIFY_TOKEN"/);
 });
 
 test("Stdio JSON-RPC initialize and tools/list succeed without APIFY_TOKEN", async () => {
@@ -60,9 +61,13 @@ test("Compiled binary runs --mcp-config cleanly via child process", () => {
 	const res = spawnSync("node", [CLI_PATH, "--mcp-config"], { encoding: "utf-8" });
 	assert.equal(res.status, 0);
 	const parsed = JSON.parse(res.stdout);
-	assert.ok(parsed.mcpServers["structmint-remote"].url.includes("pagespeed-lighthouse-cwv-auditor"));
+	assert.deepEqual(parsed.mcpServers["structmint-remote"], {
+		type: "http",
+		url: "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp",
+		headers: { Authorization: "Bearer YOUR_APIFY_TOKEN" },
+	});
 	assert.deepEqual(parsed.mcpServers["structmint-stdio"].args, [
 		"-y",
-		"github:stqnbapxao-source/structmint-b2b-automation-kit",
+		"https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz",
 	]);
 });

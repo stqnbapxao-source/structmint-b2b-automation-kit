@@ -14,7 +14,7 @@ function setChargeCap(params, cap) {
     params.set("maxTotalChargeUsd", String(cap));
 }
 /**
- * Zero-dependency typed client invoking all 17 StructMint Actors via Apify REST API v2.
+ * Zero-dependency typed client for StructMint Actors via Apify REST API v2.
  */
 export class StructMintClient {
     apiToken;

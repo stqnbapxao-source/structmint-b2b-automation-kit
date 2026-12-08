@@ -5,7 +5,8 @@ import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 const MAX_RESPONSE_CHARS = 400_000;
 const HARD_MAX_CHARGE_USD = 50;
-const REMOTE_MCP_URL = "https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pdf-image-ocr-text-extractor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/google-sheets-dataset-sync,structmint/dataset-lead-dedupe-normalizer,structmint/pagespeed-lighthouse-cwv-auditor,structmint/ai-image-upscaler-2x-4x-batch";
+const REMOTE_MCP_URL = "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp";
+const PACKAGE_URL = "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz";
 /**
  * Zero-dependency CLI & stdio MCP bridge for the StructMint Apify Automation Kit.
  * Supports `--list` / `--mcp-config` inspection and spec-compliant stdio JSON-RPC 2.0 MCP.
@@ -233,9 +234,9 @@ export class StructMintCli {
             "StructMint Automation MCP CLI (0 dependencies · Apify Pay-Per-Event)",
             "",
             "Usage:",
-            "  npx -y github:stqnbapxao-source/structmint-b2b-automation-kit --list         List all 8 tools & pricing",
-            "  npx -y github:stqnbapxao-source/structmint-b2b-automation-kit --mcp-config   Print Claude Code / Cursor setup",
-            "  npx -y github:stqnbapxao-source/structmint-b2b-automation-kit                Run stdio MCP server",
+            `  npx -y ${PACKAGE_URL} --list         List all 8 tools & pricing`,
+            `  npx -y ${PACKAGE_URL} --mcp-config   Print Claude Code / Cursor setup`,
+            `  npx -y ${PACKAGE_URL}                Run stdio MCP server`,
             "",
             `Hosted Streamable HTTP MCP: ${REMOTE_MCP_URL}`,
             "Docs: https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/",
@@ -250,7 +251,7 @@ export class StructMintCli {
         for (const item of this.catalog) {
             lines.push(`- ${item.name} -> https://apify.com/structmint/${item.actorSlug} (cap: $${item.defaultMaxTotalChargeUsd})`);
         }
-        lines.push("", "Quick Claude Code install (Remote Streamable HTTP):", `  claude mcp add --transport http structmint "${REMOTE_MCP_URL}"`);
+        lines.push("", "Quick Claude Code install (replace YOUR_APIFY_TOKEN with your token):", `  claude mcp add --transport http structmint "${REMOTE_MCP_URL}" --header "Authorization: Bearer YOUR_APIFY_TOKEN"`);
         this.writeStdout(`${lines.join("\n")}\n`);
     }
     /** Prints copy-paste Claude Code, Cursor, and stdio JSON snippets. */
@@ -260,10 +261,11 @@ export class StructMintCli {
                 "structmint-remote": {
                     type: "http",
                     url: REMOTE_MCP_URL,
+                    headers: { Authorization: "Bearer YOUR_APIFY_TOKEN" },
                 },
                 "structmint-stdio": {
                     command: "npx",
-                    args: ["-y", "github:stqnbapxao-source/structmint-b2b-automation-kit"],
+                    args: ["-y", PACKAGE_URL],
                     env: { APIFY_TOKEN: "<your-apify-token>" },
                 },
             },

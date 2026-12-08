@@ -167,10 +167,10 @@ Direct Apify-hosted MCP alternative (requires `APIFY_TOKEN` upfront on handshake
 
 ### Option B — One-Command Zero-Dependency `npx` (Claude Desktop, Cursor & VS Code)
 
-Inspect all 8 tools immediately (zero dependencies, zero clone, zero build required; tag `mcp-v1.2.0` resolves to immutable commit `fee3f3bee25e9adcf8182fd23495ac1013904580`):
+Inspect all eight tools with the prebuilt GitHub package. Tool discovery needs no Apify token.
 
 ```bash
-npx -y github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0 --list
+npx -y https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz --list
 ```
 
 Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor/mcp.json`) — for **VS Code** (`.vscode/mcp.json`), replace the top-level `"mcpServers"` key with `"servers"` and add `"type": "stdio"`. Replace `YOUR_APIFY_TOKEN` and override `maxTotalChargeUsd` per tool call whenever you want a tighter or higher spend guard:
@@ -182,7 +182,7 @@ Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor
       "command": "npx",
       "args": [
         "-y",
-        "github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0"
+        "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz"
       ],
       "env": {
         "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
@@ -317,7 +317,7 @@ const { items, output } = await client.watchRemoteJobs(
 );
 ```
 
-Run `npm run build` inside the kit to regenerate `dist/StructMintClient.js` + `dist/StructMintClient.d.ts`, and inspect [`samples/manifest.json`](./samples/manifest.json) plus [`samples/remote-jobs-watch-aggregator.jsonl`](./samples/remote-jobs-watch-aggregator.jsonl) for Zero-PII fixtures.
+From a fresh checkout, run `npm ci` and `npm test` to rebuild and verify `dist/StructMintClient.js` + `dist/StructMintClient.d.ts`, and inspect [`samples/manifest.json`](./samples/manifest.json) plus [`samples/remote-jobs-watch-aggregator.jsonl`](./samples/remote-jobs-watch-aggregator.jsonl) for Zero-PII fixtures.
 
 ## License & Source Attributions
 

@@ -1,5 +1,5 @@
 /**
- * Supported StructMint Actor slugs published (or staged) on Apify Store.
+ * StructMint Actor slugs accepted by the SDK.
  */
 export type StructMintActorSlug =
 	| "remote-jobs-watch-aggregator"
@@ -18,7 +18,14 @@ export type StructMintActorSlug =
 	| "tech-stack-security-header-detector"
 	| "url-redirect-broken-link-utm-auditor"
 	| "jsonld-opengraph-seo-schema-auditor"
-	| "iban-vat-bic-tax-id-validator";
+	| "iban-vat-bic-tax-id-validator"
+	| "bulk-file-media-downloader"
+	| "audio-podcast-transcriber"
+	| "pdf-structured-tables-watch"
+	| "pdf-image-ocr-text-extractor"
+	| "google-sheets-dataset-sync"
+	| "ai-image-upscaler-2x-4x-batch"
+	| "pagespeed-lighthouse-cwv-auditor";
 
 /** Optional per-run execution & spend protection parameters. */
 export interface StructMintRunOptions {
@@ -47,7 +54,7 @@ function setChargeCap(params: URLSearchParams, cap: number | undefined): void {
 }
 
 /**
- * Zero-dependency typed client invoking all 17 StructMint Actors via Apify REST API v2.
+ * Zero-dependency typed client for StructMint Actors via Apify REST API v2.
  */
 export class StructMintClient {
 	private readonly apiToken: string;
