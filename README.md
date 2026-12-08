@@ -35,13 +35,14 @@ We benchmark our Actors openly against nasty public edge cases submitted by deve
 
 ## Native Apify `Add integration` (`LIMITED_PERMISSIONS`) & Transparent Batch Cost Guide
 
-Connect Bulk Media, Dataset Merger, or Audio after an upstream Apify Actor using **Integrations → Add integration**. Use the **Dataset Resource Picker** field in the table to give the target Actor read-only access to the incoming dataset under `LIMITED_PERMISSIONS`.
+Connect Bulk Media, Dataset Merger, Audio, or Sheets Sync after an upstream Apify Actor using **Integrations → Add integration**. Use the **Dataset Resource Picker** field in the table to give the target Actor read-only access to the incoming dataset under `LIMITED_PERMISSIONS`.
 
 | Flagship Post-Processing Actor | Native `Add integration` Input (`READ`-Only) | Transparent Per-Batch Cost Guide |
 |---|---|---|
 | **[Bulk File & Image Downloader](https://apify.com/structmint/bulk-file-media-downloader)** (`bulk-file-media-downloader`) | `sourceDatasetId` (`{{resource.defaultDatasetId}}`) + `urlFieldPaths` | **`$0.34005` on Free** for 100 downloads converted to WebP, 20 MiB sent to S3/R2, no Apify file storage, and 1 GB memory. [Estimate your batch](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-media-cost). |
 | **[Dataset Deduplicator & CSV/Excel Exporter](https://apify.com/structmint/dataset-lead-dedupe-normalizer)** (`dataset-lead-dedupe-normalizer`) | `sourceDatasetIds: ["{{resource.defaultDatasetId}}"]` | **`$1.80005` on Free or Bronze** for 6,000 cleaned output rows and Actor start at 512 MB. CSV and native Excel are included. |
 | **[Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber)** (`audio-podcast-transcriber`) | `sourceDatasetId` (`{{resource.defaultDatasetId}}`) + optional `audioUrlField` (auto-detects `audioUrl`, `enclosureUrl`, `mediaUrl`, etc.) | For one 60-minute file at 2 GB on Free or Bronze, Actor events total **`$0.33010`** with local Whisper `tiny`/`base` or **`$0.15010`** with BYOK. Optional RAG adds an Actor charge. BYOK provider usage is billed by the provider. |
+| **[Google Sheets Dataset Sync](https://apify.com/structmint/google-sheets-dataset-sync)** | `sourceDatasetId` (`{{resource.defaultDatasetId}}`), `operationMode: "export_service_account"`, and `dryRun: true` for preview | [Preview two rows before writing to a sheet](#preview-an-apify-dataset-for-google-sheets). |
 
 Download the [sample Excel, CSV, WebP ZIP, and Whisper captions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sample-outputs) produced from the public demo inputs.
 
@@ -476,6 +477,13 @@ const preparedRow = { ...row, stableUrlKey: source.href };
 ```
 
 Use `stableUrlKey` as `primaryKeyColumn`. Dataset Merger's `normalizeUrls` groups matching URLs within one input batch and the surviving row keeps its original URL.
+
+### Preview an Apify Dataset for Google Sheets
+
+1. In your saved Dataset Merger task, open **Integrations → Add integration**, select **Google Sheets Sync**, and choose **Run succeeded**. Open **Actor input → JSON** and paste the [preview input](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#native-sheets-preview). It maps the triggering run's default Dataset and keeps `dryRun: true`.
+2. Set **Maximum cost per run** to **$0.01** for the preview. Use Apify's integration test with a past catalog run. This starts a Sheets Actor run and uses Apify resources. Keep one integration for the same source and destination while you test. [Apify integration setup and testing](https://docs.apify.com/integrations/actors#test-your-integration).
+3. Open the **Sheets Sync** run, then **Storage → Key-value store → OUTPUT.csv**. Check the key values in the CSV and `status: DRY_RUN` in its `OUTPUT` summary. This preview uses up to two source rows and skips Google writes.
+4. Before enabling live writes, verify that the source run delivered the complete Dataset, choose a stable key and fill the target spreadsheet, tab and Service Account secret. Adjust the row limit and charge cap for the actual batch. If you already run a schedule for the same target, stop it and let any current run finish before switching over. [Check Dataset completeness](#turn-a-catalog-csv-into-a-webp-zip) · [Choose an upsert key](#keep-the-same-google-sheets-row-across-syncs).
 
 ### Match a PDF table row to a Google Sheets reference
 

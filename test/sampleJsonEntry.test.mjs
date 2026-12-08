@@ -111,6 +111,40 @@ test('Copy JSON isolates each PDF comparison even when users copy through the fa
   assert.equal(input.selected, true);
 });
 
+test('the native Sheets preview uses only the source dataset and copies a dry-run input', async () => {
+  const value = html.match(/<textarea id="native-sheets-input"[^>]*>([\s\S]+?)<\/textarea>/)[1];
+  const payload = JSON.parse(value);
+  assert.deepEqual(payload, {
+    operationMode: 'export_service_account',
+    spreadsheetUrlOrId: '',
+    sheetName: 'Catalog',
+    writeMode: 'upsert',
+    primaryKeyColumn: 'sku',
+    sourceDatasetId: '{{resource.defaultDatasetId}}',
+    dryRun: true,
+    maxRows: 2,
+  });
+  const status = { textContent: '' };
+  const input = { value };
+  const button = {
+    dataset: { copyInput: 'native-sheets-input', copyStatus: 'native-sheets-status' },
+    hidden: true,
+    addEventListener(event, copy) { if (event === 'click') button.copy = copy; },
+  };
+  const clipboard = { async writeText(text) { assert.equal(text, value); } };
+  runInNewContext(script, {
+    document: {
+      querySelector: () => ({ textContent: '' }),
+      querySelectorAll: () => [button],
+      getElementById: id => id === 'native-sheets-status' ? status : input,
+    },
+    navigator: { clipboard },
+  });
+  await button.copy();
+  assert.equal(button.hidden, false);
+  assert.equal(status.textContent, 'Sample JSON copied.');
+});
+
 test('Copy JSON updates the status and selects the sample if the clipboard is unavailable', async () => {
   const status = { textContent: '' };
   const input = { value: '{"exportFormat":"xlsx"}', focus: () => { input.focused = true; }, select: () => { input.selected = true; } };

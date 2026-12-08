@@ -374,6 +374,7 @@
            * @returns {Promise<void>} Settles after updating the status message.
            */
           async function copySampleInput() {
+            const status = button.dataset.copyStatus ? document.getElementById(button.dataset.copyStatus) : sampleCopyStatus;
             try {
               if ('freshWatch' in button.dataset) {
                 const comparison = JSON.parse(input.value);
@@ -381,11 +382,11 @@
                 input.value = JSON.stringify(comparison, null, 2);
               }
               await navigator.clipboard.writeText(input.value);
-              sampleCopyStatus.textContent = 'Sample JSON copied.';
+              status.textContent = 'Sample JSON copied.';
             } catch {
               input.focus();
               input.select();
-              sampleCopyStatus.textContent = 'Sample JSON selected. Use your device’s Copy command.';
+              status.textContent = 'Sample JSON selected. Use your device’s Copy command.';
             }
           }
           button.addEventListener('click', copySampleInput);
@@ -496,6 +497,28 @@
         <li><strong>PDF tables</strong> &middot; On the <strong>Output</strong> tab, open the file's result and use the <code>csv</code> field in each entry under <code>tables</code>. For a recurring report, <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#check-a-pdf-watch-result">check the Watch status</a> before using the result.</li>
         <li><strong>Scanned PDF OCR</strong> &middot; Download <code>OUTPUT.md</code> or <code>OUTPUT.txt</code> from the key-value store when file output is enabled.</li>
       </ul>
+      <details class="sample-json" id="native-sheets-preview">
+        <summary>Preview catalog rows for Google Sheets</summary>
+        <p>In your catalog task, open <strong>Integrations → Add integration</strong> and choose <strong>Google Sheets Sync</strong>. Keep <strong>Run succeeded</strong>, paste this input in <strong>JSON</strong>, and set <strong>Maximum cost per run</strong> to <strong>$0.01</strong>.</p>
+        <label for="native-sheets-input">Google Sheets preview input</label>
+        <textarea id="native-sheets-input" rows="7" readonly>{
+  "operationMode": "export_service_account",
+  "spreadsheetUrlOrId": "",
+  "sheetName": "Catalog",
+  "writeMode": "upsert",
+  "primaryKeyColumn": "sku",
+  "sourceDatasetId": "{{resource.defaultDatasetId}}",
+  "dryRun": true,
+  "maxRows": 2
+}</textarea>
+        <p>With <code>dryRun</code> on, the Sheets Actor reads up to two rows and saves <code>OUTPUT.csv</code> without a Google account key or a Sheet write. Review the CSV and its SKU column before setting up an actual sync.</p>
+        <div class="sample-json-actions">
+          <button type="button" class="btn" data-copy-input="native-sheets-input" data-copy-status="native-sheets-status" hidden>Copy preview JSON</button>
+          <a class="btn" href="https://console.apify.com/actors/tasks">Open your Apify tasks</a>
+          <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#preview-an-apify-dataset-for-google-sheets">Read the setup guide</a>
+        </div>
+        <p id="native-sheets-status" role="status"></p>
+      </details>
     </section>
 
     <section id="dedupe-cost" aria-labelledby="dedupe-cost-title">
@@ -527,6 +550,7 @@
         <div class="cta-row">
           <a class="btn primary" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV">Merge your own files</a>
           <a class="btn" href="#own-run-files">Find the Excel workbook</a>
+          <a class="btn" href="#native-sheets-preview">Preview rows for Google Sheets</a>
         </div>
         <p class="estimate-notes"><strong>Try the sample catalog</strong> uses two synthetic rows when the source fields are empty. Choose <strong>Output Export Format</strong> with both CSV and Excel to download both files. For your own data, add a CSV, URL, or Dataset and set <strong>Deduplication Key Fields</strong> to your columns, such as <code>sku</code>.</p>
         <div class="csv-panel" id="catalog-csv">
