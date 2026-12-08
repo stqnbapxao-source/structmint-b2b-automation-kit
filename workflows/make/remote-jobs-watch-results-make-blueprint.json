@@ -1,0 +1,400 @@
+{
+  "name": "StructMint Remote Jobs Watch (Read an Existing Run)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "PASTE_APIFY_RUN_ID"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Enter the existing Apify run ID"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{1.runId}}?waitForFinish=0",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 320,
+          "y": 0,
+          "name": "Check the existing run status"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "{{9.data.data.id}}"
+          },
+          {
+            "name": "runStatus",
+            "value": "{{9.data.data.status}}"
+          },
+          {
+            "name": "actId",
+            "value": "{{9.data.data.actId}}"
+          },
+          {
+            "name": "runUrl",
+            "value": "https://console.apify.com/view/runs/{{9.data.data.id}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 640,
+          "y": 0,
+          "name": "Keep Apify run ID"
+        }
+      },
+      "filter": {
+        "name": "Response matches the requested run",
+        "conditions": [
+          [
+            {
+              "a": "{{9.data.data.id}}",
+              "b": "{{1.runId}}",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{4.runId}}/key-value-store/records/OUTPUT",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 960,
+          "y": 0,
+          "name": "Read Remote Jobs OUTPUT"
+        },
+        "notes": "Inspect warnings, checkpoint status and perSourceStats here, even when no listing was delivered. Older Actor builds may omit perSourceStats."
+      },
+      "filter": {
+        "name": "Matching Remote Jobs run has finished",
+        "conditions": [
+          [
+            {
+              "a": "{{4.actId}}",
+              "b": "Eqyied705FtGJMpXp",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{4.runStatus}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            }
+          ],
+          [
+            {
+              "a": "{{4.actId}}",
+              "b": "Eqyied705FtGJMpXp",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{4.runStatus}}",
+              "b": "FAILED",
+              "o": "text:equal"
+            }
+          ],
+          [
+            {
+              "a": "{{4.actId}}",
+              "b": "Eqyied705FtGJMpXp",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{4.runStatus}}",
+              "b": "ABORTED",
+              "o": "text:equal"
+            }
+          ],
+          [
+            {
+              "a": "{{4.actId}}",
+              "b": "Eqyied705FtGJMpXp",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{4.runStatus}}",
+              "b": "TIMED-OUT",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{4.runId}}/dataset/items?format=json",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 1280,
+          "y": 0,
+          "name": "Read confirmed dataset rows"
+        }
+      },
+      "filter": {
+        "name": "Run succeeded with confirmed deliveries",
+        "conditions": [
+          [
+            {
+              "a": "{{4.runStatus}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.actorSlug}}",
+              "b": "remote-jobs-watch-aggregator",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.status}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.checkpointStatus}}",
+              "b": "committed",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.deliveredCount}}",
+              "b": "0",
+              "o": "number:greater"
+            }
+          ],
+          [
+            {
+              "a": "{{4.runStatus}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.actorSlug}}",
+              "b": "remote-jobs-watch-aggregator",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.status}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.checkpointStatus}}",
+              "b": "not-requested",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.deliveredCount}}",
+              "b": "0",
+              "o": "number:greater"
+            }
+          ],
+          [
+            {
+              "a": "{{4.runStatus}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.actorSlug}}",
+              "b": "remote-jobs-watch-aggregator",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.status}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.checkpointStatus}}",
+              "b": "verified",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.deliveredCount}}",
+              "b": "0",
+              "o": "number:greater"
+            }
+          ],
+          [
+            {
+              "a": "{{4.runStatus}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.actorSlug}}",
+              "b": "remote-jobs-watch-aggregator",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.status}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.checkpointStatus}}",
+              "b": "reconciled",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{5.data.deliveredCount}}",
+              "b": "0",
+              "o": "number:greater"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{6.data}}"
+      },
+      "filter": {
+        "name": "Dataset matches the confirmed delivery count",
+        "conditions": [
+          [
+            {
+              "a": "{{length(6.data)}}",
+              "b": "{{5.data.deliveredCount}}",
+              "o": "number:equal"
+            }
+          ]
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 1600,
+          "y": 0,
+          "name": "Repeat for each confirmed job"
+        },
+        "notes": "Iterates only when the Dataset matches the delivery summary. Empty and failed checks are visible in the OUTPUT module."
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "alertLine",
+            "value": "{{2.title}} — {{2.companyName}} ({{2.remoteEligibility}}) | {{if(equal(ifempty(2.salaryMinUsd; \"__missing__\"); \"__missing__\"); if(equal(ifempty(2.salaryMaxUsd; \"__missing__\"); \"__missing__\"); if(equal(ifempty(2.salaryOriginal; \"__missing__\"); \"__missing__\"); \"Salary not disclosed\"; join(add(emptyarray; \"annual USD unavailable (\"; 2.salaryOriginal; \")\"); \"\")); join(add(emptyarray; \"up to $\"; round(2.salaryMaxUsd / 1000); \"k/yr\"); \"\")); if(equal(ifempty(2.salaryMaxUsd; \"__missing__\"); \"__missing__\"); join(add(emptyarray; \"from $\"; round(2.salaryMinUsd / 1000); \"k/yr\"); \"\"); if(equal(2.salaryMinUsd; 2.salaryMaxUsd); join(add(emptyarray; \"$\"; round(2.salaryMinUsd / 1000); \"k/yr\"); \"\"); join(add(emptyarray; \"$\"; round(2.salaryMinUsd / 1000); \"k–$\"; round(2.salaryMaxUsd / 1000); \"k/yr\"); \"\"))))}} | Source: {{2.sourceAttribution}} | {{2.canonicalJobUrl}}"
+          },
+          {
+            "name": "sourceAttribution",
+            "value": "{{2.sourceAttribution}}"
+          },
+          {
+            "name": "canonicalJobUrl",
+            "value": "{{2.canonicalJobUrl}}"
+          },
+          {
+            "name": "deliveryKey",
+            "value": "{{4.runId}}:{{2.jobId}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1920,
+          "y": 0,
+          "name": "Prepare attributed job alert"
+        },
+        "notes": "Connect the intended destination here and keep sourceAttribution and canonicalJobUrl. Use deliveryKey to recognize a row already handled by either blueprint."
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": true,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

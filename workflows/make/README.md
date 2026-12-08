@@ -48,19 +48,15 @@ Use the [PDF Watch blueprint](./pdf-structured-tables-watch-make-blueprint.json)
 
 ## Hourly Remote Jobs Watch (`Only-New Alerts`)
 
-Import [`remote-jobs-watch-only-new-make-blueprint.json`](./remote-jobs-watch-only-new-make-blueprint.json) into any Make scenario to receive hourly remote job alerts across **Jobicy**, **Remote OK**, and **We Work Remotely** via [`structmint/remote-jobs-watch-aggregator`](https://apify.com/structmint/remote-jobs-watch-aggregator). Watch mode suppresses previously delivered IDs across sequential runs of the same watch (90-day / 15,000-ID / 1.8 MB retention).
+Use the [Remote Jobs Watch launcher](./remote-jobs-watch-only-new-make-blueprint.json) for Jobicy, Remote OK, and We Work Remotely. Import the [existing-run reader](./remote-jobs-watch-results-make-blueprint.json) as a separate, unscheduled scenario for diagnostics or recovery. Both use [Remote Jobs Watch on Apify](https://apify.com/structmint/remote-jobs-watch-aggregator).
 
-## 3-Minute Setup
+### Configure and run
 
-1. Open Make -> **Scenarios** -> **Create a new scenario** -> click the `...` menu at the bottom -> **Import Blueprint** -> select `remote-jobs-watch-only-new-make-blueprint.json`.
-2. Click Module 1 (**HTTP — Make a request**):
-   - Replace `YOUR_APIFY_API_TOKEN` in the `Authorization` header with your Apify personal API token (or store it in a Make custom variable).
-   - Customize `keywords`, `remoteEligibility` (`worldwide`, `eu-remote`, `us-remote`, `americas-remote`, `apac-remote`, `uk-remote`, `region-restricted`, `unknown`), and `watchStateKey` inside the JSON body.
-3. Attach your destination module after Module 3 (**Slack**, **Discord**, **Email**, **Airtable**, **Notion**, or **Google Sheets**) and map `{{3.alertLine}}`, `{{3.sourceAttribution}}`, and `{{3.canonicalJobUrl}}`.
-4. Set the scenario schedule to **Every 60 minutes** and choose a start minute other than 00. Sequential execution is enabled for this scenario. Avoid overlapping runs of the same watch from other callers, and coordinate polling across schedules to respect Jobicy's hourly limit.
+1. Import the launcher into a new, unscheduled scenario. Follow the [HTTP credential setup](#launch-and-keep-the-receipt) for its HTTP modules. Set your `keywords`, `remoteEligibility`, and `watchStateKey` in **Start Remote Jobs Watch**. If replacing a scenario, turn off its schedule, wait for any active run to finish, and keep the same sources, filters, and watch key so the delivery history carries over.
+2. Select **Run once**. The launcher makes one request with a `$0.05` Actor charge cap and waits up to 45 seconds for the run status. **Keep Apify run ID** records the ID, status and Console link. **Read Remote Jobs OUTPUT** exposes warnings, delivery status and `perSourceStats` when present, including on a run with an empty Dataset. An empty feed can report zero. An unavailable feed has unknown counts.
+3. Attach your intended destination after **Prepare attributed job alert**. Map `{{3.alertLine}}`, `{{3.sourceAttribution}}`, and `{{3.canonicalJobUrl}}`. Use `{{3.deliveryKey}}` to recognize the same listing from a recovered result. Delivery reads require a succeeded run, a recognized checkpoint state and a matching Dataset count. An empty or unverified result ends before the listing alert.
+4. For recurring work, configure the launcher every 60 minutes after the manual check. Coordinate callers using the same watch key and respect [Jobicy's hourly polling limit](https://jobicy.com/jobs-rss-feed). Watch suppression is bounded to 90 days, 15,000 IDs, and a 1.8 MB checkpoint.
 
-## Built-In Safety & Attribution
+### Recover an existing result
 
-- **Spend protection:** Query string includes `?maxTotalChargeUsd=0.05` (`$0.00005` start + `$0.0009–$0.0012` per delivered new row, with a `$0.01` minimum configurable cap; runs with `0` new jobs incur `0` listing events).
-- **Zero-noise filter:** Module 2 stops empty Watch runs before touching downstream channels.
-- **Required board attribution:** Always keep `sourceAttribution` and `canonicalJobUrl` visible wherever listings are forwarded (Jobicy, Remote OK, and We Work Remotely).
+Paste the saved ID into the reader's **Enter the existing Apify run ID** module and configure its HTTP credentials. Use **Run once** after Apify finishes. If the launcher timed out before returning an ID, open the Actor's run history from **Record unknown launch outcome** and match the original attempt before choosing whether to retry. The reader uses GET requests for the run status, processing summary and Dataset. Keep delivery on the launcher. Use the reader's `deliveryKey` before forwarding a recovered listing to a destination that may already have it.
