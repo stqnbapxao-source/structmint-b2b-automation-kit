@@ -10,7 +10,10 @@ const script = html.match(/<script id="sample-json-script">([\s\S]*?)<\/script>/
 test('each valid sample input points to its Actor form and retains the intended sample options', () => {
   const inputs = [...section.matchAll(/<textarea id="([^"]+)" rows="\d+" readonly>([\s\S]+?)<\/textarea>/g)];
   const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));
-  assert.deepEqual(Object.keys(json), ['catalog-sample-input', 'webp-sample-input', 'bulk-mixed-input', 'audio-sample-input', 'pdf-sample-input', 'pdf-compare-input', 'pdf-wrapped-fee-input']);
+  assert.deepEqual(Object.keys(json), [
+    'catalog-sample-input', 'webp-sample-input', 'bulk-mixed-input', 'audio-sample-input',
+    'pdf-sample-input', 'pdf-compare-input', 'pdf-wrapped-fee-input', 'pdf-section-key-input',
+  ]);
   assert.deepEqual(json['catalog-sample-input'].records.map(record => record.sku), ['00105', '00105']);
   assert.deepEqual(json['catalog-sample-input'].dedupeKeys, ['sku']);
   assert.equal(json['catalog-sample-input'].exportFormat, 'both');
@@ -62,6 +65,19 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(wrappedFeeComparison.mergeWrappedContinuationRows, true);
   assert.equal(wrappedFeeComparison.tableStrategy, 'text');
   assert.deepEqual(wrappedFeeComparison.rowKeyColumns, ['Code']);
+  const sectionKeyComparison = json['pdf-section-key-input'];
+  assert.deepEqual(sectionKeyComparison.pdfUrls, [
+    'https://kit.chcbz.net/collections/print/pdf-section-key-before.pdf',
+    'https://kit.chcbz.net/collections/print/pdf-section-key-after.pdf',
+  ]);
+  assert.equal(sectionKeyComparison.watchMode, true);
+  assert.equal(sectionKeyComparison.matchBaselineAcrossSeries, true);
+  assert.equal(sectionKeyComparison.onlyChanged, false);
+  assert.equal(sectionKeyComparison.maxPagesPerPdf, 1);
+  assert.equal(sectionKeyComparison.storeCellValuesForDiff, true);
+  assert.deepEqual(sectionKeyComparison.rowKeyColumns, ['section', 'local_code']);
+  assert.match(section, /data-copy-input="pdf-section-key-input" data-fresh-watch/);
+  assert.match(html, /href="#pdf-section-key-sample"/);
   assert.match(html, /href="#pdf-compare-sample"/);
   assert.match(section, /id="pdf-compare-sample"[\s\S]*?Maximum cost per run<\/strong> to <strong>\$0\.02/);
   assert.match(html, /href="https:\/\/apify\.com\/structmint\/pdf-structured-tables-watch\/examples\/extract-pdf-tables-to-json-csv"/);
@@ -80,7 +96,7 @@ test('each valid sample input points to its Actor form and retains the intended 
   const forms = [...section.matchAll(/href="(https:\/\/console\.apify\.com\/actors\/[^"]+)"/g)].map(([, link]) => new URL(link));
   assert.deepEqual(forms.map(url => url.pathname), [
     '/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI',
-    '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC',
+    '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC',
   ]);
   assert.ok(forms.every(url => url.pathname.endsWith(`/${url.searchParams.get('addFromActorId')}`)));
 });

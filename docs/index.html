@@ -363,6 +363,31 @@
               <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener" aria-label="Open wrapped PDF comparison Actor input">Open Actor input</a>
             </div>
           </div>
+          <div id="pdf-section-key-sample">
+            <label for="pdf-section-key-input">PDF comparison when sections reuse the same code</label>
+            <p>Both sections use code <code>001</code> and change order between editions. Use <code>section</code> and <code>local_code</code> together to match each row. <a href="https://kit.chcbz.net/collections/print/pdf-section-key-before.pdf">Earlier PDF</a> &middot; <a href="https://kit.chcbz.net/collections/print/pdf-section-key-after.pdf">Later PDF</a> &middot; <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/1#issuecomment-7452501333">Synthetic sample from chcbz</a>.</p>
+            <textarea id="pdf-section-key-input" rows="6" readonly>{
+  "pdfUrls": [
+    "https://kit.chcbz.net/collections/print/pdf-section-key-before.pdf",
+    "https://kit.chcbz.net/collections/print/pdf-section-key-after.pdf"
+  ],
+  "tableStrategy": "auto",
+  "watchMode": true,
+  "onlyChanged": false,
+  "watchNamespace": "pdf-section-key-change-this",
+  "matchBaselineAcrossSeries": true,
+  "rowKeyColumns": ["section", "local_code"],
+  "storeCellValuesForDiff": true,
+  "includeMarkdown": false,
+  "includeRagChunks": false,
+  "maxPagesPerPdf": 1
+}</textarea>
+            <p>Set RAM to 512 MB and <strong>Maximum cost per run</strong> to <strong>$0.02</strong>. <strong>Copy JSON</strong> makes a fresh watch namespace. If copying manually, give <code>watchNamespace</code> a new value. In the second result, check <code>reportDiff.cellChanges</code> for North depot <code>001</code> changing from 10.00 to 12.00 and South depot <code>001</code> from 20.00 to 18.00. Expect zero rows added or removed.</p>
+            <div class="sample-json-actions">
+              <button type="button" class="btn" data-copy-input="pdf-section-key-input" data-fresh-watch aria-label="Copy PDF comparison by section and code JSON" hidden>Copy JSON</button>
+              <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener" aria-label="Open PDF comparison by section and code Actor input">Open Actor input</a>
+            </div>
+          </div>
         </div>
         <p id="sample-json-status" role="status"></p>
       </details>
@@ -396,7 +421,7 @@
       <div class="csv-panel" id="pdf-edition-compare">
         <h3>Compare your own PDF editions</h3>
         <p>Use public, text-based reports. The Actor compares the later edition against the earlier one in a single run. On Apify Free, use up to 25 pages and 10 MB per PDF for a complete comparison.</p>
-        <p><a href="#pdf-wrapped-fee-sample">Try the sample with wrapped descriptions and one rate change</a>.</p>
+        <p><a href="#pdf-wrapped-fee-sample">Try wrapped descriptions</a> &middot; <a href="#pdf-section-key-sample">Try the same code in two sections</a>.</p>
         <form id="pdf-edition-form" hidden>
           <label for="pdf-edition-previous">Earlier PDF URL</label>
           <input type="url" id="pdf-edition-previous" name="previousUrl" required>
