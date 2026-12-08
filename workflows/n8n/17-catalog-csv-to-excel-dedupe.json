@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Merge a catalog to Excel\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Dedupe Run**, **Read Apify Run Status**, **Read Workbook Summary**, **Read Dataset Metadata**, and **Download Excel Workbook**.\n2. Run **Try the Catalog Sample** once. The default input has two rows with SKU `00105`; the workbook has one merged row with that SKU stored as text. Set **Public CSV URL** and **Deduplication column** for your own catalog. The default Actor cap is `$0.01`; check the expected row count and [pricing](https://apify.com/structmint/dataset-lead-dedupe-normalizer/pricing) before using a larger cap.\n3. Open **Return Workbook and Run ID → Binary** for `OUTPUT.xlsx`. The JSON tab shows workbook rows and published Dataset items separately when their metadata is available. If the Dataset has fewer items, choose the workbook when you need every row in that file. To recover a previous attempt, enter its **Existing Apify run ID** in the configuration. That path only reads the run already submitted. If the start request returned no ID, [check Apify run history](https://console.apify.com/actors/structmint~dataset-lead-dedupe-normalizer/runs) before retrying.\n\nThe workflow has a manual trigger and no schedule. If it stops waiting, the same run ID can still be checked or opened in Apify.",
+        "content": "## Merge a catalog to Excel\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Dedupe Run**, **Read Apify Run Status**, **Read Workbook Summary**, **Read Dataset Item Count**, and **Download Excel Workbook**.\n2. Run **Try the Catalog Sample** once. The default input has two rows with SKU `00105`; the workbook has one merged row with that SKU stored as text. Set **Public CSV URL** and **Deduplication column** for your own catalog. The default Actor cap is `$0.01`; check the expected row count and [pricing](https://apify.com/structmint/dataset-lead-dedupe-normalizer/pricing) before using a larger cap.\n3. Open **Return Workbook and Run ID → Binary** for `OUTPUT.xlsx`. The JSON tab shows workbook rows and published Dataset items separately when their counts are available. If the Dataset has fewer items, choose the workbook when you need every row in that file. To recover a previous attempt, enter its **Existing Apify run ID** in the configuration. That path only reads the run already submitted. If the start request returned no ID, [check Apify run history](https://console.apify.com/actors/structmint~dataset-lead-dedupe-normalizer/runs) before retrying.\n\nThe workflow has a manual trigger and no schedule. If it stops waiting, the same run ID can still be checked or opened in Apify.",
         "height": 580,
         "width": 560
       },
@@ -235,15 +235,21 @@
     },
     {
       "parameters": {
-        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $('Keep Apify Run ID').first().json.runId + '/dataset' }}",
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $('Keep Apify Run ID').first().json.runId + '/dataset/items?limit=1&fields=_structmint_count_only' }}",
         "options": {
-          "timeout": 10000
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
         },
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth"
       },
       "id": "read-dataset-metadata",
-      "name": "Read Dataset Metadata",
+      "name": "Read Dataset Item Count",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -278,7 +284,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst item = $input.first();\nif (!item.binary?.workbook) {\n  throw new Error('The Excel file is missing. Check the output of ' + runUrl);\n}\nconst reportedWorkbookRows = $('Read Workbook Summary').first().json.data?.uniqueCount;\nconst storedDatasetRows = $('Read Dataset Metadata').first().json.data?.itemCount;\nconst workbookRows = Number.isSafeInteger(reportedWorkbookRows) && reportedWorkbookRows >= 0 ? reportedWorkbookRows : null;\nconst datasetItems = Number.isSafeInteger(storedDatasetRows) && storedDatasetRows >= 0 ? storedDatasetRows : null;\nconst datasetHasFewerItems = workbookRows !== null && datasetItems !== null ? datasetItems < workbookRows : null;\nreturn [{ json: { runId, runUrl, fileName: 'OUTPUT.xlsx', workbookRows, datasetItems, datasetHasFewerItems }, binary: item.binary }];"
+        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst item = $input.first();\nif (!item.binary?.workbook) {\n  throw new Error('The Excel file is missing. Check the output of ' + runUrl);\n}\nconst reportedWorkbookRows = $('Read Workbook Summary').first().json.data?.uniqueCount;\nconst total = $('Read Dataset Item Count').first().json.headers?.['x-apify-pagination-total'];\nconst storedDatasetRows = typeof total === 'string' && /^\\d+$/.test(total) ? Number(total) : null;\nconst workbookRows = Number.isSafeInteger(reportedWorkbookRows) && reportedWorkbookRows >= 0 ? reportedWorkbookRows : null;\nconst datasetItems = Number.isSafeInteger(storedDatasetRows) && storedDatasetRows >= 0 ? storedDatasetRows : null;\nconst datasetHasFewerItems = workbookRows !== null && datasetItems !== null ? datasetItems < workbookRows : null;\nreturn [{ json: { runId, runUrl, fileName: 'OUTPUT.xlsx', workbookRows, datasetItems, datasetHasFewerItems }, binary: item.binary }];"
       },
       "id": "return-workbook-receipt",
       "name": "Return Workbook and Run ID",
@@ -419,14 +425,14 @@
       "main": [
         [
           {
-            "node": "Read Dataset Metadata",
+            "node": "Read Dataset Item Count",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Read Dataset Metadata": {
+    "Read Dataset Item Count": {
       "main": [
         [
           {

@@ -29,10 +29,13 @@ test('the workbook sample starts once, with Header Auth and a separate read-only
   assert.equal(launch.retryOnFail, false);
   assert.equal(workflow.connections['Existing Apify Run?'].main[0][0].node, 'Keep Apify Run ID');
   assert.equal(workflow.connections['Still Running?'].main[1][0].node, 'Read Workbook Summary');
-  assert.equal(workflow.connections['Read Workbook Summary'].main[0][0].node, 'Read Dataset Metadata');
-  assert.equal(workflow.connections['Read Dataset Metadata'].main[0][0].node, 'Download Excel Workbook');
+  assert.equal(workflow.connections['Read Workbook Summary'].main[0][0].node, 'Read Dataset Item Count');
+  assert.equal(workflow.connections['Read Dataset Item Count'].main[0][0].node, 'Download Excel Workbook');
   assert.equal(nodes.get('Read Workbook Summary').onError, 'continueRegularOutput');
-  assert.equal(nodes.get('Read Dataset Metadata').onError, 'continueRegularOutput');
+  const countRequest = nodes.get('Read Dataset Item Count');
+  assert.equal(countRequest.onError, 'continueRegularOutput');
+  assert.match(countRequest.parameters.url, /\/dataset\/items\?limit=1&fields=_structmint_count_only/);
+  assert.deepEqual(countRequest.parameters.options.response.response, { fullResponse: true, responseFormat: 'json' });
   const workbook = nodes.get('Download Excel Workbook');
   assert.match(workbook.parameters.url, /OUTPUT\.xlsx/);
   assert.deepEqual(workbook.parameters.options.response.response, { responseFormat: 'file', outputPropertyName: 'workbook' });
@@ -47,7 +50,7 @@ test('returns the workbook binary and reports each count from its own source', (
       billedUnits: 7200,
       data: { uniqueCount: 7200, totalRecordsInDataset: 7200, recordsTruncatedInKvsOutput: true },
     }],
-    ['Read Dataset Metadata', { data: { itemCount: 1166 } }],
+    ['Read Dataset Item Count', { body: [{}], headers: { 'x-apify-pagination-total': '1166' } }],
   ]);
   const render = nodes.get('Return Workbook and Run ID').parameters.jsCode;
   const context = {
@@ -61,14 +64,16 @@ test('returns the workbook binary and reports each count from its own source', (
   assert.equal(result.json.datasetItems, 1166);
   assert.equal(result.json.datasetHasFewerItems, true);
 
-  outputs.set('Read Dataset Metadata', { data: { itemCount: 0 } });
+  outputs.set('Read Dataset Item Count', { body: [], headers: { 'x-apify-pagination-total': '0' } });
   assert.equal(runInNewContext(`(() => {${render}})()`, context)[0].json.datasetItems, 0);
-  outputs.set('Read Dataset Metadata', { error: 'metadata unavailable' });
-  const [unavailable] = runInNewContext(`(() => {${render}})()`, context);
-  assert.equal(unavailable.binary, item.binary);
-  assert.equal(unavailable.json.workbookRows, 7200);
-  assert.equal(unavailable.json.datasetItems, null);
-  assert.equal(unavailable.json.datasetHasFewerItems, null);
+  for (const response of [{ error: 'count unavailable' }, { headers: {} }, { headers: { 'x-apify-pagination-total': '1.5' } }]) {
+    outputs.set('Read Dataset Item Count', response);
+    const [unavailable] = runInNewContext(`(() => {${render}})()`, context);
+    assert.equal(unavailable.binary, item.binary);
+    assert.equal(unavailable.json.workbookRows, 7200);
+    assert.equal(unavailable.json.datasetItems, null);
+    assert.equal(unavailable.json.datasetHasFewerItems, null);
+  }
 });
 
 test('catalog input preserves the leading zeros, and CSV URLs use the configured key', () => {
