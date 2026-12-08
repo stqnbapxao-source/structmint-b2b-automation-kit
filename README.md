@@ -332,15 +332,24 @@ Import a `.json` file from [`workflows/n8n/`](./workflows/n8n/) with **Import fr
 
 The workflow templates above use built-in n8n nodes and can be imported as-is. If your self-hosted instance allows community nodes, install the compiled [StructMint v0.1.1 release](https://github.com/stqnbapxao-source/n8n-nodes-structmint/releases/tag/v0.1.1) from GitHub. This package was checked with Node.js 24 and n8n 2.49.9.
 
-Run these commands as the user who runs n8n. For Docker, run them in the container against its persistent n8n user folder. If your instance uses a custom user folder, use its community-node directory in place of `~/.n8n/nodes`.
+Run these commands as the n8n service user. For Docker, use the shell inside the n8n container and its persistent data directory. Set `N8N_USER_FOLDER` in that shell to the same value used by your n8n service if you configured a custom folder.
 
 ```sh
-mkdir -p ~/.n8n/nodes
-npm install --prefix ~/.n8n/nodes --omit=peer \
+n8n_nodes_dir="${N8N_USER_FOLDER:-$HOME}/.n8n/nodes"
+mkdir -p "$n8n_nodes_dir"
+npm install --prefix "$n8n_nodes_dir" --omit=peer \
   https://github.com/stqnbapxao-source/n8n-nodes-structmint/releases/download/v0.1.1/n8n-nodes-structmint-0.1.1.tgz
 ```
 
-Restart n8n and select **StructMint** in the node picker. Add a **StructMint (Apify API)** credential and set the maximum charge before starting an Actor. If the node returns `PENDING`, use the returned run link to check that run. [n8n manual installation](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation)
+Restart n8n and select **StructMint** in the node picker. Add a **StructMint (Apify API)** credential and set the maximum charge before starting an Actor. [n8n manual installation](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation)
+
+#### Recover the result of an existing run
+
+If the node returns a `runId`, open its `runUrl` to check the status and output in Apify. To load the result into n8n, import a matching template, configure its Apify Header Auth credential, and enter `runId` in `existingRunId` before running the manual trigger. The recovery path only reads the existing run.
+
+- [Bulk Media](./workflows/n8n/10-bulk-media-downloader-webp-to-r2-s3.json) uses **Manual Recovery Config** to find results such as the archive.
+- [Podcast transcription](./workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json) uses **Manual Recovery Config** to recover RAG chunks and caption links from runs with RAG enabled. For caption-only results, open the run’s Key-value store from `runUrl`.
+- [Catalog workbook](./workflows/n8n/17-catalog-csv-to-excel-dedupe.json) uses **Workbook Config** to recover `OUTPUT.xlsx` when the existing run was configured to export Excel.
 
 ### Ready & Live Today (`n8n`)
 0. [`00-ats-hiring-and-disclosed-salary-tracker.json`](./workflows/n8n/00-ats-hiring-and-disclosed-salary-tracker.json) — **Ashby Salary Tiers + Lever Hiring Velocity + Greenhouse Departments** (`$0` Actor start).
