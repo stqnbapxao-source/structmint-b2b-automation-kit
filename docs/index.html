@@ -793,6 +793,9 @@
                 <option value="byok">Groq, OpenAI or Deepgram (own key)</option>
               </select>
             </label>
+            <label>Max audio duration per file (minutes)
+              <input name="maxDurationMinutes" type="number" min="1" max="180" step="1" value="60" required>
+            </label>
             <label>Apify pricing tier
               <select name="tier">
                 <option value="free">Free</option>
@@ -822,7 +825,7 @@
             <tr data-event="rag"><th scope="row">RAG packs</th><td>0</td><td>$0.01000</td><td>$0.00000</td></tr>
           </tbody>
         </table>
-        <p class="estimate-notes">Rates checked December 8, 2026. Each successfully transcribed file rounds up to a full minute. RAG adds one pack per transcribed file when selected. Your BYOK provider charges separately. Check <strong>Maximum cost per run</strong> in Apify before starting. <a href="https://apify.com/structmint/audio-podcast-transcriber/pricing">Check current Audio pricing</a>.</p>
+        <p class="estimate-notes">Rates checked December 8, 2026. Each successfully transcribed file rounds up to a full minute. RAG adds one pack per transcribed file when selected. Your BYOK provider charges separately. Match <strong>Max Audio Duration</strong> in Apify to this estimate and check <strong>Maximum cost per run</strong> before starting. <a href="https://apify.com/structmint/audio-podcast-transcriber/pricing">Check current Audio pricing</a>.</p>
         <div class="cta-row">
           <a class="btn primary" href="https://console.apify.com/actors/Dc3moxoOnHkdwRRAI?addFromActorId=Dc3moxoOnHkdwRRAI">Transcribe your own audio</a>
           <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Try it with a 12-second clip</a>
@@ -857,9 +860,22 @@
          * @returns {void}
          */
         function renderAudioCost() {
-          const { durations, engine, tier, memoryGb, includeRag } = audioCostForm.elements;
+          const { durations, engine, maxDurationMinutes, tier, memoryGb, includeRag } = audioCostForm.elements;
           const minuteCounts = durations.value.split('\n').map(line => line.trim()).filter(Boolean).map(readStartedAudioMinutes);
-          const valid = minuteCounts.length > 0 && minuteCounts.every(Number.isSafeInteger);
+          const requestedLimit = Number(maxDurationMinutes.value);
+          const freeSmall = engine.value === 'hq' && tier.value === 'free';
+          const durationLimit = freeSmall ? Math.min(requestedLimit, 10) : requestedLimit;
+          let error = '';
+          if (!minuteCounts.length || !minuteCounts.every(Number.isSafeInteger)) {
+            error = 'Enter at least one positive duration in m:ss format, with seconds from 00 to 59.';
+          } else if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 180) {
+            error = 'Choose a whole-number per-file duration limit from 1 to 180 minutes.';
+          } else if (minuteCounts.some(minutes => minutes > durationLimit)) {
+            error = freeSmall && durationLimit === 10
+              ? 'Whisper Small on Apify Free accepts up to 10 minutes per file. Choose Tiny or Base, use your own provider key, or estimate a sample up to 10 minutes.'
+              : `At least one file exceeds the ${durationLimit}-minute limit. Check the file lengths or set Max Audio Duration to a higher value, up to 180 minutes.`;
+          }
+          const valid = !error;
           const counts = {
             start: Number(memoryGb.value),
             minute: minuteCounts.reduce((sum, minutes) => sum + minutes, 0),
@@ -877,6 +893,7 @@
             total += subtotal;
           }
           audioCostError.hidden = valid;
+          audioCostError.textContent = error;
           audioCostTotal.textContent = valid ? formatActorCharge(total) : '—';
         }
 

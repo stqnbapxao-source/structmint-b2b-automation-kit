@@ -11,16 +11,17 @@ assert.ok(script && formatCharge, 'The published audio estimator and formatter a
 /**
  * Runs the published Audio estimator with a minimal form and table representation.
  * @param {object} options Values for one Audio run estimate.
- * @returns {{total: string, valid: boolean, rows: Record<string, string[]>}} Displayed charges.
+ * @returns {{total: string, valid: boolean, error: string, rows: Record<string, string[]>}} Displayed charges.
  * @throws {Error} If the estimator cannot render with the supplied controls.
  */
-function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false }) {
+function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60' }) {
   const rows = ['start', 'minute', 'rag'].map(event => ({ dataset: { event }, cells: [null, {}, {}, {}] }));
   const form = {
     hidden: true,
     elements: {
       durations: { value: durations }, engine: { value: engine }, tier: { value: tier },
       memoryGb: { value: memoryGb }, includeRag: { checked: includeRag },
+      maxDurationMinutes: { value: maxDurationMinutes },
     },
     addEventListener: () => {},
   };
@@ -36,6 +37,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
   return {
     total: total.textContent,
     valid: error.hidden,
+    error: error.textContent,
     rows: Object.fromEntries(rows.map(row => [row.dataset.event, row.cells.slice(1).map(cell => cell.textContent)])),
   };
 }
@@ -60,5 +62,30 @@ test('rejects incomplete or invalid durations rather than quoting a partial batc
     const result = estimate({ durations });
     assert.equal(result.valid, false);
     assert.equal(result.total, '—');
+  }
+});
+
+test('enforces the Free Small ceiling per file without pricing a partial batch', () => {
+  assert.equal(estimate({ durations: '9:59\n10:00', engine: 'hq' }).total, '$0.40010');
+  const rejected = estimate({ durations: '0:12\n10:01', engine: 'hq', maxDurationMinutes: '180' });
+  assert.equal(rejected.valid, false);
+  assert.equal(rejected.total, '—');
+  assert.match(rejected.error, /Apify Free accepts up to 10 minutes per file/);
+  assert.equal(estimate({ durations: '10:01', engine: 'hq', tier: 'bronze' }).total, '$0.22010');
+  assert.equal(estimate({ durations: '10:01', engine: 'byok' }).total, '$0.02760');
+});
+
+test('checks the configured per-file limit and supports eligible 180-minute episodes', () => {
+  const rejected = estimate({ durations: '60:01' });
+  assert.equal(rejected.valid, false);
+  assert.equal(rejected.total, '—');
+  assert.match(rejected.error, /exceeds the 60-minute limit/);
+  assert.equal(estimate({ durations: '60:01', maxDurationMinutes: '61' }).total, '$0.33560');
+  assert.equal(estimate({ durations: '180:00', maxDurationMinutes: '180' }).total, '$0.99010');
+  assert.equal(estimate({ durations: '180:01', maxDurationMinutes: '180' }).valid, false);
+  for (const maxDurationMinutes of ['', '0', '1.5', '181']) {
+    const invalid = estimate({ durations: '0:12', maxDurationMinutes });
+    assert.equal(invalid.valid, false);
+    assert.match(invalid.error, /from 1 to 180 minutes/);
   }
 });
