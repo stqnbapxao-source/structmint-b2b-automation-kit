@@ -888,6 +888,7 @@
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script" type="module">
+        import { formatActorCharge } from './actor-charge-format.mjs';
         import { bulkMediaPrices } from './bulk-media-prices.mjs';
         const bulkMediaCostForm = document.querySelector('#bulk-media-cost-form');
         const bulkMediaCostTotal = document.querySelector('#bulk-media-cost-total');
@@ -898,15 +899,6 @@
         const bulkMediaUseSample = document.querySelector('#bulk-media-use-sample');
         const bulkMediaSampleStatus = document.querySelector('#bulk-media-sample-status');
         let bulkMediaAppliedSample = null;
-
-        /**
-         * Formats a whole number of USD microdollars as an event price.
-         * @param {number} microdollars Price in millionths of one US dollar.
-         * @returns {string} USD amount with five decimal places.
-         */
-        function formatActorCharge(microdollars) {
-          return '$' + (microdollars / 1_000_000).toFixed(5);
-        }
 
         /**
          * Scales a whole sample count and rounds up without floating-point rounding errors.
@@ -1140,7 +1132,8 @@
           <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Try it with a 12-second clip</a>
         </div>
       </div>
-      <script id="audio-cost-script">
+      <script id="audio-cost-script" type="module">
+        import { formatActorCharge } from './actor-charge-format.mjs';
         const audioPrices = {
           free:   { local: 5500, hq: 20000, byok: 2500, rag: 10000 },
           bronze: { local: 5500, hq: 20000, byok: 2500, rag: 9000 },

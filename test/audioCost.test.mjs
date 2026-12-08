@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { formatActorCharge } from '../docs/actor-charge-format.mjs';
 
 const page = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
-const script = page.match(/<script id="audio-cost-script">([\s\S]*?)<\/script>/)?.[1];
-const formatCharge = page.match(/function formatActorCharge\(microdollars\) \{[^}]*\}/)?.[0];
-assert.ok(script && formatCharge, 'The published audio estimator and formatter are present');
+const script = page.match(/<script id="audio-cost-script" type="module">\s*import \{ formatActorCharge \} from '\.\/actor-charge-format\.mjs';([\s\S]*?)<\/script>/)?.[1];
+assert.ok(script, 'The published Audio estimator imports its formatter');
 
 /**
  * Runs the published Audio estimator with a minimal form and table representation.
@@ -42,7 +42,8 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     ['#audio-run-provider', runProvider], ['#audio-run-copy', runCopy],
     ['#audio-run-urls-label', runUrlsLabel], ['#audio-run-source-notes', runSourceNotes],
   ]);
-  runInNewContext(`${formatCharge}\n${script}`, {
+  runInNewContext(script, {
+    formatActorCharge,
     document: { querySelector: selector => selectors.get(selector), querySelectorAll: () => rows },
     URL,
   });
