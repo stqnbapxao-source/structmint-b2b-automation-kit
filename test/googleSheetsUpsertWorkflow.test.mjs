@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { stableSheetsUrlKey } from '../docs/sheets-url-key.mjs';
 
 const workflow = JSON.parse(readFileSync(new URL('../workflows/n8n/13-google-sheets-dataset-upsert-sync.json', import.meta.url)));
 const [, schedule, config, list, prepare, start, receipt] = workflow.nodes.filter(node => !node.type.endsWith('.stickyNote'));
@@ -97,9 +98,29 @@ test('the documented URL key remains stable across runs while preserving resourc
   const keys = urls.map(url => {
     const prepared = runInNewContext(`${example[1]}\npreparedRow`, { URL, URLSearchParams, row: { url } });
     assert.equal(prepared.url, url);
+    assert.equal(stableSheetsUrlKey(url), prepared.stableUrlKey);
     return prepared.stableUrlKey;
   });
   assert.equal(keys[0], 'https://example.com/item?id=7&variant=001&variant=002#section');
   assert.equal(keys[1], keys[0]);
   assert.notEqual(keys[2], keys[0]);
+});
+
+test('the browser key preserves query encoding and fragment routes while removing only tracking', () => {
+  assert.equal(
+    stableSheetsUrlKey('https://example.com/item?id=007&%55TM_SOURCE=ad&query=a%20b&tag=A&tag=B&fbclid=id#/details'),
+    'https://example.com/item?id=007&query=a%20b&tag=A&tag=B#/details',
+  );
+  assert.notEqual(
+    stableSheetsUrlKey('https://example.com/item?id=007&tag=B&tag=A#/details'),
+    stableSheetsUrlKey('https://example.com/item?id=007&tag=A&tag=B#/details'),
+  );
+  assert.equal(stableSheetsUrlKey('  https://example.com/item?utm_source=ad  '), 'https://example.com/item');
+});
+
+test('the browser key rejects relative links, unsupported schemes, and URL credentials', () => {
+  for (const input of ['/item', 'https://', 'mailto:name@example.com', 'javascript:alert(1)']) {
+    assert.throws(() => stableSheetsUrlKey(input), /full HTTP or HTTPS URL/);
+  }
+  assert.throws(() => stableSheetsUrlKey('https://demo:pass@example.com/item'), /Remove the username and password/);
 });

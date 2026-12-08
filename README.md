@@ -464,7 +464,7 @@ When switching an existing comparison to n8n or Make, set `watchNamespace` to th
 
 For example, keep `sku` such as `001` in a text column and use it as `primaryKeyColumn` in both batches. The `url` cell can change from `https://example.com/item?id=7&utm_source=email` to `https://example.com/item?id=7&utm_source=search` while Sheets updates the same SKU row. Check for blank or repeated key values in both the source and the existing tab before switching keys. Backfill verified keys in the existing tab or test on a separate tab first.
 
-If a URL is your only identifier, generate a separate `stableUrlKey` for incoming records and existing Sheet rows. This JavaScript example removes common tracking fields and preserves the other query pairs, including resource IDs and repeated parameters. Use the original `url` column for the link.
+If a URL is your only identifier, generate a separate `stableUrlKey` for incoming records and existing Sheet rows. [Compare two sample URLs in your browser](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sheets-url-key) before choosing the key. New and existing rows must use the same rule. This JavaScript example removes common tracking fields and preserves the other query pairs, including resource IDs and repeated parameters. Use the original `url` column for the link.
 
 ```js
 const source = new URL(row.url);
