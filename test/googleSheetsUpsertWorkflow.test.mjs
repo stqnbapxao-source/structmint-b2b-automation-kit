@@ -237,6 +237,59 @@ test('retains a matching run receipt or asks for a run-history check before anot
   }
 });
 
+test('checks only the same task history after an unknown launch and leaves run selection to the operator', () => {
+  const selector = nodes.get('Sheets Launch ID Missing?');
+  const lookup = nodes.get('Read Recent Sheets Runs');
+  const report = nodes.get('Review Recent Sheets Runs');
+  assert.equal(workflow.connections[receipt.name].main[0][0].node, selector.name);
+  assert.deepEqual(workflow.connections[selector.name].main.map(branch => branch.map(edge => edge.node)),
+    [[lookup.name], []]);
+  assert.equal(workflow.connections[lookup.name].main[0][0].node, report.name);
+  assert.equal(workflow.connections[report.name], undefined);
+  const branch = selector.parameters.conditions.conditions[0].leftValue.slice(3, -2);
+  assert.equal(runInNewContext(branch, { $json: { launchState: 'UNKNOWN' } }), true);
+  assert.equal(runInNewContext(branch, { $json: { runId: 'ConfirmedRun' } }), false);
+  assert.equal(lookup.parameters.method, 'GET');
+  assert.equal(lookup.parameters.genericAuthType, 'httpHeaderAuth');
+  assert.equal(lookup.onError, 'continueRegularOutput');
+  const expression = lookup.parameters.url.slice(3, -2);
+  const url = new URL(runInNewContext(expression, { $json: { taskId } }));
+  assert.equal(url.pathname, `/v2/actor-tasks/${taskId}/runs`);
+  assert.equal(url.searchParams.get('desc'), 'true');
+  assert.equal(url.searchParams.get('limit'), '10');
+
+  const upstream = { taskId, launchState: 'UNKNOWN', requestedAt: '2026-12-08T20:00:00Z', dryRun: false };
+  const run = { id: 'NearbyRun', actorTaskId: taskId, actId, status: 'RUNNING', startedAt: '2026-12-08T20:00:03Z',
+    meta: { origin: 'API', clientIp: '192.0.2.1' } };
+  const read = json => runCode(report, { upstream, items: [{ json }] });
+  const result = read({ statusCode: 200, body: { data: { items: [
+    run, { ...run, id: 'AnotherNearRun', status: 'READY' },
+    { ...run, actorTaskId: 'AnotherTask' }, { ...run, actId: 'AnotherActor' }, { ...run, id: '../invalid' },
+  ] } } });
+  assert.equal(result.launchState, 'UNKNOWN');
+  assert.equal(result.requestedAt, upstream.requestedAt);
+  assert.equal(result.runId, undefined);
+  assert.equal(result.historyReadState, 'READ');
+  assert.deepEqual(result.recentTaskRuns, [
+    { runId: 'NearbyRun', runUrl: 'https://console.apify.com/view/runs/NearbyRun',
+      runStatus: 'RUNNING', startedAt: '2026-12-08T20:00:03Z', origin: 'API' },
+    { runId: 'AnotherNearRun', runUrl: 'https://console.apify.com/view/runs/AnotherNearRun',
+      runStatus: 'READY', startedAt: '2026-12-08T20:00:03Z', origin: 'API' },
+  ]);
+  assert.match(result.nextAction, /only after identifying the original run/);
+  const empty = read({ statusCode: 200, body: { data: { items: [] } } });
+  const unavailable = read({ statusCode: 503 });
+  const networkFailure = read({ error: 'timeout' });
+  assert.equal(empty.historyReadState, 'READ');
+  assert.equal(unavailable.historyReadState, 'UNAVAILABLE');
+  assert.equal(networkFailure.historyReadState, 'UNAVAILABLE');
+  for (const item of [empty, unavailable, networkFailure]) {
+    assert.deepEqual(item.recentTaskRuns, []);
+    assert.equal(item.launchState, 'UNKNOWN');
+    assert.match(item.nextAction, /still unresolved/);
+  }
+});
+
 test('the documented URL key remains stable across runs while preserving resource parameters', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const example = readme.match(/```js\n(const source = new URL\(row.url\);[\s\S]+?stableUrlKey: source.href \};)\n```/);

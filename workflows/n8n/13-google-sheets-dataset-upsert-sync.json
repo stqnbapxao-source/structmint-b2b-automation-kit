@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Google Sheets Upsert Sync\n\nSave a private Google Sheets Dataset Sync task in Apify with your Spreadsheet, Dataset and **Google Service Account JSON**. Select the same Apify Header Auth credential in all five HTTP nodes.\n\nStart manually with **dryRun** enabled. Review OUTPUT.csv in the run before testing a write. Leave the schedule inactive until you have checked the intended spreadsheet and row counts.",
+        "content": "## Google Sheets Upsert Sync\n\nSave a private Google Sheets Dataset Sync task in Apify with your Spreadsheet, Dataset and **Google Service Account JSON**. Select the same Apify Header Auth credential in all six HTTP nodes.\n\nStart manually with **dryRun** enabled. Review OUTPUT.csv in the run before testing a write. Leave the schedule inactive until you have checked the intended spreadsheet and row counts.",
         "height": 480,
         "width": 520
       },
@@ -35,9 +35,9 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## Check the result\n\nStart one capped Apify run. **Keep Sheets Run ID** returns the Console link. In the run’s OUTPUT, review rowsInserted and rowsUpdated. If no ID came back, check Apify Runs by task and start time before submitting again.\n\nTo inspect an existing run, enter its ID in **Manual Recovery Config**. **Read Sheets Result** shows whether it was a dry run, an import, a reported write, or an outcome that needs checking. This path only reads Apify. If OUTPUT omits the CSV key after a completed run, recovery checks whether OUTPUT.csv still exists in the original store.",
+        "content": "## Check the result\n\nStart one capped Apify run. **Keep Sheets Run ID** returns the Console link. In the run’s OUTPUT, review rowsInserted and rowsUpdated. If no ID came back, **Review Recent Sheets Runs** lists recent runs of that task. Compare them with the request timestamp before submitting again. An empty list can still mean the launch is unresolved.\n\nTo inspect an existing run, enter its ID in **Manual Recovery Config**. **Read Sheets Result** shows whether it was a dry run, an import, a reported write, or an outcome that needs checking. This path only reads Apify. If OUTPUT omits the CSV key after a completed run, recovery checks whether OUTPUT.csv still exists in the original store.",
         "height": 340,
-        "width": 445
+        "width": 680
       },
       "id": "sticky-run-13",
       "name": "Sticky Note — Run",
@@ -214,6 +214,79 @@
       "position": [
         1340,
         300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "sheets-launch-unknown",
+              "leftValue": "={{ $json.launchState === 'UNKNOWN' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "sheets-launch-id-missing",
+      "name": "Sheets Launch ID Missing?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.apify.com/v2/actor-tasks/' + $json.taskId + '/runs?desc=true&limit=10' }}",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "read-recent-sheets-runs",
+      "name": "Read Recent Sheets Runs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        240
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const receipt = $('Keep Sheets Run ID').first().json;\nconst response = $input.first().json;\nconst historyHttpStatus = Number.isInteger(response.statusCode) ? response.statusCode : null;\nconst items = historyHttpStatus === 200 ? response.body?.data?.items : null;\nconst historyReadState = Array.isArray(items) ? 'READ' : 'UNAVAILABLE';\nconst recentTaskRuns = Array.isArray(items) ? items.slice(0, 10)\n  .filter(run => run?.actorTaskId === receipt.taskId && run.actId === '5MJmk7ogV0xPkOkkd'\n    && typeof run.id === 'string' && /^[A-Za-z0-9]+$/.test(run.id))\n  .map(run => ({\n    runId: run.id,\n    runUrl: 'https://console.apify.com/view/runs/' + run.id,\n    runStatus: run.status ?? null,\n    startedAt: run.startedAt ?? null,\n    origin: run.meta?.origin ?? null,\n  })) : [];\n\nreturn [{ json: {\n  ...receipt,\n  historyHttpStatus,\n  historyReadState,\n  recentTaskRuns,\n  nextAction: recentTaskRuns.length\n    ? 'Compare the request time and recent task runs. Use Manual Recovery Config only after identifying the original run.'\n    : 'The launch is still unresolved. Recheck Apify Runs for this task and time before submitting again.',\n} }];"
+      },
+      "id": "review-recent-sheets-runs",
+      "name": "Review Recent Sheets Runs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        240
       ]
     },
     {
@@ -553,6 +626,40 @@
         [
           {
             "node": "Read Sheets Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Sheets Run ID": {
+      "main": [
+        [
+          {
+            "node": "Sheets Launch ID Missing?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets Launch ID Missing?": {
+      "main": [
+        [
+          {
+            "node": "Read Recent Sheets Runs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Read Recent Sheets Runs": {
+      "main": [
+        [
+          {
+            "node": "Review Recent Sheets Runs",
             "type": "main",
             "index": 0
           }
