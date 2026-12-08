@@ -301,6 +301,25 @@ Import a `.json` file from [`workflows/n8n/`](./workflows/n8n/) with **Import fr
 5. [`05-rss-podcast-and-appstore-review-monitor.json`](./workflows/n8n/05-rss-podcast-and-appstore-review-monitor.json) — **RSS/Podcast/App Store Review Normalizer** (`6h` schedule).
 6. [`06-sec-form-d-to-ats-hiring-radar.json`](./workflows/n8n/06-sec-form-d-to-ats-hiring-radar.json) — **SEC Form D Offerings -> Verified Ashby & Lever Hiring Signals**.
 
+### Transcribe a podcast episode from an RSS Dataset
+
+Already have output from [RSS, Atom, Podcast & App Store Feed Normalizer](https://apify.com/structmint/rss-podcast-appstore-feed-json)? Open its Dataset and check that the first row contains the episode you want in `enclosureAudioUrl`. If it appears later, use the episode's `enclosureAudioUrl` directly in the Transcriber's **Audio / Video URLs** field.
+
+To try the first Dataset row, open [Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber), switch to JSON input, and replace `YOUR_RSS_DATASET_ID` with the Dataset ID from the completed RSS run. Paste the whole input so the prefilled audio URL is cleared. If Console prompts for Dataset access, select it in **Source Apify Dataset** to grant that run read access.
+
+```json
+{
+  "sourceDatasetId": "YOUR_RSS_DATASET_ID",
+  "audioUrlField": "enclosureAudioUrl",
+  "maxDatasetItems": 1,
+  "modelSize": "base",
+  "includeSrt": true,
+  "includeVtt": true
+}
+```
+
+Set a run charge limit after checking the episode duration with the [audio cost estimator](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost). After the run, open its Output to check the transcript and captions. If you only have a podcast feed URL, use the Transcriber's **Podcast RSS / Atom** field directly and set **Max Episodes Per Podcast Feed** to `1` for the first run.
+
 ### Featured Live Workflows (`Audio/Podcast Whisper`, `Bulk Media S3/R2/WebP`, `PDF Tables Watch` & `Remote Jobs Watch`)
 - **n8n (Catalog CSV to Excel):** [`17-catalog-csv-to-excel-dedupe.json`](./workflows/n8n/17-catalog-csv-to-excel-dedupe.json) — connect a Header Auth credential and try the two-row SKU sample. For your own file, use `csvText` or `publicCsvUrl` in **Workbook Config**, and set `dedupeColumn` to the matching header. Download `OUTPUT.xlsx` from the last node's Binary tab. The JSON tab shows workbook rows and published Dataset items separately. [Estimate your batch](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#dedupe-cost) before changing the sample's $0.01 cap. Use an existing Apify run ID to recover its workbook without starting another run.
 - **n8n (Featured — Google Sheets Upsert Sync):** [`13-google-sheets-dataset-upsert-sync.json`](./workflows/n8n/13-google-sheets-dataset-upsert-sync.json) — **6-Hour Dataset -> Google Sheets Upsert** with Service Account RS256 OAuth2, nested JSON flattening & automatic 429 retry backoff.
