@@ -385,13 +385,48 @@ Set a run charge limit after checking the episode duration with the [audio cost 
 - **n8n (Featured — Podcast RSS & Voice-Note Whisper RAG):** [`11-podcast-rss-whisper-to-rag-markdown.json`](./workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json) — try the sample feed with Header Auth and a $0.50 Actor charge cap. Use **Manual Recovery Config** to read an existing run and use `chunkId` to upsert its chunks. Previously transcribed episodes have no transcription charge, and the Actor-start fee can still apply.
 - **n8n (Featured — Bulk Media WebP + R2/S3 Sync):** [`10-bulk-media-downloader-webp-to-r2-s3.json`](./workflows/n8n/10-bulk-media-downloader-webp-to-r2-s3.json) — optimize and deduplicate media, then archive it or sync it to S3-compatible storage. Use **Manual Recovery Config** with an existing Apify run ID to recover the ZIP details and manifest without launching another batch.
 - **n8n (Featured — Remote Jobs):** [`08-remote-jobs-watch-only-new-alerts.json`](./workflows/n8n/08-remote-jobs-watch-only-new-alerts.json) — **Hourly Remote Jobs Watch (`onlyNew: true`)** across **Jobicy, Remote OK & We Work Remotely** with built-in source attribution. Watch mode suppresses previously delivered IDs across sequential runs of the same watch (90-day / 15,000-ID / 1.8 MB retention).
-- **n8n PDF Tables:** [`09-pdf-structured-tables-change-watch.json`](./workflows/n8n/09-pdf-structured-tables-change-watch.json) starts one run with a $0.05 Actor charge cap, retains its ID, and reports changed tables. Select the same Header Auth credential in all four HTTP nodes. The workflow reads `OUTPUT` to distinguish a failed PDF batch from an unchanged report. A valid digest from a partially successful batch includes the number of failed PDFs. If waiting or reading fails, use **Manual Recovery Config** to read the same run. Downstream alerts can use `digestId` to recognize a recovered result. For a table with aligned text and no grid lines, set `tableStrategy` to `text` in **Watch Config** and start a fresh watch key when changing layouts. The watch baseline stores hashes by default. For public reports, enable `storeCellValuesForDiff` in **Watch Config** to include literal before-and-after cell values.
+- **n8n PDF Tables:** [`09-pdf-structured-tables-change-watch.json`](./workflows/n8n/09-pdf-structured-tables-change-watch.json) starts one run with a $0.05 Actor charge cap, retains its ID, and reports changed tables. Select the same Header Auth credential in all four HTTP nodes. The workflow reads `OUTPUT` to distinguish a failed PDF batch from an unchanged report. A valid digest from a partially successful batch includes the number of failed PDFs. If waiting or reading fails, use **Manual Recovery Config** to read the same run. Downstream alerts can use `digestId` to recognize a recovered result. For a table with aligned text and no grid lines, set `tableStrategy` to `text` in **Watch Config** and start a fresh watch key when changing layouts. The watch baseline stores hashes by default. For public reports, enable `storeCellValuesForDiff` in **Watch Config** to include literal before-and-after cell values. For a spreadsheet lookup, [match a PDF table row to a Sheets reference](#match-a-pdf-table-row-to-a-google-sheets-reference).
 - **n8n (Featured — Sitemap & Security Audit):** [`12-sitemap-diff-and-security-header-audit.json`](./workflows/n8n/12-sitemap-diff-and-security-header-audit.json) — **Weekly XML Sitemap Diff + 404/TLS/OWASP Header Audit (`onlyChanges: true`)**.
 - **Make podcasts:** [Asynchronous launcher for full episodes](./workflows/make/audio-podcast-transcriber-async-make-blueprint.json) · [Synchronous short-clip blueprint](./workflows/make/audio-podcast-transcriber-make-blueprint.json) · [Configure the result trigger](./workflows/make/README.md#receive-the-result).
 - **Make Bulk Media:** [Start a capped run](./workflows/make/bulk-file-media-downloader-make-blueprint.json) · [Read an existing run and its ZIP](./workflows/make/bulk-file-media-downloader-results-make-blueprint.json) · [Configure ZIP delivery](./workflows/make/README.md#bulk-media-zip-delivery).
 - **Make PDF Tables:** [Check for changed tables](./workflows/make/pdf-structured-tables-watch-make-blueprint.json) · [Read an existing run](./workflows/make/pdf-structured-tables-watch-results-make-blueprint.json) · [Configure the watcher](./workflows/make/README.md#pdf-table-changes). For literal cell diffs on a public report, enable `storeCellValuesForDiff`, seed a new namespace and read `reportDiff.cellChanges` from the Iterator.
 - **Other Make Blueprints:** [`remote-jobs-watch-only-new-make-blueprint.json`](./workflows/make/remote-jobs-watch-only-new-make-blueprint.json) · [`sitemap-diff-security-audit-make-blueprint.json`](./workflows/make/sitemap-diff-security-audit-make-blueprint.json).
 - **n8n:** [`07-eu-ted-procurement-and-lei-vendor-audit.json`](./workflows/n8n/07-eu-ted-procurement-and-lei-vendor-audit.json) — **EU TED (`CC BY 4.0`) + GLEIF LEI (`CC0`) + Local ISO-17442 MOD-97 Checksum + Historical Entity Graph Lookup**.
+
+### Match a PDF table row to a Google Sheets reference
+
+Use the [synthetic fee schedule](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/borderless-fees-before.pdf) to test against the reference `003`. The PDF actor accepts public document URLs. Keep private payment records in your approved document-processing workflow and use a synthetic file for this example.
+
+1. Run [PDF Table Watch](https://apify.com/structmint/pdf-structured-tables-watch) on the one sample PDF with `tableStrategy: "text"`. Keep the successful run ID.
+2. In n8n, put the lookup value in an **Edit Fields** node named **Lookup** as a string called `reference`. For a formula-driven lookup, map the evaluated value from Google Sheets and keep the reference column as text. In an **HTTP Request** node with Apify Header Auth, read `GET https://api.apify.com/v2/actor-runs/<run-id>/dataset/items?format=json`. Set the response format to JSON and turn on **Include Response Headers and Status** so the document array is in `body`.
+3. Add a **Code** node in **Run Once for All Items** mode. It matches the `Code` column exactly and keeps the PDF URL and page number with the match.
+
+```js
+const reference = $('Lookup').first().json.reference;
+if (typeof reference !== 'string' || !reference.trim()) {
+  throw new Error('Set reference to a non-empty text value, for example 003.');
+}
+const key = reference.trim();
+const documents = $input.first().json.body;
+const document = Array.isArray(documents) && documents.length === 1 ? documents[0] : null;
+if (document?.extractionComplete !== true || document.hasScannedOnlyPages || document.scannedPagesDetected?.length) {
+  return [{ json: { status: 'REVIEW_SOURCE', reference: key } }];
+}
+const matches = document.tables.flatMap(table =>
+  table.records.filter(row => row.Code === key)
+    .map(row => ({ rate: row.Rate, page: table.pageNumber })),
+);
+if (matches.length !== 1) {
+  return [{ json: { status: 'REVIEW_MATCH', reference: key, count: matches.length } }];
+}
+return [{
+  json: {
+    status: 'MATCHED', reference: key, ...matches[0], sourceUrl: document.sourceUrl,
+  },
+}];
+```
+
+4. Check that the sample returns reference `003` and rate `19.00`. Use an **If** node to send only `MATCHED` rows to [Google Sheets → Append or Update Row](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.googlesheets/sheet-operations/#append-or-update-row). Use a unique text key in the destination, such as the reference for a sheet containing one report. If a reference can repeat across reports, build the destination key from the report and reference. Review the other outcomes before writing a row.
 
 ### Held Wave-3 Reference Templates (Requires Wave-3 Utilities)
 - [`02-domain-rdap-ssl-and-tech-stack-enrichment.json`](./workflows/n8n/02-domain-rdap-ssl-and-tech-stack-enrichment.json)
