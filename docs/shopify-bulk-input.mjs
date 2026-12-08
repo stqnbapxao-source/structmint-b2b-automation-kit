@@ -233,6 +233,8 @@ export function setupShopifyBulkInput(page) {
   const estimate = page.querySelector('#shopify-csv-estimate');
   const sample = page.querySelector('#shopify-csv-sample');
   const sampleFile = page.querySelector('#shopify-csv-sample-file');
+  const { batchSize, customBatchSize } = form.elements;
+  const customLimit = page.querySelector('#shopify-csv-custom-limit');
   const mappingForm = page.querySelector('#shopify-archive-map-form');
   const mappingStatus = page.querySelector('#shopify-map-status');
   let generation = 0;
@@ -299,9 +301,10 @@ export function setupShopifyBulkInput(page) {
         if (previousFiles.length) previousDataset = await readArchiveExports(previousFiles);
       }
       if (generation !== started) return;
-      const limit = form.elements.batchSize.value;
+      const selectedLimit = batchSize.value;
+      const limit = selectedLimit === 'custom' ? customBatchSize.value : selectedLimit;
       const mode = form.elements.archiveMode.value;
-      const prepared = prepareShopifyBulkInput(csv, limit === '' ? null : Number(limit), previousDataset, mode);
+      const prepared = prepareShopifyBulkInput(csv, selectedLimit === '' ? null : Number(limit), previousDataset, mode);
       if (!prepared.input) {
         status.textContent = `The selected ZIP exports cover all ${prepared.completed.toLocaleString('en-US')} unique images in this catalog.`;
         return;
@@ -375,6 +378,15 @@ export function setupShopifyBulkInput(page) {
     }
   }
 
+  /** Show and enable the required custom limit when the user selects that option. @returns {void} */
+  function updateCustomLimit() {
+    const isCustom = batchSize.value === 'custom';
+    customLimit.hidden = !isCustom;
+    customBatchSize.disabled = !isCustom;
+  }
+
+  batchSize.addEventListener('change', updateCustomLimit);
+  updateCustomLimit();
   form.addEventListener('input', clearOutput);
   form.addEventListener('submit', prepare);
   sample.addEventListener('click', prepare);

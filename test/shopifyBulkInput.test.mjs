@@ -130,6 +130,23 @@ test('prepares the remaining batch without ZIP-covered images and retains failur
   assert.deepEqual(prepared.input.urlsText.split('\n'), urls.slice(2, 5));
 });
 
+test('prepares a custom-sized batch after excluding files already archived', () => {
+  const urls = Array.from({ length: 60 }, (_, index) => `https://cdn.shopify.com/image-${index + 1}.jpg`);
+  const csv = `Image Src\n${urls.join('\n')}\n`;
+  const earlierBatch = urls.slice(0, 15).map((sourceUrl, index) => ({
+    sourceUrl, status: 'downloaded', zipEntryPath: `image-${index + 1}.webp`,
+  }));
+
+  const prepared = prepareShopifyBulkInput(csv, 23, earlierBatch);
+  assert.equal(prepared.completed, 15);
+  assert.equal(prepared.count, 23);
+  assert.equal(prepared.deferred, 22);
+  assert.equal(prepared.input.maxFiles, 23);
+  assert.deepEqual(prepared.input.urlsText.split('\n'), urls.slice(15, 38));
+  assert.throws(() => prepareShopifyBulkInput(csv, 23.5), /batch size/);
+  assert.throws(() => prepareShopifyBulkInput(csv, 50001), /batch size/);
+});
+
 test('suppresses a redundant Actor input when the previous ZIP covers the catalog', () => {
   const sample = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8');
   const dataset = JSON.parse(readFileSync(new URL('../docs/sample-outputs/catalog-webp-dataset.json', import.meta.url), 'utf8'));

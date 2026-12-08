@@ -682,8 +682,13 @@
           <select id="shopify-csv-batch-size" name="batchSize">
             <option value="5">First 5 unique image URLs</option>
             <option value="10">First 10 unique image URLs</option>
+            <option value="custom">Custom number of unique image URLs</option>
             <option value="">All eligible image URLs</option>
           </select>
+          <div id="shopify-csv-custom-limit" hidden>
+            <label for="shopify-csv-custom-batch-size">Custom image count</label>
+            <input id="shopify-csv-custom-batch-size" type="number" name="customBatchSize" min="1" max="50000" step="1" required disabled>
+          </div>
           <details>
             <summary>Continue after earlier ZIP runs</summary>
             <p>Keep each ZIP with its Apify run’s <strong>Output</strong> export in <strong>All fields → JSON</strong>. Select the exports for ZIPs you have kept in the chosen mode. Original backups count unconverted files. WebP coverage uses the recorded file type or the ZIP filename in older exports. Review files such as SVGs before retrying.</p>
