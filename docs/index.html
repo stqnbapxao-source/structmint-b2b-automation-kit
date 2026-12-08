@@ -858,6 +858,9 @@
         <p id="shopify-csv-status" role="status"></p>
         <div id="shopify-csv-result" hidden>
           <p id="shopify-csv-budget-warning" class="estimate-error" role="status" hidden></p>
+          <div class="sample-json-actions">
+            <button type="button" id="shopify-csv-smaller-batch" class="btn" hidden>Prepare smaller batch</button>
+          </div>
           <label for="shopify-csv-json">Bulk Media input JSON</label>
           <textarea id="shopify-csv-json" rows="7" readonly spellcheck="false"></textarea>
           <p>Replace the Actor’s entire <strong>JSON</strong> input with this configuration. The JSON includes the file count and Actor event cap. Set the same amount in <strong>Run options → Maximum cost per run</strong>. If the cap is reached, review the <code>budget_skipped</code> files before preparing the next batch.</p>
@@ -888,7 +891,7 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=13';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=14';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script" type="module">

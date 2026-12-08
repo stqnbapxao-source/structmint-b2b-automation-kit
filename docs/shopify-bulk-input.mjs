@@ -231,16 +231,20 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null) {
 /**
  * Compare the chosen cap with the cost of all planned file events and one storage block.
  * @param {number} files Planned successful file downloads.
- * @param {number} optimized Planned conversions, assuming one per selected WebP download.
+ * @param {boolean} webp Whether each selected file is expected to be converted to WebP.
  * @param {number} capUsd Chosen event cap in USD.
- * @returns {string} The warning at Free rates and 1 GB, or an empty string if the floor fits.
+ * @returns {{warning: string, smallerBatch: number}} Warning and suggested file count at Free rates, 1 GB and one storage block.
  */
-function shopifyBudgetWarning(files, optimized, capUsd) {
+function estimateShopifyBudget(files, webp, capUsd) {
   const { start, download, optimize, store } = bulkMediaPrices.free;
-  const minimum = start + files * download + optimized * optimize + store;
-  if (Math.round(capUsd * 1_000_000) >= minimum) return '';
-  const workload = optimized ? 'downloading and converting' : 'downloading';
-  return `At Free rates and 1 GB, ${workload} all ${files.toLocaleString('en-US')} selected files would cost at least $${(minimum / 1_000_000).toFixed(5)} with one storage block. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. Estimate your storage or choose a smaller batch before running.`;
+  const perFile = download + (webp ? optimize : 0);
+  const capUnits = Math.round(capUsd * 1_000_000);
+  const minimum = start + files * perFile + store;
+  if (capUnits >= minimum) return { warning: '', smallerBatch: 0 };
+  const workload = webp ? 'downloading and converting' : 'downloading';
+  const smallerBatch = Math.max(0, Math.floor((capUnits - start - store) / perFile));
+  const warning = `At Free rates and 1 GB, ${workload} all ${files.toLocaleString('en-US')} selected files would cost at least $${(minimum / 1_000_000).toFixed(5)} with one storage block. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. The smaller batch assumes up to 10 MiB of billed storage. For more, estimate storage and reduce the batch further.`;
+  return { warning, smallerBatch };
 }
 
 /**
@@ -254,6 +258,7 @@ export function setupShopifyBulkInput(page) {
   const output = page.querySelector('#shopify-csv-json');
   const status = page.querySelector('#shopify-csv-status');
   const budgetWarning = page.querySelector('#shopify-csv-budget-warning');
+  const smallerBatchButton = page.querySelector('#shopify-csv-smaller-batch');
   const copy = page.querySelector('#shopify-csv-copy');
   const estimate = page.querySelector('#shopify-csv-estimate');
   const sample = page.querySelector('#shopify-csv-sample');
@@ -267,6 +272,7 @@ export function setupShopifyBulkInput(page) {
   let mappingGeneration = 0;
   let count = 0;
   let optimized = 0;
+  let smallerBatch = 0;
 
   /** Read the Shopify export selected above. @returns {Promise<string>} CSV text. */
   async function readSource() {
@@ -309,10 +315,12 @@ export function setupShopifyBulkInput(page) {
     setSampleLoading(false);
     count = 0;
     optimized = 0;
+    smallerBatch = 0;
     output.value = '';
     result.hidden = true;
     budgetWarning.hidden = true;
     budgetWarning.textContent = '';
+    smallerBatchButton.hidden = true;
     status.textContent = '';
     mappingStatus.textContent = '';
   }
@@ -364,8 +372,12 @@ export function setupShopifyBulkInput(page) {
       const sampleCap = isSample ? ' The sample uses a $0.01 Actor cap.' : '';
       const imageLabel = count === 1 ? 'unique image URL' : 'unique image URLs';
       status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred}${otherFormat} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.${sampleCap}`;
-      budgetWarning.textContent = shopifyBudgetWarning(count, optimized, prepared.input.maxTotalChargeUsd);
-      budgetWarning.hidden = !budgetWarning.textContent;
+      const budget = estimateShopifyBudget(count, prepared.input.optimizeImages, prepared.input.maxTotalChargeUsd);
+      smallerBatch = budget.smallerBatch;
+      budgetWarning.textContent = budget.warning;
+      budgetWarning.hidden = !budget.warning;
+      smallerBatchButton.hidden = !smallerBatch;
+      if (smallerBatch) smallerBatchButton.textContent = `Prepare first ${smallerBatch.toLocaleString('en-US')} images`;
       result.hidden = false;
     } catch (error) {
       if (generation === started) status.textContent = error instanceof Error ? error.message : 'Could not read the CSV.';
@@ -434,11 +446,21 @@ export function setupShopifyBulkInput(page) {
     customBatchSize.disabled = !isCustom;
   }
 
+  /** Apply the suggested count and rebuild the JSON with the current CSV, mode and cap. @returns {void} */
+  function prepareSmallerBatch() {
+    if (!smallerBatch) return;
+    batchSize.value = 'custom';
+    updateCustomLimit();
+    customBatchSize.value = String(smallerBatch);
+    form.requestSubmit();
+  }
+
   batchSize.addEventListener('change', updateCustomLimit);
   updateCustomLimit();
   form.addEventListener('input', clearOutput);
   form.addEventListener('submit', prepare);
   sample.addEventListener('click', prepare);
+  smallerBatchButton.addEventListener('click', prepareSmallerBatch);
   copy.addEventListener('click', copyInput);
   estimate.addEventListener('click', applyCounts);
   mappingForm.addEventListener('input', () => { mappingGeneration++; mappingStatus.textContent = ''; });

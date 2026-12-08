@@ -35,6 +35,9 @@ function setupShopifyForm() {
   const form = page.querySelector('#shopify-csv-form');
   form.querySelector = selector => page.querySelector(selector);
   form.elements = elements;
+  form.requestSubmit = () => {
+    form.submission = form.handlers.submit({ currentTarget: form, preventDefault() {} });
+  };
   page.querySelector('#shopify-csv-sample-file').href = 'https://example.test/sample.csv';
   setupShopifyBulkInput(page);
   return {
@@ -133,6 +136,37 @@ test('warns about the selected ZIP workload without raising the cap or slicing t
   await dispatch('#shopify-csv-form', 'submit');
   assert.equal(warning.hidden, false);
   assert.match(warning.textContent, /downloading all 100 selected files would cost at least \$0\.18255/);
+});
+
+test('prepares an explicitly selected smaller ZIP without raising its cap or reprocessing prior files', async () => {
+  const { dispatch, elements, nodes } = setupShopifyForm();
+  const urls = Array.from({ length: 100 }, (_, i) => `https://example.test/photo-${i}.jpg`);
+  elements.pastedCsv.value = `Image Src\n${urls.join('\n')}`;
+  elements.batchSize.value = '';
+  elements.eventCapUsd.value = '0.25';
+  elements.archiveMode.value = 'webp';
+  elements.previousDataset.files = [{ name: 'earlier.json', async text() {
+    return JSON.stringify([{ sourceUrl: urls[0], status: 'downloaded', mimeType: 'image/webp', zipEntryPath: 'earlier.webp' }]);
+  } }];
+  const result = nodes.get('#shopify-csv-json');
+  const smaller = nodes.get('#shopify-csv-smaller-batch');
+
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.equal(JSON.parse(result.value).maxFiles, 99);
+  assert.equal(smaller.hidden, false);
+  assert.equal(smaller.textContent, 'Prepare first 74 images');
+  dispatch('#shopify-csv-smaller-batch', 'click');
+  await nodes.get('#shopify-csv-form').submission;
+
+  const input = JSON.parse(result.value);
+  assert.equal(input.maxTotalChargeUsd, 0.25);
+  assert.equal(input.maxFiles, 74);
+  assert.equal(input.optimizeImages, true);
+  assert.deepEqual(input.urlsText.split('\n'), urls.slice(1, 75));
+  assert.equal(elements.batchSize.value, 'custom');
+  assert.equal(elements.customBatchSize.value, '74');
+  assert.equal(smaller.hidden, true);
+  assert.match(nodes.get('#shopify-csv-status').textContent, /25 other unique URLs/);
 });
 
 test('the Shopify sample preserves both image URLs and prepares one WebP ZIP run', () => {
