@@ -190,10 +190,10 @@ Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor
 
 ### Option C — Docker (Zero Local Node Setup)
 
-Build the root multi-stage Node 22 slim image once:
+Pull the published image. Docker selects the Linux AMD64 or ARM64 variant for your machine.
 
 ```bash
-docker build -t structmint-mcp-server https://github.com/stqnbapxao-source/structmint-b2b-automation-kit.git#main
+docker pull ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.1
 ```
 
 Then configure your MCP client:
@@ -209,7 +209,7 @@ Then configure your MCP client:
         "--rm",
         "-e",
         "APIFY_TOKEN",
-        "structmint-mcp-server"
+        "ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.1"
       ],
       "env": {
         "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
@@ -219,7 +219,7 @@ Then configure your MCP client:
 }
 ```
 
-> **Spend Guard Note:** Every tool call automatically attaches `?maxTotalChargeUsd=<cap>` (`0.25` for media/dedupe/audio, `0.15` for PDF tables/Google Sheets) to Apify's `/v2/acts/structmint~<slug>/run-sync-get-dataset-items` endpoint and can be overridden per call via the `maxTotalChargeUsd` input parameter.
+> The Docker server uses synchronous Actor calls with a default `maxTotalChargeUsd` of `$0.25` for media, dedupe, and audio or `$0.15` for PDF tables and Google Sheets. You can override the cap per call. Use the hosted gateway above when you need a run ID for a long job.
 
 ---
 
