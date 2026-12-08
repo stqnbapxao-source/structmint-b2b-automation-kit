@@ -534,8 +534,14 @@
           <form id="catalog-csv-form" hidden>
             <label for="catalog-csv-file">Choose a CSV file</label>
             <input id="catalog-csv-file" name="csvFile" type="file" accept=".csv,text/csv">
-            <label for="catalog-csv-text">Or paste CSV with its header row</label>
+            <label for="catalog-csv-text">Or paste spreadsheet rows with their headers</label>
             <textarea id="catalog-csv-text" name="csvText" rows="4" spellcheck="false"></textarea>
+            <label for="catalog-csv-separator">Column separator</label>
+            <select id="catalog-csv-separator" name="csvSeparator">
+              <option value="comma">Comma</option>
+              <option value="semicolon">Semicolon</option>
+              <option value="tab">Tab (copied cells)</option>
+            </select>
             <div class="cta-row"><button class="btn" type="submit">Read CSV columns</button></div>
           </form>
           <p id="catalog-csv-status" role="status"></p>
@@ -594,7 +600,7 @@
         renderDedupeCost();
       </script>
       <script type="module">
-        import { mountCatalogCsvInput } from './catalog-csv-input.mjs';
+        import { mountCatalogCsvInput } from './catalog-csv-input.mjs?v=2';
         mountCatalogCsvInput(document);
       </script>
     </section>

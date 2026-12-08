@@ -1,21 +1,37 @@
-import { readCsvRows } from './csv-rows.mjs';
+import { readCsvRows } from './csv-rows.mjs?v=2';
 
 const MAX_INPUT_ROWS = 50_000;
 const MAX_INPUT_BYTES = 9 * 1024 * 1024;
 const MAX_MATCH_COLUMNS = 20;
 const encoder = new TextEncoder();
+const separators = { comma: ',', semicolon: ';', tab: '\t' };
+
+/**
+ * Serialize spreadsheet rows to the comma-separated text supported by the Actor.
+ * @param {string[][]} rows Parsed header and data rows.
+ * @returns {string} CSV text with quoted separators, line breaks and quotes preserved.
+ */
+function serializeCommaRows(rows) {
+  return rows.map(row => row.map(cell => (
+    /[,"\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell
+  )).join(',')).join('\r\n');
+}
 
 /**
  * Check the CSV format and expose column names and a conservative charge row count.
- * @param {string} csv CSV text in the form accepted by Dataset Merger.
- * @returns {{csv: string, columns: string[], rows: string[][], rowCount: number}} CSV, parsed rows and dimensions.
+ * @param {string} csv Sheet data with its header row and optional Excel separator declaration.
+ * @param {string} delimiter Selected column separator if there is no declaration.
+ * @returns {{csv: string, columns: string[], rows: string[][], rowCount: number}} Actor-ready CSV, parsed rows and dimensions.
  * @throws {Error} If the input exceeds the Actor's limits or has ambiguous columns.
  */
-export function inspectCatalogCsv(csv) {
+export function inspectCatalogCsv(csv, delimiter = ',') {
   if (encoder.encode(csv).length > MAX_INPUT_BYTES) {
     throw new Error('This CSV is too large to paste into the Actor. Use an Apify Dataset or a public CSV URL.');
   }
-  const [header = [], ...rows] = readCsvRows(csv).filter(row => row.some(value => value.trim()));
+  const declaration = /^(?:\uFEFF)?sep=([,;\t])(?:\r\n|\n|\r)/i.exec(csv);
+  const source = declaration ? csv.slice(declaration[0].length) : csv;
+  const separator = declaration?.[1] ?? delimiter;
+  const [header = [], ...rows] = readCsvRows(source, separator).filter(row => row.some(value => value.trim()));
   if (!rows.length) throw new Error('Include a header row and at least one data row.');
   if (rows.length > MAX_INPUT_ROWS) throw new Error('Dataset Merger accepts up to 50,000 input rows per run. Split this CSV first.');
   const columns = header.map((value, index) => value.trim() || `column_${index + 1}`);
@@ -25,7 +41,8 @@ export function inspectCatalogCsv(csv) {
   if (rows.some(row => row.slice(columns.length).some(value => value.trim()))) {
     throw new Error('Some rows have values beyond the header. Check the column count and quoted fields.');
   }
-  return { csv, columns, rows, rowCount: rows.length };
+  const actorCsv = separator === ',' ? source : serializeCommaRows([header, ...rows]);
+  return { csv: actorCsv, columns, rows, rowCount: rows.length };
 }
 
 /**
@@ -130,6 +147,7 @@ export function mountCatalogCsvInput(page) {
 
   form.elements.csvFile.addEventListener('change', clearPreview);
   form.elements.csvText.addEventListener('input', clearPreview);
+  form.elements.csvSeparator.addEventListener('change', clearPreview);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     clearPreview();
@@ -143,7 +161,7 @@ export function mountCatalogCsvInput(page) {
       const csv = pasted.trim() ? pasted : await file?.text();
       if (current !== revision) return;
       if (!csv) throw new Error('Choose a CSV file or paste CSV text.');
-      catalog = inspectCatalogCsv(csv);
+      catalog = inspectCatalogCsv(csv, separators[form.elements.csvSeparator.value]);
       const choices = page.createDocumentFragment();
       for (const column of catalog.columns) {
         const label = page.createElement('label');

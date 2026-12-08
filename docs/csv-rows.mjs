@@ -1,10 +1,11 @@
 /**
- * Read comma-delimited CSV rows using the quote and newline rules of the kit's spreadsheet parser.
+ * Read delimited spreadsheet rows using CSV quote and newline rules.
  * @param {string} source CSV text, optionally beginning with a UTF-8 BOM.
+ * @param {string} delimiter Column separator, comma by default.
  * @returns {string[][]} Parsed CSV rows in their original order.
  * @throws {Error} If a quoted field is malformed or incomplete.
  */
-export function readCsvRows(source) {
+export function readCsvRows(source, delimiter = ',') {
   const text = source.replace(/^\uFEFF/, '');
   const rows = [];
   let row = [];
@@ -26,11 +27,11 @@ export function readCsvRows(source) {
       }
       continue;
     }
-    if (character === ',' || character === '\r' || character === '\n') {
+    if (character === delimiter || character === '\r' || character === '\n') {
       row.push(field);
       field = '';
       closedQuote = false;
-      if (character !== ',') {
+      if (character !== delimiter) {
         rows.push(row);
         row = [];
         if (character === '\r' && text[index + 1] === '\n') index++;
