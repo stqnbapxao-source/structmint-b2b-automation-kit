@@ -209,6 +209,7 @@
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
         <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Transcribe a 12-second audio clip</a>
         <a class="btn" href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">Extract tables from a text-based PDF</a>
+        <a class="btn" href="#pdf-compare-sample">Compare two PDF editions</a>
         <a class="btn" href="https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr">Read a scanned PDF with OCR</a>
         <a class="btn" href="#bulk-media-cost">Estimate an image batch</a>
         <a class="btn" href="#audio-cost">Estimate an audio batch</a>
@@ -285,6 +286,28 @@
               <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener" aria-label="Open PDF table extractor input">Open Actor input</a>
             </div>
           </div>
+          <div id="pdf-compare-sample">
+            <label for="pdf-compare-input">PDF edition comparison</label>
+            <textarea id="pdf-compare-input" rows="6" readonly>{
+  "pdfUrls": [
+    "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf",
+    "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q1-2027.pdf"
+  ],
+  "watchMode": true,
+  "watchNamespace": "pdf-edition-demo-change-this",
+  "matchBaselineAcrossSeries": true,
+  "storeCellValuesForDiff": true,
+  "includeMarkdown": false,
+  "includeRagChunks": false,
+  "maxPagesPerPdf": 10
+}</textarea>
+            <p>One run saves Q4 as the baseline and compares Q1 against it. <strong>Copy JSON</strong> gives each comparison its own watch namespace. If copying manually, set <code>watchNamespace</code> to a new value for each run.</p>
+            <p>At 512 MB the two files cost an estimated <strong>$0.01205</strong> in Actor charges on Free. Set <strong>Maximum cost per run</strong> to <strong>$0.02</strong>. In <strong>Output</strong>, open the Q1 result and inspect <code>reportDiff.cellChanges</code>, or <a href="#pdf-report-diff-sample">preview the eight changed cells</a>. Use literal cell-value storage only for public, non-sensitive PDFs.</p>
+            <div class="sample-json-actions">
+              <button type="button" class="btn" data-copy-input="pdf-compare-input" data-fresh-watch aria-label="Copy PDF edition comparison JSON" hidden>Copy JSON</button>
+              <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener" aria-label="Open PDF comparison Actor input">Open Actor input</a>
+            </div>
+          </div>
         </div>
         <p id="sample-json-status" role="status"></p>
       </details>
@@ -299,6 +322,11 @@
            */
           async function copySampleInput() {
             try {
+              if ('freshWatch' in button.dataset) {
+                const comparison = JSON.parse(input.value);
+                comparison.watchNamespace = `pdf-edition-demo-${crypto.randomUUID()}`;
+                input.value = JSON.stringify(comparison, null, 2);
+              }
               await navigator.clipboard.writeText(input.value);
               sampleCopyStatus.textContent = 'Sample JSON copied.';
             } catch {
@@ -327,7 +355,7 @@
           <a href="./sample-outputs/pdf-fee-schedule-table.csv" download>Download sample table CSV</a>
         </li>
         <li id="pdf-report-diff-sample"><strong>PDF edition comparison</strong> &middot; The local comparison of the synthetic <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/samples/public-cloud-fee-schedule-q4-2026.pdf">Q4 2026</a> and <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/samples/public-cloud-fee-schedule-q1-2027.pdf">Q1 2027</a> fee schedules found eight changed cells, one row added and one removed.
-          <a href="./sample-outputs/pdf-fee-schedule-cell-changes.csv" download>Download before-and-after cells</a>. For literal values on public reports, enable cell-value storage in the <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/09-pdf-structured-tables-change-watch.json">n8n template</a> and seed a fresh baseline.
+          <a href="./sample-outputs/pdf-fee-schedule-cell-changes.csv" download>Download before-and-after cells</a> or <a href="#pdf-compare-sample">run the same comparison on Apify</a>. For recurring comparisons on public reports, enable cell-value storage in the <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/09-pdf-structured-tables-change-watch.json">n8n template</a> and seed a fresh baseline.
         </li>
       </ul>
       <p>For larger examples, download the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/bulk-media-50-webp-archive.zip">50-image WebP ZIP</a>, the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/dedupe-10k-output.xlsx">7,200-row Excel workbook</a>, or the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/audio-59m-transcript.vtt">59-minute LibriVox captions (WebVTT)</a>.</p>

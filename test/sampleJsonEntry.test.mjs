@@ -10,7 +10,7 @@ const script = html.match(/<script id="sample-json-script">([\s\S]*?)<\/script>/
 test('each valid sample input points to its Actor form and retains the intended sample options', () => {
   const inputs = [...section.matchAll(/<textarea id="([^"]+)" rows="6" readonly>([\s\S]+?)<\/textarea>/g)];
   const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));
-  assert.deepEqual(Object.keys(json), ['catalog-sample-input', 'webp-sample-input', 'audio-sample-input', 'pdf-sample-input']);
+  assert.deepEqual(Object.keys(json), ['catalog-sample-input', 'webp-sample-input', 'audio-sample-input', 'pdf-sample-input', 'pdf-compare-input']);
   assert.deepEqual(json['catalog-sample-input'].records.map(record => record.sku), ['00105', '00105']);
   assert.deepEqual(json['catalog-sample-input'].dedupeKeys, ['sku']);
   assert.equal(json['catalog-sample-input'].exportFormat, 'xlsx');
@@ -26,6 +26,16 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(json['pdf-sample-input'].watchMode, false);
   assert.equal(json['pdf-sample-input'].pdfUrls.length, 1);
   assert.match(json['pdf-sample-input'].pdfUrls[0], /\/samples\/public-cloud-fee-schedule-q4-2026\.pdf$/);
+  const comparison = json['pdf-compare-input'];
+  assert.deepEqual(comparison.pdfUrls.map(url => url.split('/').at(-1)), [
+    'public-cloud-fee-schedule-q4-2026.pdf', 'public-cloud-fee-schedule-q1-2027.pdf',
+  ]);
+  assert.equal(comparison.watchMode, true);
+  assert.equal(comparison.matchBaselineAcrossSeries, true);
+  assert.equal(comparison.storeCellValuesForDiff, true);
+  assert.equal(comparison.watchNamespace, 'pdf-edition-demo-change-this');
+  assert.match(html, /href="#pdf-compare-sample"/);
+  assert.match(section, /id="pdf-compare-sample"[\s\S]*?Maximum cost per run<\/strong> to <strong>\$0\.02/);
   assert.match(html, /href="https:\/\/apify\.com\/structmint\/pdf-structured-tables-watch\/examples\/extract-pdf-tables-to-json-csv"/);
   assert.match(html, /href="\.\/sample-outputs\/pdf-fee-schedule-table\.csv" download/);
   const pdfCsv = readFileSync(new URL('../docs/sample-outputs/pdf-fee-schedule-table.csv', import.meta.url), 'utf8');
@@ -40,8 +50,37 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(changedCells.length, 8);
   assert.equal(changedCells[0], '1,1,Starter,Overage Rate,$0.0040 / unit,$0.0045 / unit');
   const forms = [...section.matchAll(/href="(https:\/\/console\.apify\.com\/actors\/[^"]+)"/g)].map(([, link]) => new URL(link));
-  assert.deepEqual(forms.map(url => url.pathname), ['/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI', '/actors/DCkQiVeERzDAvz1VC']);
+  assert.deepEqual(forms.map(url => url.pathname), [
+    '/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI',
+    '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC',
+  ]);
   assert.ok(forms.every(url => url.pathname.endsWith(`/${url.searchParams.get('addFromActorId')}`)));
+});
+
+test('Copy JSON isolates each PDF comparison even when users copy through the fallback', async () => {
+  const status = { textContent: '' };
+  const value = section.match(/<textarea id="pdf-compare-input"[^>]*>([\s\S]+?)<\/textarea>/)[1];
+  const input = { value, focus: () => {}, select: () => { input.selected = true; } };
+  const button = { dataset: { copyInput: 'pdf-compare-input', freshWatch: '' }, hidden: true,
+    addEventListener: (event, copy) => { button.click = copy; } };
+  const navigator = { clipboard: { writeText: async text => { navigator.copied = text; } } };
+  const ids = ['one', 'two'];
+  runInNewContext(script, {
+    document: { querySelector: () => status, querySelectorAll: () => [button], getElementById: () => input },
+    navigator,
+    crypto: { randomUUID: () => ids.shift() },
+  });
+
+  await button.click();
+  const first = JSON.parse(navigator.copied);
+  assert.equal(first.watchNamespace, 'pdf-edition-demo-one');
+
+  delete navigator.clipboard;
+  await button.click();
+  const second = JSON.parse(input.value);
+  assert.equal(second.watchNamespace, 'pdf-edition-demo-two');
+  assert.deepEqual(second.pdfUrls, first.pdfUrls);
+  assert.equal(input.selected, true);
 });
 
 test('Copy JSON updates the status and selects the sample if the clipboard is unavailable', async () => {
