@@ -85,7 +85,7 @@
     }
     .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
     .btn:hover { opacity: 0.92; }
-    #sample-outputs, #own-run-files { font-size: 17px; margin: 24px 0 8px; }
+    #sample-outputs, #request-a-sample, #own-run-files { font-size: 17px; margin: 24px 0 8px; }
     .sample-outputs { margin: 0; padding-left: 21px; font-size: 14px; }
     .sample-outputs li + li { margin-top: 8px; }
     .sample-outputs a[download] { font-weight: 600; white-space: nowrap; }
@@ -203,7 +203,7 @@
 
     <section id="apify-samples" aria-labelledby="apify-samples-title">
       <h2 id="apify-samples-title">Try StructMint on Apify</h2>
-      <p>Each example comes with sample input. Sign in to Apify to load it and review the price and run limit before starting. <a href="#sample-outputs">Preview sample results.</a> <a href="#own-run-files">Find files from your run.</a></p>
+      <p>Each example comes with sample input. Sign in to Apify to load it and review the price and run limit before starting. <a href="#sample-outputs">Preview sample results.</a> <a href="#request-a-sample">Request a sample run.</a> <a href="#own-run-files">Find files from your run.</a></p>
       <div class="cta-row">
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
@@ -306,6 +306,14 @@
         </li>
       </ul>
       <p>For larger examples, download the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/bulk-media-50-webp-archive.zip">50-image WebP ZIP</a>, the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/dedupe-10k-output.xlsx">7,200-row Excel workbook</a>, or the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/audio-59m-transcript.vtt">59-minute LibriVox captions (WebVTT)</a>.</p>
+      <h3 id="request-a-sample">Request a free sample run</h3>
+      <p>Choose the matching GitHub issue and comment with a small public sample, the size of your full batch, and the result you need. Use data you can share publicly and remove personal information and credentials.</p>
+      <ul class="sample-outputs" aria-labelledby="request-a-sample">
+        <li><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/2">Product images</a> &middot; Send 5–10 public image URLs or a small catalog CSV.</li>
+        <li><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/4">CSV or Excel deduplication</a> &middot; Send sample rows and tell us which columns should match.</li>
+        <li><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/3">Podcast or audio transcription</a> &middot; Send a public audio or RSS link and tell us which output format you need.</li>
+        <li><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/1">PDF tables</a> &middot; Send a public PDF and identify the table you need to extract or compare.</li>
+      </ul>
       <h3 id="own-run-files">Download files from your run</h3>
       <p>Open your completed run in Apify Console. Go to <strong>Storage &rarr; Key-value store</strong> and use the download icon next to the file. The <strong>Output</strong> tab shows the dataset preview.</p>
       <ul class="sample-outputs" aria-labelledby="own-run-files">
