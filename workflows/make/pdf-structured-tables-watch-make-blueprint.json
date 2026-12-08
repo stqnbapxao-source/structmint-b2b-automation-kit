@@ -5,7 +5,9 @@
       "id": 1,
       "module": "http:ActionSendData",
       "version": 3,
-      "parameters": {},
+      "parameters": {
+        "handleErrors": true
+      },
       "mapper": {
         "url": "https://api.apify.com/v2/actors/structmint~pdf-structured-tables-watch/run-sync-get-dataset-items?maxTotalChargeUsd=0.05",
         "method": "post",
@@ -22,11 +24,60 @@
         "bodyType": "raw",
         "parseResponse": true,
         "contentType": "application/json",
-        "data": "{\"pdfUrls\":[\"https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf\"],\"watchMode\":true,\"onlyChanged\":true,\"watchStateKey\":\"public-cloud-fee-schedule\",\"storeCellValuesForDiff\":false,\"tableStrategy\":\"auto\",\"includeMarkdown\":false,\"includeRagChunks\":false}"
+        "data": "{\"pdfUrls\":[\"https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf\"],\"watchMode\":true,\"onlyChanged\":true,\"storeCellValuesForDiff\":false,\"tableStrategy\":\"auto\",\"includeMarkdown\":false,\"includeRagChunks\":false,\"watchNamespace\":\"public-cloud-fee-schedule\"}"
       },
       "metadata": {
-        "designer": { "x": 0, "y": 0 }
-      }
+        "designer": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "onerror": [
+        {
+          "id": 4,
+          "module": "util:SetVariables",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+            "variables": [
+              {
+                "name": "launchState",
+                "value": "UNKNOWN"
+              },
+              {
+                "name": "actorRunsUrl",
+                "value": "https://console.apify.com/actors/DCkQiVeERzDAvz1VC/runs"
+              },
+              {
+                "name": "recovery",
+                "value": "Check PDF Watch run history for the original run ID. Read that run with the PDF Watch results blueprint before submitting again."
+              }
+            ],
+            "scope": "roundtrip"
+          },
+          "metadata": {
+            "designer": {
+              "x": 300,
+              "y": 240,
+              "name": "Record unknown PDF Watch result"
+            }
+          }
+        },
+        {
+          "id": 5,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": {
+              "x": 620,
+              "y": 240,
+              "name": "Skip the failed request without resubmitting"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 2,
@@ -34,7 +85,7 @@
       "version": 1,
       "parameters": {},
       "filter": {
-        "name": "Only When PDF Changed",
+        "name": "Dataset has PDF rows",
         "conditions": [
           [
             {
@@ -49,7 +100,10 @@
         "array": "{{1.data}}"
       },
       "metadata": {
-        "designer": { "x": 300, "y": 0 }
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
       }
     },
     {
@@ -59,16 +113,91 @@
       "parameters": {},
       "mapper": {
         "variables": [
-          { "name": "sourceUrl", "value": "{{2.sourceUrl}}" },
-          { "name": "watchStatus", "value": "{{2.watchStatus}}" },
-          { "name": "tablesCount", "value": "{{2.tablesCount}}" },
-          { "name": "tablesChanged", "value": "{{2.reportDiff.tablesChanged}}" },
-          { "name": "firstTableCsv", "value": "{{2.tables[1].csv}}" }
+          {
+            "name": "sourceUrl",
+            "value": "{{2.sourceUrl}}"
+          },
+          {
+            "name": "watchStatus",
+            "value": "{{2.watchStatus}}"
+          },
+          {
+            "name": "tablesCount",
+            "value": "{{2.tablesCount}}"
+          },
+          {
+            "name": "tablesChanged",
+            "value": "{{2.reportDiff.tablesChanged}}"
+          },
+          {
+            "name": "firstTableCsv",
+            "value": "{{2.tables[1].csv}}"
+          },
+          {
+            "name": "tablesAdded",
+            "value": "{{2.reportDiff.tablesAdded}}"
+          },
+          {
+            "name": "tablesRemoved",
+            "value": "{{2.reportDiff.tablesRemoved}}"
+          },
+          {
+            "name": "rowsAdded",
+            "value": "{{2.reportDiff.rowsAddedCount}}"
+          },
+          {
+            "name": "rowsRemoved",
+            "value": "{{2.reportDiff.rowsRemovedCount}}"
+          },
+          {
+            "name": "baselineMode",
+            "value": "{{2.reportDiff.baselineMode}}"
+          },
+          {
+            "name": "changeKey",
+            "value": "{{2.documentId}}:{{2.extractedAt}}"
+          }
         ],
         "scope": "roundtrip"
       },
       "metadata": {
-        "designer": { "x": 600, "y": 0 }
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Keep verified PDF changes"
+        }
+      },
+      "filter": {
+        "name": "Verified table changes",
+        "conditions": [
+          [
+            {
+              "a": "{{2.watchStatus}}",
+              "b": "CHANGED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{2.extractionComplete}}",
+              "b": "{{true}}",
+              "o": "boolean:equal"
+            },
+            {
+              "a": "{{2.reportDiff.hasPreviousBaseline}}",
+              "b": "{{true}}",
+              "o": "boolean:equal"
+            },
+            {
+              "a": "{{2.reportDiff.diffGated}}",
+              "b": "{{false}}",
+              "o": "boolean:equal"
+            },
+            {
+              "a": "{{sum(2.reportDiff.tablesAdded; 2.reportDiff.tablesRemoved; 2.reportDiff.tablesChanged)}}",
+              "b": "0",
+              "o": "number:greater"
+            }
+          ]
+        ]
       }
     }
   ],

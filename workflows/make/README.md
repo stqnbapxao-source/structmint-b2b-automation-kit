@@ -35,6 +35,14 @@ Import the [asynchronous podcast launcher](./audio-podcast-transcriber-async-mak
 
 Before switching a feed to the asynchronous launcher, turn off the old launcher for that feed and let any active run finish. Copy `watchStateKey` from the last run's `OUTPUT` record into `watchNamespace` in the new input to keep the same processed-episode history. The result scenario only reads from the finished run's dataset.
 
+## PDF table changes
+
+Use the [PDF Watch blueprint](./pdf-structured-tables-watch-make-blueprint.json) for short report checks and the [existing-run reader](./pdf-structured-tables-watch-results-make-blueprint.json) to retrieve a finished result. Import them as separate, unscheduled scenarios. For legacy HTTP modules, follow the [HTTP credential setup](#launch-and-keep-the-receipt) and retain the launcher's Skip error route.
+
+1. Set `pdfUrls` and `watchNamespace` in the launch body. To keep an existing baseline, use the effective namespace from the last Apify run. Set `matchBaselineAcrossSeries` if the URLs are successive editions of the same report. The blueprint uses a hash-only baseline and caps the Actor charge at $0.05 per run.
+2. Run once. **Keep verified PDF changes** emits one result per complete document with table changes against an existing baseline. Use `changeKey` to recognize the same result after recovery. Enable `storeCellValuesForDiff` and seed a fresh namespace if you need literal old and new values for a public report.
+3. If the direct request fails, check **Record unknown PDF Watch result** in the Make execution history. Find that attempt in Apify run history before launching again. Paste its ID into the reader's **Enter the existing Apify run ID** module and run the reader after the run succeeds. The reader checks the Actor and only reads results. Keep the reader unscheduled when recovering specific attempts.
+
 ## Hourly Remote Jobs Watch (`Only-New Alerts`)
 
 Import [`remote-jobs-watch-only-new-make-blueprint.json`](./remote-jobs-watch-only-new-make-blueprint.json) into any Make scenario to receive hourly remote job alerts across **Jobicy**, **Remote OK**, and **We Work Remotely** via [`structmint/remote-jobs-watch-aggregator`](https://apify.com/structmint/remote-jobs-watch-aggregator). Watch mode suppresses previously delivered IDs across sequential runs of the same watch (90-day / 15,000-ID / 1.8 MB retention).

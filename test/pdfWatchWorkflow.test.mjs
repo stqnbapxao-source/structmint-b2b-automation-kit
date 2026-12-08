@@ -7,6 +7,7 @@ const path = new URL('../workflows/n8n/09-pdf-structured-tables-change-watch.jso
 const workflow = JSON.parse(readFileSync(path, 'utf8'));
 const makePath = new URL('../workflows/make/pdf-structured-tables-watch-make-blueprint.json', import.meta.url);
 const makeBlueprint = JSON.parse(readFileSync(makePath, 'utf8'));
+const makeRecovery = JSON.parse(readFileSync(new URL('../workflows/make/pdf-structured-tables-watch-results-make-blueprint.json', import.meta.url), 'utf8'));
 const requestNode = workflow.nodes.find(node => node.id === 'apify-pdf-tables-watch');
 const digestNode = workflow.nodes.find(node => node.id === 'format-pdf-change-digest');
 const statusNode = workflow.nodes.find(node => node.id === 'check-run-status');
@@ -128,6 +129,45 @@ test('both imports store hashes by default and n8n requires explicit opt-in for 
   assert.equal(prepareWatchInput({ ...sample, storeCellValuesForDiff: 'false' }).storeCellValuesForDiff, false);
   assert.equal(prepareWatchInput({ ...sample, storeCellValuesForDiff: true }).storeCellValuesForDiff, true);
   assert.equal(JSON.parse(makeBlueprint.flow[0].mapper.data).storeCellValuesForDiff, false);
+});
+
+test('Make PDF Watch uses the intended namespace and skips uncertain launches', () => {
+  const [request] = makeBlueprint.flow;
+  const input = JSON.parse(request.mapper.data);
+  assert.equal(input.watchNamespace, 'public-cloud-fee-schedule');
+  assert.equal(input.watchStateKey, undefined);
+  assert.equal(input.onlyChanged, true);
+  assert.equal(request.mapper.method, 'post');
+  assert.equal(new URL(request.mapper.url).searchParams.get('maxTotalChargeUsd'), '0.05');
+  assert.equal(request.parameters.handleErrors, true);
+  assert.equal(request.onerror[0].mapper.variables.find(variable => variable.name === 'launchState').value, 'UNKNOWN');
+  assert.equal(request.onerror.at(-1).module, 'builtin:Ignore');
+});
+
+test('Make only forwards verified table changes from both the direct run and the read-only recovery', () => {
+  const recoveredRequests = makeRecovery.flow.filter(node => node.module === 'http:ActionSendData');
+  assert.equal(recoveredRequests.length, 2);
+  assert.ok(recoveredRequests.every(node => node.mapper.method === 'get' && node.parameters.handleErrors));
+  const [status, items] = recoveredRequests;
+  assert.match(status.mapper.url, /\/actor-runs\/\{\{1\.runId\}\}/);
+  assert.match(items.mapper.url, /\/actor-runs\/\{\{2\.data\.data\.id\}\}\/dataset\/items/);
+  assert.deepEqual(items.filter.conditions, [[
+    { a: '{{2.data.data.status}}', b: 'SUCCEEDED', o: 'text:equal' },
+    { a: '{{2.data.data.actId}}', b: 'DCkQiVeERzDAvz1VC', o: 'text:equal' },
+    { a: '{{2.data.data.id}}', b: '{{1.runId}}', o: 'text:equal' },
+  ]]);
+  assert.deepEqual(makeBlueprint.flow.at(-1).filter.conditions, [[
+    { a: '{{2.watchStatus}}', b: 'CHANGED', o: 'text:equal' },
+    { a: '{{2.extractionComplete}}', b: '{{true}}', o: 'boolean:equal' },
+    { a: '{{2.reportDiff.hasPreviousBaseline}}', b: '{{true}}', o: 'boolean:equal' },
+    { a: '{{2.reportDiff.diffGated}}', b: '{{false}}', o: 'boolean:equal' },
+    { a: '{{sum(2.reportDiff.tablesAdded; 2.reportDiff.tablesRemoved; 2.reportDiff.tablesChanged)}}', b: '0', o: 'number:greater' },
+  ]]);
+  const directOutput = makeBlueprint.flow.at(-1);
+  const recoveredOutput = makeRecovery.flow.at(-1);
+  assert.deepEqual(recoveredOutput.filter.conditions[0].map(c => ({ ...c, a: c.a.replaceAll('4.', '2.') })), directOutput.filter.conditions[0]);
+  assert.equal(directOutput.mapper.variables.find(v => v.name === 'changeKey').value, '{{2.documentId}}:{{2.extractedAt}}');
+  assert.equal(recoveredOutput.mapper.variables.find(v => v.name === 'changeKey').value, '{{4.documentId}}:{{4.extractedAt}}');
 });
 
 test('filters baselines, byte-only changes, incomplete extractions and gated diffs', () => {

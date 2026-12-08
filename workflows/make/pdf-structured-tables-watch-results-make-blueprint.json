@@ -1,0 +1,239 @@
+{
+  "name": "StructMint PDF Tables & Change Watch (Read an Existing Run)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "PASTE_APIFY_RUN_ID"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Enter the existing Apify run ID"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{1.runId}}?waitForFinish=0",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_APIFY_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Check run status"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{2.data.data.id}}/dataset/items?format=json",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_APIFY_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Read dataset rows"
+        }
+      },
+      "filter": {
+        "name": "Matching PDF Watch run succeeded",
+        "conditions": [
+          [
+            {
+              "a": "{{2.data.data.status}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{2.data.data.actId}}",
+              "b": "DCkQiVeERzDAvz1VC",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{2.data.data.id}}",
+              "b": "{{1.runId}}",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "filter": {
+        "name": "Dataset has PDF rows",
+        "conditions": [
+          [
+            {
+              "a": "{{length(3.data)}}",
+              "b": "0",
+              "o": "number:greater"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "array": "{{3.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "sourceUrl",
+            "value": "{{4.sourceUrl}}"
+          },
+          {
+            "name": "watchStatus",
+            "value": "{{4.watchStatus}}"
+          },
+          {
+            "name": "tablesCount",
+            "value": "{{4.tablesCount}}"
+          },
+          {
+            "name": "tablesChanged",
+            "value": "{{4.reportDiff.tablesChanged}}"
+          },
+          {
+            "name": "firstTableCsv",
+            "value": "{{4.tables[1].csv}}"
+          },
+          {
+            "name": "tablesAdded",
+            "value": "{{4.reportDiff.tablesAdded}}"
+          },
+          {
+            "name": "tablesRemoved",
+            "value": "{{4.reportDiff.tablesRemoved}}"
+          },
+          {
+            "name": "rowsAdded",
+            "value": "{{4.reportDiff.rowsAddedCount}}"
+          },
+          {
+            "name": "rowsRemoved",
+            "value": "{{4.reportDiff.rowsRemovedCount}}"
+          },
+          {
+            "name": "baselineMode",
+            "value": "{{4.reportDiff.baselineMode}}"
+          },
+          {
+            "name": "changeKey",
+            "value": "{{4.documentId}}:{{4.extractedAt}}"
+          },
+          {
+            "name": "runId",
+            "value": "{{2.data.data.id}}"
+          },
+          {
+            "name": "runUrl",
+            "value": "https://console.apify.com/view/runs/{{2.data.data.id}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Keep verified PDF changes"
+        }
+      },
+      "filter": {
+        "name": "Verified table changes",
+        "conditions": [
+          [
+            {
+              "a": "{{4.watchStatus}}",
+              "b": "CHANGED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{4.extractionComplete}}",
+              "b": "{{true}}",
+              "o": "boolean:equal"
+            },
+            {
+              "a": "{{4.reportDiff.hasPreviousBaseline}}",
+              "b": "{{true}}",
+              "o": "boolean:equal"
+            },
+            {
+              "a": "{{4.reportDiff.diffGated}}",
+              "b": "{{false}}",
+              "o": "boolean:equal"
+            },
+            {
+              "a": "{{sum(4.reportDiff.tablesAdded; 4.reportDiff.tablesRemoved; 4.reportDiff.tablesChanged)}}",
+              "b": "0",
+              "o": "number:greater"
+            }
+          ]
+        ]
+      }
+    }
+  ],
+  "metadata": {
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "sequential": true
+    }
+  }
+}
