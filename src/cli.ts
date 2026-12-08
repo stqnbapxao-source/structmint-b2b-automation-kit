@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const MAX_RESPONSE_CHARS = 400_000;
 const HARD_MAX_CHARGE_USD = 50;
 const REMOTE_MCP_URL =
-	"https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pdf-image-ocr-text-extractor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/google-sheets-dataset-sync,structmint/dataset-lead-dedupe-normalizer,structmint/pagespeed-lighthouse-cwv-auditor,structmint/sitemap-diff-crawl-security-audit";
+	"https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pdf-image-ocr-text-extractor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/google-sheets-dataset-sync,structmint/dataset-lead-dedupe-normalizer,structmint/pagespeed-lighthouse-cwv-auditor,structmint/ai-image-upscaler-2x-4x-batch";
 
 /** Tool catalog metadata entry serialized in `dist/tools-catalog.json`. */
 export interface ToolCatalogEntry {

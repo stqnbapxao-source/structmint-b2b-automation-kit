@@ -16,6 +16,7 @@ test("CLI --list renders all 8 StructMint Actors with Store URLs", () => {
 	const rendered = out.join("");
 	assert.match(rendered, /8 MCP tools/);
 	assert.match(rendered, /https:\/\/apify\.com\/structmint\/pagespeed-lighthouse-cwv-auditor/);
+	assert.match(rendered, /ai-image-upscaler-2x-4x-batch/);
 	assert.match(rendered, /https:\/\/mcp\.apify\.com\?tools=/);
 });
 
