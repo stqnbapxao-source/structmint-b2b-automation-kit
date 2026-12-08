@@ -54,6 +54,15 @@ test('both triggers use one charged request and the edition pair sets series mod
   assert.equal(comparison.mergeWrappedContinuationRows, true);
 });
 
+test('exports an inactive workflow that authenticates with a user-selected Header Auth credential', () => {
+  assert.equal(workflow.active, false);
+  assert.equal(requestNode.parameters.authentication, 'genericCredentialType');
+  assert.equal(requestNode.parameters.genericAuthType, 'httpHeaderAuth');
+  assert.equal(requestNode.parameters.headerParameters, undefined);
+  assert.equal(requestNode.credentials, undefined);
+  assert.equal(requestNode.retryOnFail, false);
+});
+
 test('filters baselines, byte-only changes, incomplete extractions and gated diffs', () => {
   const comparable = { hasPreviousBaseline: true, diffGated: false, tablesChanged: 1 };
   const records = [

@@ -3,9 +3,9 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Test a real table change before scheduling\nSet your Apify token, then use **Manual Test**. For the two-edition demo, set `previousPdfUrl` to the supplied Q4 URL and change `pdfUrl` to the same folder's `public-cloud-fee-schedule-q1-2027.pdf`. Use a dedicated test `watchStateKey`. The previous edition is the baseline and the current edition produces the digest in the same run.\n\nFor scheduled monitoring, clear `previousPdfUrl`, use your own feed URL and a new watch key, and enable only one schedule for that feed. Enable `matchBaselineByWatchKey` when successive URLs are editions of the same report. For stable row matching, enter the actual key column names in `rowKeyColumns`. You can also ignore footnote renumbering or fold wrapped descriptions.\n\nThe first baseline can incur an extraction charge even when it produces no digest. The template caps Actor event charges at $0.05 per run.",
+        "content": "## Test a real table change before scheduling\n1. Create an n8n **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select it in **Extract PDF Tables & Check Changes**.\n2. For the two-edition demo, set `previousPdfUrl` to the supplied Q4 URL and change `pdfUrl` to the same folder's `public-cloud-fee-schedule-q1-2027.pdf`. Use a dedicated test `watchStateKey`.\n3. Run **Manual Test**. The previous edition becomes the baseline, and the current edition produces one digest in **Format Table Change Digest**.\n\nFor scheduled monitoring, clear `previousPdfUrl`, use your own feed URL and a new watch key, and enable only one schedule for that feed. Enable `matchBaselineByWatchKey` when successive URLs are editions of the same report. For stable row matching, enter the actual key column names in `rowKeyColumns`. You can also ignore footnote renumbering or fold wrapped descriptions.\n\nThe first baseline can incur an extraction charge even when it produces no digest. The template caps Actor event charges at $0.05 per run. After a request timeout, [check Apify run history](https://console.apify.com/actors/structmint~pdf-structured-tables-watch/runs) before retrying.",
         "width": 520,
-        "height": 360
+        "height": 460
       },
       "id": "pdf-watch-setup-note",
       "name": "PDF Watch Setup",
@@ -99,19 +99,8 @@
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/actors/structmint~pdf-structured-tables-watch/run-sync-get-dataset-items?maxTotalChargeUsd=0.05",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({\n  pdfUrls: $json.previousPdfUrl ? [$json.previousPdfUrl, $json.pdfUrl] : [$json.pdfUrl],\n  watchMode: true,\n  onlyChanged: true,\n  watchStateKey: $json.watchStateKey,\n  matchBaselineByWatchKey: Boolean($json.previousPdfUrl) || $json.matchBaselineByWatchKey,\n  rowKeyColumns: $json.rowKeyColumns,\n  ignoreNumericFootnoteMarkersInDiff: $json.ignoreNumericFootnoteMarkersInDiff,\n  mergeWrappedContinuationRows: $json.mergeWrappedContinuationRows,\n  storeCellValuesForDiff: true,\n  tableStrategy: 'auto',\n  includeMarkdown: false,\n  includeRagChunks: false,\n}) }}",
@@ -123,7 +112,8 @@
       "name": "Extract PDF Tables & Check Changes",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [680, 300]
+      "position": [680, 300],
+      "retryOnFail": false
     },
     {
       "parameters": {
@@ -181,6 +171,7 @@
       "main": [[{ "node": "Format Table Change Digest", "type": "main", "index": 0 }], []]
     }
   },
+  "active": false,
   "settings": {
     "executionOrder": "v1"
   },
