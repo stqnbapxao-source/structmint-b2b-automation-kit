@@ -22,6 +22,33 @@ function runCode(name, context) {
   return JSON.parse(JSON.stringify(result));
 }
 
+/**
+ * Replay an Audio Dataset through both output nodes.
+ * @param {object[]} episodes Rows returned by the Audio Dataset endpoint.
+ * @param {object} [summary] Actor OUTPUT fields.
+ * @returns {{receipt: object, expand: function(): object[]}} Caption receipt and deferred vector step.
+ * @throws {Error} If the receipt node rejects the supplied output.
+ */
+function checkEpisodeOutput(episodes, summary = {}) {
+  const previous = {
+    'Keep Apify Run ID': { runId, runUrl },
+    'Read Audio Run Output': { status: 'SUCCEEDED', ...summary },
+    'Read Dataset Rows': { body: episodes },
+  };
+  const lookup = name => ({ first: () => ({ json: previous[name] }) });
+  const [receipt] = runCode('Keep Audio Caption Receipt', {
+    $: lookup,
+    $input: lookup('Read Dataset Rows'),
+  });
+  return {
+    receipt: receipt.json,
+    expand: () => runCode('Expand Vector-Ready RAG Chunks', {
+      $: lookup,
+      $input: { first: () => receipt },
+    }),
+  };
+}
+
 test('imports inactive, uses Header Auth and sends one asynchronous launch with a positive cap', () => {
   const requests = workflow.nodes.filter(node => node.type === 'n8n-nodes-base.httpRequest');
   assert.equal(workflow.active, false);
@@ -76,8 +103,11 @@ test('manual recovery uses the existing Audio run without entering the launch br
     visited.add(name);
     for (const edge of (workflow.connections[name]?.main ?? []).flat()) pending.push(edge.node);
   }
+  assert.ok(visited.has('Keep Audio Caption Receipt'));
   assert.ok(visited.has('Expand Vector-Ready RAG Chunks'));
   assert.ok([...visited].every(name => nodes.get(name).parameters.method !== 'POST'));
+  assert.equal(workflow.connections['Read Dataset Rows'].main[0][0].node, 'Keep Audio Caption Receipt');
+  assert.equal(workflow.connections['Keep Audio Caption Receipt'].main[0][0].node, 'Expand Vector-Ready RAG Chunks');
   const [receipt] = runCode('Keep Apify Run ID', {
     $input: { first: () => ({ json: { existingRunId: ` ${runId} ` } }) },
   });
@@ -109,10 +139,7 @@ test('retains the same receipt through pending, success, terminal failure and a 
 });
 
 test('keeps successful chunks and the partial-run flag while ordinary skipped episodes yield no output', () => {
-  const expand = (episodes, summary = {}) => runCode('Expand Vector-Ready RAG Chunks', {
-    $: name => ({ first: () => ({ json: name === 'Keep Apify Run ID' ? { runId, runUrl } : { status: 'SUCCEEDED', ...summary } }) }),
-    $input: { first: () => ({ json: { body: episodes } }) },
-  });
+  const expand = (episodes, summary) => checkEpisodeOutput(episodes, summary).expand();
   assert.deepEqual(expand([]), []);
   assert.deepEqual(expand([{ status: 'skipped_watch', ragChunks: [{ text: 'skip' }] }]), []);
   const [result] = expand([{
@@ -136,14 +163,49 @@ test('keeps successful chunks and the partial-run flag while ordinary skipped ep
   assert.deepEqual(expand(twoEpisodes).map(row => row.json.chunkId), ids);
 });
 
+test('recovers caption files for an existing episode with RAG disabled', () => {
+  const signedUrl = 'https://example.test/caption.srt?signature=fixture';
+  const { receipt, expand } = checkEpisodeOutput([{
+    itemId: 'ep1', status: 'transcribed', title: 'Episode 1', ragChunks: [],
+    kvsArtifacts: { srtKey: 'Tập 1.srt', srtUrl: signedUrl, vttKey: 'episode.vtt' },
+    markdown: '# Transcript\n',
+  }], { itemsTranscribed: 1 });
+  const root = `https://api.apify.com/v2/actor-runs/${runId}/key-value-store/records`;
+  assert.equal(receipt.runUrl, runUrl);
+  assert.equal(receipt.datasetComplete, true);
+  assert.deepEqual(receipt.episodes, [{
+    itemId: 'ep1', title: 'Episode 1',
+    srt: { key: 'Tập 1.srt', recordUrl: `${root}/T%E1%BA%ADp%201.srt` },
+    vtt: { key: 'episode.vtt', recordUrl: `${root}/episode.vtt` },
+    markdown: { inlineText: '# Transcript\n' },
+    ragChunkCount: 0,
+  }]);
+  assert.deepEqual(expand(), []);
+});
+
+test('keeps available captions and rejects vector export when the Dataset is incomplete', () => {
+  const { receipt, expand } = checkEpisodeOutput([{
+    status: 'transcribed', vtt: 'WEBVTT\n',
+    ragChunks: [{ text: 'First episode' }],
+  }], { itemsTranscribed: 2 });
+  assert.equal(receipt.datasetComplete, false);
+  assert.equal(receipt.expectedEpisodes, 2);
+  assert.equal(receipt.observedEpisodes, 1);
+  assert.deepEqual(receipt.episodes[0].vtt, { inlineText: 'WEBVTT\n' });
+  assert.throws(expand, /different episode totals.*PodSampleExistingRun/);
+});
+
 test('surfaces an empty failed or budget-limited run with the original Apify receipt', () => {
-  const expand = summary => runCode('Expand Vector-Ready RAG Chunks', {
-    $: name => ({ first: () => ({ json: name === 'Keep Apify Run ID' ? { runId, runUrl } : { status: 'SUCCEEDED', ...summary } }) }),
-    $input: { first: () => ({ json: { body: [] } }) },
-  });
+  const expand = summary => checkEpisodeOutput([], summary).expand();
   assert.throws(() => expand({ chargeLimitReached: true }), /charge limit.*PodSampleExistingRun/);
   assert.throws(() => expand({ itemsFailed: 1 }), /reported errors.*PodSampleExistingRun/);
   assert.throws(() => expand({ errors: [{ code: 'RSS_UNAVAILABLE' }] }), /reported errors.*PodSampleExistingRun/);
-  assert.throws(() => expand({ itemsTranscribed: 1 }), /transcribed audio but returned no RAG chunks.*PodSampleExistingRun/);
+  assert.throws(() => expand({ status: 'NO_INPUT_URLS' }), /no input audio.*PodSampleExistingRun/);
+  const withoutFiles = checkEpisodeOutput([{ status: 'transcribed' }], { itemsTranscribed: 1 });
+  assert.throws(withoutFiles.expand, /no RAG chunks or caption files.*PodSampleExistingRun/);
+  const capped = checkEpisodeOutput([{ status: 'transcribed', vtt: 'WEBVTT\n' }],
+    { itemsTranscribed: 1, chargeLimitReached: true });
+  assert.deepEqual(capped.receipt.episodes[0].vtt, { inlineText: 'WEBVTT\n' });
+  assert.throws(capped.expand, /charge limit.*PodSampleExistingRun/);
   assert.deepEqual(expand({ itemsSkippedWatch: 3 }), []);
 });

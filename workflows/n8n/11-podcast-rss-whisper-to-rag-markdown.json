@@ -51,7 +51,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## See what completed\n**Read Audio Run Output** shows how many episodes were processed or skipped and whether the charge limit was reached. **Expand Vector-Ready RAG Chunks** emits rows for transcribed episodes only and keeps each row linked to its Apify run. For recovery, upsert each row using its stable `chunkId` within that Apify run. Map it to your vector store's ID format if required.\nA run with no new episodes still returns no chunks. When an error or charge limit leaves no chunks, the workflow shows the Apify run link for review.",
+        "content": "## See what completed\n**Read Audio Run Output** shows how many episodes were processed or skipped and whether the charge limit was reached. **Keep Audio Caption Receipt** returns SRT, VTT, Markdown and the RAG chunk count per episode. **Expand Vector-Ready RAG Chunks** emits rows for transcribed episodes only and keeps each row linked to its Apify run. For recovery, upsert each row using its stable `chunkId` within that Apify run. Map it to your vector store's ID format if required.\nA captions-only run keeps its files in the receipt and sends no vector rows. A run with no new episodes also returns no chunks. When an error or charge limit leaves no chunks, the workflow shows the Apify run link for review.",
         "height": 280,
         "width": 760
       },
@@ -354,14 +354,27 @@
     },
     {
       "parameters": {
-        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst summary = $('Read Audio Run Output').first().json;\nconst episodes = $input.first().json.body;\nif (!Array.isArray(episodes) || typeof summary?.status !== 'string') {\n  throw new Error('Apify returned an unexpected Audio output. Review ' + runUrl);\n}\nif (summary.status === 'NO_INPUT_URLS') {\n  throw new Error('Apify found no input audio. Review OUTPUT at ' + runUrl);\n}\nconst output = [];\nfor (const [episodeIndex, ep] of episodes.entries()) {\n  if (ep.status !== 'transcribed') continue;\n  const chunks = Array.isArray(ep.ragChunks) ? ep.ragChunks : [];\n  for (const [chunkPosition, chunk] of chunks.entries()) {\n    output.push({\n      json: {\n        runId,\n        runUrl,\n        chunkId: [runId, episodeIndex, chunkPosition].join(':'),\n        chargeLimitReached: summary.chargeLimitReached === true,\n        episodeTitle: ep.title || 'Untitled Episode',\n        showTitle: ep.showTitle || '',\n        episodeGuid: ep.episodeGuid || null,\n        publishedAt: ep.publishedAt || null,\n        sourceUrl: ep.sourceUrl,\n        detectedLanguage: ep.detectedLanguage,\n        durationSec: ep.durationSec,\n        wordCount: ep.wordCount,\n        chunkIndex: chunk.chunkIndex,\n        startSec: chunk.startSec,\n        endSec: chunk.endSec,\n        estimatedTokens: chunk.estimatedTokens,\n        text: chunk.text,\n        srtUrl: ep.kvsArtifacts?.srtUrl || null,\n        vttUrl: ep.kvsArtifacts?.vttUrl || null,\n        markdownUrl: ep.kvsArtifacts?.markdownUrl || null\n      }\n    });\n  }\n}\nif (output.length === 0) {\n  if (summary.chargeLimitReached === true) {\n    throw new Error('The Audio run reached its charge limit before returning any RAG chunks. Review OUTPUT at ' + runUrl);\n  }\n  if (summary.itemsFailed > 0 || summary.errors?.length > 0) {\n    throw new Error('The Audio run reported errors and returned no RAG chunks. Review OUTPUT at ' + runUrl);\n  }\n  if (summary.itemsTranscribed > 0) {\n    throw new Error('The Audio run transcribed audio but returned no RAG chunks. Check the run input and dataset at ' + runUrl);\n  }\n}\nreturn output;"
+        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst summary = $('Read Audio Run Output').first().json;\nconst rows = $input.first().json.body;\nif (!Array.isArray(rows) || typeof summary?.status !== 'string') {\n  throw new Error('Apify returned an unexpected Audio output. Review ' + runUrl);\n}\n\n/**\n * Keep the authenticated file address, or inline captions when the file was not stored.\n * @param {object} episode A transcribed row.\n * @param {string} format Caption or Markdown field.\n * @returns {object|null} A downloadable or inline artifact.\n */\nfunction artifact(episode, format) {\n  const key = episode.kvsArtifacts?.[format + 'Key'];\n  if (typeof key === 'string' && key.trim()) {\n    return {\n      key,\n      recordUrl: 'https://api.apify.com/v2/actor-runs/' + encodeURIComponent(runId) +\n        '/key-value-store/records/' + encodeURIComponent(key),\n    };\n  }\n  const text = episode[format];\n  return typeof text === 'string' && text.trim() ? { inlineText: text } : null;\n}\n\nconst completed = rows.filter(row => row.status === 'transcribed');\nconst expectedEpisodes = Number.isSafeInteger(summary.itemsTranscribed) && summary.itemsTranscribed >= 0\n  ? summary.itemsTranscribed : null;\nreturn [{ json: {\n  runId,\n  runUrl,\n  actorOutputStatus: summary.status,\n  chargeLimitReached: summary.chargeLimitReached === true,\n  expectedEpisodes,\n  observedEpisodes: completed.length,\n  datasetComplete: expectedEpisodes === null ? null : expectedEpisodes === completed.length,\n  episodes: completed.map(episode => ({\n    itemId: episode.itemId ?? null,\n    title: episode.title || 'Untitled Episode',\n    srt: artifact(episode, 'srt'),\n    vtt: artifact(episode, 'vtt'),\n    markdown: artifact(episode, 'markdown'),\n    ragChunkCount: Array.isArray(episode.ragChunks) ? episode.ragChunks.length : 0,\n  }))\n} }];"
+      },
+      "id": "keep-audio-caption-receipt",
+      "name": "Keep Audio Caption Receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const receipt = $input.first().json;\nconst { runId, runUrl } = receipt;\nconst summary = $('Read Audio Run Output').first().json;\nconst episodes = $('Read Dataset Rows').first().json.body;\nif (summary.status === 'NO_INPUT_URLS') {\n  throw new Error('Apify found no input audio. Review OUTPUT at ' + runUrl);\n}\nif (receipt.datasetComplete === false) {\n  throw new Error('The Audio dataset and OUTPUT report different episode totals. Review the caption receipt for ' + runUrl);\n}\nconst output = [];\nfor (const [episodeIndex, ep] of episodes.entries()) {\n  if (ep.status !== 'transcribed') continue;\n  const chunks = Array.isArray(ep.ragChunks) ? ep.ragChunks : [];\n  for (const [chunkPosition, chunk] of chunks.entries()) {\n    output.push({\n      json: {\n        runId,\n        runUrl,\n        chunkId: [runId, episodeIndex, chunkPosition].join(':'),\n        chargeLimitReached: summary.chargeLimitReached === true,\n        episodeTitle: ep.title || 'Untitled Episode',\n        showTitle: ep.showTitle || '',\n        episodeGuid: ep.episodeGuid || null,\n        publishedAt: ep.publishedAt || null,\n        sourceUrl: ep.sourceUrl,\n        detectedLanguage: ep.detectedLanguage,\n        durationSec: ep.durationSec,\n        wordCount: ep.wordCount,\n        chunkIndex: chunk.chunkIndex,\n        startSec: chunk.startSec,\n        endSec: chunk.endSec,\n        estimatedTokens: chunk.estimatedTokens,\n        text: chunk.text,\n        srtUrl: ep.kvsArtifacts?.srtUrl || null,\n        vttUrl: ep.kvsArtifacts?.vttUrl || null,\n        markdownUrl: ep.kvsArtifacts?.markdownUrl || null\n      }\n    });\n  }\n}\nif (output.length === 0) {\n  if (summary.chargeLimitReached === true) {\n    throw new Error('The Audio run reached its charge limit before returning any RAG chunks. Review OUTPUT at ' + runUrl);\n  }\n  if (summary.itemsFailed > 0 || summary.errors?.length > 0) {\n    throw new Error('The Audio run reported errors and returned no RAG chunks. Review OUTPUT at ' + runUrl);\n  }\n  const captionsAvailable = receipt.episodes.some(episode => episode.srt || episode.vtt || episode.markdown);\n  if (summary.itemsTranscribed > 0 && !captionsAvailable) {\n    throw new Error('The Audio run transcribed audio but returned no RAG chunks or caption files. Check ' + runUrl);\n  }\n}\nreturn output;"
       },
       "id": "expand-rag-chunks",
       "name": "Expand Vector-Ready RAG Chunks",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2000,
+        2230,
         260
       ]
     }
@@ -488,7 +501,7 @@
       "main": [
         [
           {
-            "node": "Expand Vector-Ready RAG Chunks",
+            "node": "Keep Audio Caption Receipt",
             "type": "main",
             "index": 0
           }
@@ -518,6 +531,17 @@
         [
           {
             "node": "Podcast Feed Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Audio Caption Receipt": {
+      "main": [
+        [
+          {
+            "node": "Expand Vector-Ready RAG Chunks",
             "type": "main",
             "index": 0
           }
