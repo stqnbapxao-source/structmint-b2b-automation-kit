@@ -226,7 +226,7 @@
           <div>
             <label for="catalog-sample-input">Catalog merge</label>
             <textarea id="catalog-sample-input" rows="6" readonly>{
-  "exportFormat": "xlsx",
+  "exportFormat": "both",
   "mode": "generic",
   "records": [
     {"sku": "00105", "name": "Cotton Tee", "category": "Apparel"},
@@ -234,7 +234,7 @@
   ],
   "dedupeKeys": ["sku"]
 }</textarea>
-            <p>Two rows become one SKU in <code>OUTPUT.xlsx</code> and <code>OUTPUT.csv</code>. Estimated <strong>$0.00035</strong> at 512 MB.</p>
+            <p>Two rows become one SKU. Download <code>OUTPUT.xlsx</code> and <code>OUTPUT.csv</code> from the run’s <strong>Storage → Key-value store</strong>. Estimated <strong>$0.00035</strong> at 512 MB.</p>
             <div class="sample-json-actions">
               <button type="button" class="btn" data-copy-input="catalog-sample-input" aria-label="Copy catalog merge JSON" hidden>Copy JSON</button>
               <a class="btn" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV" target="_blank" rel="noopener" aria-label="Open catalog merger input">Open Actor input</a>

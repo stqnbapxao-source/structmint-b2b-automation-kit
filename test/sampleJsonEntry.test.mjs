@@ -13,7 +13,7 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.deepEqual(Object.keys(json), ['catalog-sample-input', 'webp-sample-input', 'bulk-mixed-input', 'audio-sample-input', 'pdf-sample-input', 'pdf-compare-input', 'pdf-wrapped-fee-input']);
   assert.deepEqual(json['catalog-sample-input'].records.map(record => record.sku), ['00105', '00105']);
   assert.deepEqual(json['catalog-sample-input'].dedupeKeys, ['sku']);
-  assert.equal(json['catalog-sample-input'].exportFormat, 'xlsx');
+  assert.equal(json['catalog-sample-input'].exportFormat, 'both');
   assert.equal(json['webp-sample-input'].imageFormat, 'webp');
   assert.equal(json['webp-sample-input'].createZipArchive, true);
   assert.equal(json['webp-sample-input'].maxFiles, 1);
