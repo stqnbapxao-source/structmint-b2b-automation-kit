@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\nConvert images, keep PDFs and download the ZIP or individual files. Watch mode skips assets already seen under the same watch key. A run-start fee can still apply when no files are new.\n\n### Set up\n1. Provide `APIFY_API_TOKEN` in self-hosted n8n. If your instance blocks `$env`, replace the Authorization header in all four HTTP nodes with an n8n Header Auth credential named `Authorization` and value `Bearer <your Apify token>`.\n2. Edit URLs and the watch key in **Media Source Config**. For cloud sync, configure the Actor's S3/R2 inputs in **Start Bulk Media Run**. The sample stores files in Apify.\n3. Use **Run Sample Manually** once. Before enabling the 07:30 schedule, check the workflow timezone and disable any old copy of the same schedule.\n\nAfter the test, open **Read Run Output** for ZIP details, counts and billing. **Prepare Asset Manifest Row** emits one item per new file. If a request fails or polling stops, use the ID in **Keep Apify Run ID** to check the run before retrying. If the launch returned no ID, check [Apify run history](https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs) first.",
+        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\nConvert images, keep PDFs and download the ZIP or individual files. Watch mode skips assets already seen under the same watch key. A run-start fee can still apply when no files are new.\n\n### Set up\n1. Create an n8n **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select that same credential in **Start Bulk Media Run**, **Read Apify Run Status**, **Read Run Output** and **Read Dataset Rows**.\n2. Edit URLs and the watch key in **Media Source Config**. For cloud sync, configure the Actor's S3/R2 inputs in **Start Bulk Media Run**. The sample stores files in Apify.\n3. Use **Run Sample Manually** once. Before enabling the 07:30 schedule, check the workflow timezone and disable any old copy of the same schedule.\n\nAfter the test, open **Read Run Output** for ZIP details, counts and billing. **Prepare Asset Manifest Row** emits one item per new file. If a request fails or polling stops, use the ID in **Keep Apify Run ID** to check the run before retrying. If the launch returned no ID, check [Apify run history](https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs) first.",
         "height": 550,
         "width": 660
       },
@@ -135,25 +135,14 @@
       "parameters": {
         "method": "POST",
         "url": "={{ (() => { const cap = $json.maxTotalChargeUsd; if (!Number.isFinite(cap) || cap <= 0) throw new Error('Media Source Config requires a positive USD cap.'); return 'https://api.apify.com/v2/actors/structmint~bulk-file-media-downloader/runs?waitForFinish=0&maxTotalChargeUsd=' + cap; })() }}",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ urls: $json.sampleUrls, concurrency: 6, optimizeImages: true, imageFormat: 'webp', imageQuality: 82, maxWidth: 1600, stripMetadata: true, storeInKvs: true, createZipArchive: true, deduplicateByHash: true, watchMode: true, onlyNew: true, watchStateKey: $json.watchStateKey }) }}",
         "options": {
           "timeout": 30000
-        }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
       },
       "id": "apify-bulk-downloader",
       "name": "Start Bulk Media Run",
@@ -181,18 +170,11 @@
     {
       "parameters": {
         "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId + '?waitForFinish=45' }}",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
-            }
-          ]
-        },
         "options": {
           "timeout": 55000
-        }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
       },
       "id": "get-run-status",
       "name": "Read Apify Run Status",
@@ -267,18 +249,11 @@
     {
       "parameters": {
         "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId + '/key-value-store/records/OUTPUT' }}",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
-            }
-          ]
-        },
         "options": {
           "timeout": 30000
-        }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
       },
       "id": "get-run-output",
       "name": "Read Run Output",
@@ -292,15 +267,6 @@
     {
       "parameters": {
         "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $('Keep Apify Run ID').first().json.runId + '/dataset/items?format=json' }}",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
-            }
-          ]
-        },
         "options": {
           "timeout": 30000,
           "response": {
@@ -309,7 +275,9 @@
               "responseFormat": "json"
             }
           }
-        }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
       },
       "id": "get-run-dataset",
       "name": "Read Dataset Rows",

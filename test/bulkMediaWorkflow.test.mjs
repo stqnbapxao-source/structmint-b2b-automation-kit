@@ -48,6 +48,17 @@ test('the manual and scheduled entry points share one capped, non-retrying launc
   assert.equal(workflow.connections['Still Running?'].main[1][0].node, 'Read Run Output');
 });
 
+test('all Apify requests use Header Auth without embedding an instance credential', () => {
+  const apifyNodes = workflow.nodes.filter(node => node.type === 'n8n-nodes-base.httpRequest');
+  assert.equal(apifyNodes.length, 4);
+  for (const node of apifyNodes) {
+    assert.equal(node.parameters.authentication, 'genericCredentialType');
+    assert.equal(node.parameters.genericAuthType, 'httpHeaderAuth');
+    assert.equal(node.parameters.headerParameters, undefined);
+    assert.equal(node.credentials, undefined);
+  }
+});
+
 test('polling retains the ID through pending and terminal states', () => {
   const [receipt] = executeCode('Keep Apify Run ID', { data: { id: runId } }, {}, 1_000);
   const outputs = { 'Keep Apify Run ID': receipt.json };
