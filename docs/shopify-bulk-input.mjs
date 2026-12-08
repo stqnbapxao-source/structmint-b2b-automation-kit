@@ -240,6 +240,7 @@ export function setupShopifyBulkInput(page) {
   const copy = page.querySelector('#shopify-csv-copy');
   const estimate = page.querySelector('#shopify-csv-estimate');
   const sample = page.querySelector('#shopify-csv-sample');
+  const prepareButton = form.querySelector('button[type="submit"]');
   const sampleFile = page.querySelector('#shopify-csv-sample-file');
   const { batchSize, customBatchSize, eventCapUsd } = form.elements;
   const customLimit = page.querySelector('#shopify-csv-custom-limit');
@@ -275,9 +276,20 @@ export function setupShopifyBulkInput(page) {
     return { archives };
   }
 
+  /**
+   * Disable competing prepare actions while the public sample is loading.
+   * @param {boolean} loading Whether a sample request is active.
+   * @returns {void}
+   */
+  function setSampleLoading(loading) {
+    sample.disabled = loading;
+    prepareButton.disabled = loading;
+  }
+
   /** Clear derived data when the CSV changes. @returns {void} */
   function clearOutput() {
     generation++;
+    setSampleLoading(false);
     count = 0;
     optimized = 0;
     output.value = '';
@@ -293,12 +305,15 @@ export function setupShopifyBulkInput(page) {
    */
   async function prepare(event) {
     event.preventDefault();
+    if (sample.disabled) return;
     clearOutput();
     const started = generation;
+    const isSample = event.currentTarget === sample;
     try {
       let csv;
       let previousDataset = null;
-      if (event.currentTarget === sample) {
+      if (isSample) {
+        setSampleLoading(true);
         status.textContent = 'Loading the public sample CSV…';
         const response = await fetch(sampleFile.href, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
         if (!response.ok) throw new Error('Could not load the public sample. Open View the sample CSV and paste its contents.');
@@ -312,9 +327,9 @@ export function setupShopifyBulkInput(page) {
       const selectedLimit = batchSize.value;
       const limit = selectedLimit === 'custom' ? customBatchSize.value : selectedLimit;
       const mode = form.elements.archiveMode.value;
-      const prepared = prepareShopifyBulkInput(
-        csv, selectedLimit === '' ? null : Number(limit), previousDataset, mode, Number(eventCapUsd.value),
-      );
+      const prepared = isSample
+        ? prepareShopifyBulkInput(csv, 2, null, 'webp', 0.01)
+        : prepareShopifyBulkInput(csv, selectedLimit === '' ? null : Number(limit), previousDataset, mode, Number(eventCapUsd.value));
       if (!prepared.input) {
         status.textContent = `The selected ZIP exports cover all ${prepared.completed.toLocaleString('en-US')} unique images in this catalog.`;
         return;
@@ -327,11 +342,14 @@ export function setupShopifyBulkInput(page) {
       const otherFormat = prepared.otherFormat
         ? ` Review the archived format for ${prepared.otherFormat.toLocaleString('en-US')} URLs before starting another run.`
         : '';
+      const sampleCap = isSample ? ' The sample uses a $0.01 Actor cap.' : '';
       const imageLabel = count === 1 ? 'unique image URL' : 'unique image URLs';
-      status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred}${otherFormat} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.`;
+      status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred}${otherFormat} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.${sampleCap}`;
       result.hidden = false;
     } catch (error) {
       if (generation === started) status.textContent = error instanceof Error ? error.message : 'Could not read the CSV.';
+    } finally {
+      if (isSample && generation === started) setSampleLoading(false);
     }
   }
 

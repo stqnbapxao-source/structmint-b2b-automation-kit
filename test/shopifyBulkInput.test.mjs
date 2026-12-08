@@ -2,7 +2,108 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { readCsvRows } from '../docs/csv-rows.mjs';
-import { buildShopifyArchiveMap, prepareShopifyBulkInput } from '../docs/shopify-bulk-input.mjs';
+import { buildShopifyArchiveMap, prepareShopifyBulkInput, setupShopifyBulkInput } from '../docs/shopify-bulk-input.mjs';
+
+/**
+ * Bind the Shopify handlers to test controls with separate customer settings.
+ * @returns {{nodes: Map<string, object>, elements: object, dispatch: function(string, string): unknown}} Form controls and event dispatcher.
+ */
+function setupShopifyForm() {
+  const nodes = new Map();
+  const page = {
+    querySelector(selector) {
+      if (!nodes.has(selector)) {
+        nodes.set(selector, {
+          disabled: false,
+          handlers: {},
+          addEventListener(type, handler) { this.handlers[type] = handler; },
+        });
+      }
+      return nodes.get(selector);
+    },
+  };
+  const elements = {
+    batchSize: page.querySelector('batchSize'),
+    customBatchSize: { value: '', disabled: true },
+    eventCapUsd: { value: '0.40' },
+    archiveMode: { value: 'original' },
+    productCsv: { files: [] },
+    pastedCsv: { value: 'Image Src\nhttps://example.test/customer.png\n' },
+    previousDataset: { files: [] },
+  };
+  elements.batchSize.value = '1';
+  const form = page.querySelector('#shopify-csv-form');
+  form.querySelector = selector => page.querySelector(selector);
+  form.elements = elements;
+  page.querySelector('#shopify-csv-sample-file').href = 'https://example.test/sample.csv';
+  setupShopifyBulkInput(page);
+  return {
+    nodes,
+    elements,
+    dispatch: (selector, type) => {
+      const node = nodes.get(selector);
+      return node.handlers[type]({ currentTarget: node, preventDefault() {} });
+    },
+  };
+}
+
+test('the sample cannot be interrupted by a competing submit and keeps its own file and budget settings', async t => {
+  const csv = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8');
+  let resolveFetch;
+  const response = new Promise(resolve => { resolveFetch = resolve; });
+  const fetch = t.mock.method(globalThis, 'fetch', () => response);
+  const { dispatch, elements, nodes } = setupShopifyForm();
+  const pending = dispatch('#shopify-csv-sample', 'click');
+  const status = nodes.get('#shopify-csv-status');
+  const submit = nodes.get('button[type="submit"]');
+  const sample = nodes.get('#shopify-csv-sample');
+  assert.equal(sample.disabled, true);
+  assert.equal(submit.disabled, true);
+  await dispatch('#shopify-csv-form', 'submit');
+  await dispatch('#shopify-csv-sample', 'click');
+  assert.match(status.textContent, /Loading the public sample/);
+  assert.equal(fetch.mock.callCount(), 1);
+
+  resolveFetch({ ok: true, text: async () => csv });
+  await pending;
+  const output = nodes.get('#shopify-csv-json');
+  assert.deepEqual(JSON.parse(output.value), prepareShopifyBulkInput(csv, 2, null, 'webp', 0.01).input);
+  assert.match(status.textContent, /\$0\.01 Actor cap/);
+  assert.equal(sample.disabled, false);
+  assert.equal(submit.disabled, false);
+  assert.equal(elements.eventCapUsd.value, '0.40');
+  assert.equal(elements.archiveMode.value, 'original');
+
+  await dispatch('#shopify-csv-form', 'submit');
+  const customer = JSON.parse(output.value);
+  assert.equal(customer.optimizeImages, false);
+  assert.equal(customer.maxTotalChargeUsd, 0.40);
+  assert.equal(customer.urls[0].url, 'https://example.test/customer.png');
+});
+
+test('a failed or superseded sample load leaves the customer form ready to use', async t => {
+  let resolveFetch;
+  const response = new Promise(resolve => { resolveFetch = resolve; });
+  const fetch = t.mock.method(globalThis, 'fetch', async () => ({ ok: false }));
+  const { dispatch, nodes } = setupShopifyForm();
+  const sample = nodes.get('#shopify-csv-sample');
+  const submit = nodes.get('button[type="submit"]');
+  await dispatch('#shopify-csv-sample', 'click');
+  assert.match(nodes.get('#shopify-csv-status').textContent, /Could not load the public sample/);
+  assert.equal(sample.disabled, false);
+  assert.equal(submit.disabled, false);
+
+  fetch.mock.mockImplementation(() => response);
+  const pending = dispatch('#shopify-csv-sample', 'click');
+  dispatch('#shopify-csv-form', 'input');
+  await dispatch('#shopify-csv-form', 'submit');
+  resolveFetch({ ok: true, text: async () => 'Image Src\nhttps://example.test/sample.png\n' });
+  await pending;
+  const customer = JSON.parse(nodes.get('#shopify-csv-json').value);
+  assert.equal(customer.urls[0].url, 'https://example.test/customer.png');
+  assert.equal(customer.maxTotalChargeUsd, 0.40);
+  assert.equal(submit.disabled, false);
+});
 
 test('the Shopify sample preserves both image URLs and prepares one WebP ZIP run', () => {
   const sample = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8');
