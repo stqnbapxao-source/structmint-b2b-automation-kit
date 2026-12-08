@@ -431,7 +431,7 @@ export class StructMintToolRegistry {
 				annotations: {
 					title: "StructMint Bulk Media Downloader (WebP/AVIF, ZIP, S3/R2)",
 					readOnlyHint: false,
-					destructiveHint: false,
+					destructiveHint: true,
 					idempotentHint: false,
 					openWorldHint: true,
 				},
@@ -622,7 +622,7 @@ export class StructMintToolRegistry {
 					title: "StructMint Dataset Merger, Deduplicator & CSV/XLSX Exporter",
 					readOnlyHint: false,
 					destructiveHint: false,
-					idempotentHint: true,
+					idempotentHint: false,
 					openWorldHint: true,
 				},
 				inputSchema: {
@@ -789,7 +789,7 @@ export class StructMintToolRegistry {
 					title: "StructMint Audio & Podcast Whisper Transcriber (Text, SRT/VTT, RAG)",
 					readOnlyHint: false,
 					destructiveHint: false,
-					idempotentHint: true,
+					idempotentHint: false,
 					openWorldHint: true,
 				},
 				inputSchema: {
@@ -956,9 +956,9 @@ export class StructMintToolRegistry {
 					"Extract structured JSON/CSV tables (including rotated Form XObjects, RTL scripts, and merged banners), page-cited RAG chunks, and cell-level report-change diffs from public PDFs (Actor: structmint/pdf-structured-tables-watch). Transparent PPE pricing: $0.00005 start + $0.004-$0.006/PDF ($0.01 min cap; $0 item fee when unchanged in Watch Mode). Default spend guard: maxTotalChargeUsd=0.15.",
 				annotations: {
 					title: "StructMint PDF Structured Tables & Report-Change Diff",
-					readOnlyHint: true,
+					readOnlyHint: false,
 					destructiveHint: false,
-					idempotentHint: true,
+					idempotentHint: false,
 					openWorldHint: true,
 				},
 				inputSchema: {
@@ -1083,8 +1083,8 @@ export class StructMintToolRegistry {
 				annotations: {
 					title: "StructMint Google Sheets & Apify Dataset Sync",
 					readOnlyHint: false,
-					destructiveHint: false,
-					idempotentHint: true,
+					destructiveHint: true,
+					idempotentHint: false,
 					openWorldHint: true,
 				},
 				inputSchema: {
@@ -1429,9 +1429,9 @@ export class StructMintToolRegistry {
 					"Extract accurate text, page-headed Markdown, optional 4-point line bounding boxes, and token-bounded RAG chunks from scanned PDFs, receipts, invoices, screenshots, and rotated images using pre-baked local RapidOCR (ONNX) with a fast hybrid path for digital PDF text layers (Actor: structmint/pdf-image-ocr-text-extractor). Transparent PPE pricing: $0.00005 start + $0.0025/OCR page or $0.0005/text-layer page ($0 on failed files; OUTPUT.md, OUTPUT.txt, boxes & RAG chunks free). Default spend guard: maxTotalChargeUsd=0.25.",
 				annotations: {
 					title: "StructMint PDF & Image OCR Text Extractor (Local RapidOCR ONNX)",
-					readOnlyHint: true,
+					readOnlyHint: false,
 					destructiveHint: false,
-					idempotentHint: true,
+					idempotentHint: false,
 					openWorldHint: true,
 				},
 				inputSchema: {
@@ -1725,7 +1725,7 @@ export class StructMintToolRegistry {
 					title: "StructMint AI Image Upscaler 2x / 4x Batch (Real-ESRGAN ONNX)",
 					readOnlyHint: false,
 					destructiveHint: false,
-					idempotentHint: true,
+					idempotentHint: false,
 					openWorldHint: true,
 				},
 				inputSchema: {
@@ -1987,9 +1987,9 @@ export class StructMintToolRegistry {
 					"Audit webpage URLs, XML sitemaps, or Apify Datasets in bulk with official Google Lighthouse & Core Web Vitals (LCP, CLS, TBT, FCP, TTFB, Performance, Accessibility, Best Practices, SEO) on Mobile and Desktop, optional Google PSI v5 28-day CrUX real-user field data, agency regression watch diffing, and CSV export (Actor: structmint/pagespeed-lighthouse-cwv-auditor). Transparent PPE pricing: $0.00005 start + $0.0035/URL strategy audit ($0 on bot-blocked, SSRF-rejected, or failed URLs; OUTPUT.csv free). Default spend guard: maxTotalChargeUsd=0.25.",
 				annotations: {
 					title: "StructMint PageSpeed & Lighthouse Core Web Vitals Auditor",
-					readOnlyHint: true,
+					readOnlyHint: false,
 					destructiveHint: false,
-					idempotentHint: true,
+					idempotentHint: false,
 					openWorldHint: true,
 				},
 				inputSchema: {

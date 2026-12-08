@@ -170,6 +170,7 @@ test("stdio JSON-RPC: initialize, tools/list, and tools/call work cleanly WITHOU
 			tools: Array<{
 				name: string;
 				description: string;
+				annotations: Record<string, boolean>;
 				inputSchema: {
 					type: string;
 					properties: Record<string, Record<string, unknown>>;
@@ -186,6 +187,14 @@ test("stdio JSON-RPC: initialize, tools/list, and tools/call work cleanly WITHOU
 			const tool = listResult.tools.find((t) => t.name === expected.name);
 			assert.ok(tool, `Missing tool ${expected.name}`);
 			assert.equal(tool.inputSchema.type, "object");
+			assert.equal(tool.annotations.readOnlyHint, false, expected.name);
+			assert.equal(tool.annotations.idempotentHint, false, expected.name);
+			assert.equal(
+				tool.annotations.destructiveHint,
+				expected.slug === "bulk-file-media-downloader" || expected.slug === "google-sheets-dataset-sync",
+				expected.name,
+			);
+			assert.equal(tool.annotations.openWorldHint, true, expected.name);
 			assert.equal(
 				tool.inputSchema.properties.maxTotalChargeUsd?.default,
 				expected.cap,
