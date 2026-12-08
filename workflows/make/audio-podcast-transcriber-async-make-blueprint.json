@@ -1,0 +1,58 @@
+{
+  "name": "StructMint Podcast Transcriber (Start Asynchronously)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actors/structmint~audio-podcast-transcriber/runs?maxTotalChargeUsd=0.50",
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{YOUR_APIFY_TOKEN_IN_MAKE_CREDENTIALS}}"
+          }
+        ],
+        "bodyType": "raw",
+        "parseResponse": true,
+        "contentType": "application/json",
+        "data": "{\"rssFeedUrls\":[\"https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-feed.xml\"],\"maxEpisodesPerFeed\":1,\"maxDurationMinutes\":60,\"modelSize\":\"base\",\"includeSrt\":true,\"includeVtt\":true,\"includeMarkdown\":true,\"includeRagChunks\":false,\"saveFilesToKvs\":true,\"watchMode\":true,\"onlyNew\":true,\"watchNamespace\":\"make-podcast-watch\"}"
+      },
+      "metadata": {
+        "designer": { "x": 0, "y": 0 }
+      }
+    },
+    {
+      "id": 2,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          { "name": "runId", "value": "{{1.data.data.id}}" },
+          { "name": "runStatus", "value": "{{1.data.data.status}}" },
+          { "name": "datasetId", "value": "{{1.data.data.defaultDatasetId}}" },
+          { "name": "keyValueStoreId", "value": "{{1.data.data.defaultKeyValueStoreId}}" },
+          { "name": "runUrl", "value": "https://console.apify.com/view/runs/{{1.data.data.id}}" }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": { "x": 300, "y": 0 }
+      }
+    }
+  ],
+  "metadata": {
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 1,
+      "autoCommit": true,
+      "sequential": true
+    }
+  }
+}
