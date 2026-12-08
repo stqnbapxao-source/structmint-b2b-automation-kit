@@ -86,6 +86,16 @@ test('the edition pair sets the live series option only when needed', () => {
   assert.equal(comparison.mergeWrappedContinuationRows, true);
 });
 
+test('Watch Config passes through the selected layout and defaults to automatic', () => {
+  const config = workflow.nodes.find(node => node.name === 'Watch Config');
+  const layout = config.parameters.assignments.assignments.find(field => field.name === 'tableStrategy');
+  assert.equal(layout.value, 'auto');
+  assert.equal(layout.type, 'string');
+  assert.equal(prepareWatchInput({}).tableStrategy, 'auto');
+  assert.equal(prepareWatchInput({ tableStrategy: '' }).tableStrategy, 'auto');
+  assert.equal(prepareWatchInput({ tableStrategy: 'text' }).tableStrategy, 'text');
+});
+
 test('only the expected Actor and a successful terminal status reach Dataset reads', () => {
   /** Runs the status node with an Apify response. @param {object} run Apify run. @returns {object} Check output. @throws {Error} For a mismatched or failed run. */
   function checkRun(run) {

@@ -3,9 +3,9 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Test a real table change before scheduling\n1. Create a **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select it in **Start PDF Watch Run**, **Read Apify Run Status**, **Read PDF Watch Summary**, and **Read PDF Watch Dataset**.\n2. For the two-edition demo, set `previousPdfUrl` to the supplied Q4 URL and set `pdfUrl` to the same folder’s `public-cloud-fee-schedule-q1-2027.pdf`. Use a dedicated test `watchStateKey`.\n3. Run **Manual Test** with the recovery field empty. The previous edition becomes the baseline, and the current edition produces a digest in **Format Table Change Digest**. A baseline-only or unchanged run can finish with no digest. **Check PDF Watch Summary** shows the Actor’s processing status. If all PDFs fail or no URLs were supplied, the execution stops with the same run link. When some PDFs fail, valid change digests include `documentsFailed`.\n\nIf waiting or reading fails, copy the ID from **Keep Apify Run ID** into **Manual Recovery Config** and use **Manual Test**. This reads the existing run. Use `digestId` to deduplicate downstream alerts after recovery. If a start never returned an ID, [check Apify run history](https://console.apify.com/actors/structmint~pdf-structured-tables-watch/runs) first.\n\nFor scheduled monitoring, clear `previousPdfUrl`, set the report URL and watch key in **Watch Config**, and enable one schedule per feed. Disable the old schedule before activating a replacement. The schedule does not read the manual recovery field. To continue a previous baseline, verify the watch namespace in an earlier run’s Input and use the same value.\n\nEnable `matchBaselineByWatchKey` in **Watch Config** when successive URLs are editions of the same report. Set `rowKeyColumns` for stable row matching. The baseline stores hashes by default. If a public report needs literal values, set `storeCellValuesForDiff` and seed a fresh watch key. The Actor charge cap is $0.05 per run.",
+        "content": "## Test a real table change before scheduling\n1. Create a **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select it in **Start PDF Watch Run**, **Read Apify Run Status**, **Read PDF Watch Summary**, and **Read PDF Watch Dataset**.\n2. For the two-edition demo, set `previousPdfUrl` to the supplied Q4 URL and set `pdfUrl` to the same folder’s `public-cloud-fee-schedule-q1-2027.pdf`. Use a dedicated test `watchStateKey`.\n3. Run **Manual Test** with the recovery field empty. The previous edition becomes the baseline, and the current edition produces a digest in **Format Table Change Digest**. A baseline-only or unchanged run can finish with no digest. **Check PDF Watch Summary** shows the Actor’s processing status. If all PDFs fail or no URLs were supplied, the execution stops with the same run link. When some PDFs fail, valid change digests include `documentsFailed`.\n\nIf waiting or reading fails, copy the ID from **Keep Apify Run ID** into **Manual Recovery Config** and use **Manual Test**. This reads the existing run. Use `digestId` to deduplicate downstream alerts after recovery. If a start never returned an ID, [check Apify run history](https://console.apify.com/actors/structmint~pdf-structured-tables-watch/runs) first.\n\nFor scheduled monitoring, clear `previousPdfUrl`, set the report URL and watch key in **Watch Config**, and enable one schedule per feed. Disable the old schedule before activating a replacement. The schedule does not read the manual recovery field. To continue a previous baseline, verify the watch namespace in an earlier run’s Input and use the same value.\n\nEnable `matchBaselineByWatchKey` in **Watch Config** when successive URLs are editions of the same report. For tables with aligned text and no grid lines, set `tableStrategy` to `text` in **Watch Config**. Use a fresh `watchStateKey` when switching layouts for an existing baseline. Set `rowKeyColumns` for stable row matching. The baseline stores hashes by default. If a public report needs literal values, set `storeCellValuesForDiff` and seed a fresh watch key. The Actor charge cap is $0.05 per run.",
         "width": 520,
-        "height": 715
+        "height": 775
       },
       "id": "pdf-watch-setup-note",
       "name": "PDF Watch Setup",
@@ -105,6 +105,12 @@
               "type": "string"
             },
             {
+              "id": "pdf-table-strategy",
+              "name": "tableStrategy",
+              "value": "auto",
+              "type": "string"
+            },
+            {
               "id": "previous-pdf-url",
               "name": "previousPdfUrl",
               "value": "",
@@ -157,7 +163,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  pdfUrls: $json.previousPdfUrl ? [$json.previousPdfUrl, $json.pdfUrl] : [$json.pdfUrl],\n  watchMode: true,\n  onlyChanged: true,\n  watchNamespace: $json.watchStateKey,\n  matchBaselineAcrossSeries: Boolean($json.previousPdfUrl) || $json.matchBaselineByWatchKey,\n  rowKeyColumns: $json.rowKeyColumns,\n  ignoreNumericFootnoteMarkersInDiff: $json.ignoreNumericFootnoteMarkersInDiff,\n  mergeWrappedContinuationRows: $json.mergeWrappedContinuationRows,\n  storeCellValuesForDiff: $json.storeCellValuesForDiff === true,\n  tableStrategy: 'auto',\n  includeMarkdown: false,\n  includeRagChunks: false,\n}) }}",
+        "jsonBody": "={{ JSON.stringify({\n  pdfUrls: $json.previousPdfUrl ? [$json.previousPdfUrl, $json.pdfUrl] : [$json.pdfUrl],\n  watchMode: true,\n  onlyChanged: true,\n  watchNamespace: $json.watchStateKey,\n  matchBaselineAcrossSeries: Boolean($json.previousPdfUrl) || $json.matchBaselineByWatchKey,\n  rowKeyColumns: $json.rowKeyColumns,\n  ignoreNumericFootnoteMarkersInDiff: $json.ignoreNumericFootnoteMarkersInDiff,\n  mergeWrappedContinuationRows: $json.mergeWrappedContinuationRows,\n  storeCellValuesForDiff: $json.storeCellValuesForDiff === true,\n  tableStrategy: $json.tableStrategy || 'auto',\n  includeMarkdown: false,\n  includeRagChunks: false,\n}) }}",
         "options": {
           "timeout": 30000
         }
