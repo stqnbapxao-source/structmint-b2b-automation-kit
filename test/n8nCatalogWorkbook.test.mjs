@@ -39,6 +39,8 @@ test('the workbook sample starts once, with Header Auth and a separate read-only
   const workbook = nodes.get('Download Excel Workbook');
   assert.match(workbook.parameters.url, /OUTPUT\.xlsx/);
   assert.deepEqual(workbook.parameters.options.response.response, { responseFormat: 'file', outputPropertyName: 'workbook' });
+  assert.equal(workflow.connections['Return Workbook and Run ID'].main[0][0].node, 'Complete Dataset?');
+  assert.equal(nodes.get('Complete Dataset?').parameters.conditions.conditions[0].leftValue, '={{ $json.datasetReady }}');
 });
 
 test('returns the workbook binary and reports each count from its own source', () => {
@@ -73,6 +75,53 @@ test('returns the workbook binary and reports each count from its own source', (
     assert.equal(unavailable.json.workbookRows, 7200);
     assert.equal(unavailable.json.datasetItems, null);
     assert.equal(unavailable.json.datasetHasFewerItems, null);
+  }
+});
+
+test('only a linked successful run with matching nonzero counts supplies a downstream Dataset ID', () => {
+  const receipt = { runId: 'exampleDedupeRun', runUrl: 'https://console.apify.com/view/runs/exampleDedupeRun' };
+  const datasetId = 'exampleDatasetId';
+  const item = { binary: { workbook: { fileName: 'OUTPUT.xlsx' } } };
+  const verified = { runId: receipt.runId, shouldPoll: false, datasetId };
+  const summary = { actorSlug: 'dataset-lead-dedupe-normalizer', status: 'SUCCEEDED', data: { uniqueCount: 7200 } };
+  const script = nodes.get('Return Workbook and Run ID').parameters.jsCode;
+
+  /** Replay the receipt step with one workbook and either usable or incomplete evidence. */
+  function render({ linkedRun = verified, output = summary, count = '7200' } = {}) {
+    const prior = {
+      'Keep Apify Run ID': receipt,
+      'Read Workbook Summary': output,
+      'Read Dataset Item Count': { headers: { 'x-apify-pagination-total': count } },
+    };
+    const [result] = runInNewContext(`(() => {${script}})()`, {
+      $: name => ({
+        first: () => ({ json: prior[name] }),
+        itemMatching(index) {
+          assert.equal(name, 'Check Apify Run Status');
+          assert.equal(index, 0);
+          if (!linkedRun) throw new Error('No linked run item');
+          return { json: linkedRun };
+        },
+      }),
+      $input: { first: () => item },
+    });
+    assert.equal(result.binary, item.binary);
+    return result.json;
+  }
+
+  assert.equal(render().sourceDatasetId, datasetId);
+  assert.equal(render().datasetReady, true);
+  for (const evidence of [
+    { count: '1166' }, { count: '7201' }, { count: 'unavailable' },
+    { output: { ...summary, data: { uniqueCount: 0 } }, count: '0' },
+    { linkedRun: null }, { linkedRun: { ...verified, shouldPoll: true } },
+    { linkedRun: { ...verified, runId: 'unrelatedRunId' } },
+    { linkedRun: { ...verified, datasetId: '../unexpected' } },
+    { output: { ...summary, actorSlug: 'unrelated-actor' } },
+  ]) {
+    const result = render(evidence);
+    assert.equal(result.sourceDatasetId, null);
+    assert.equal(result.datasetReady, false);
   }
 });
 
