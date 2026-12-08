@@ -112,6 +112,7 @@ test('Copy JSON isolates each PDF comparison even when users copy through the fa
 });
 
 test('the native Sheets preview uses only the source dataset and copies a dry-run input', async () => {
+  assert.ok(html.indexOf('id="sample-json-script"') > html.indexOf('data-copy-input="native-sheets-input"'));
   const value = html.match(/<textarea id="native-sheets-input"[^>]*>([\s\S]+?)<\/textarea>/)[1];
   const payload = JSON.parse(value);
   assert.deepEqual(payload, {
