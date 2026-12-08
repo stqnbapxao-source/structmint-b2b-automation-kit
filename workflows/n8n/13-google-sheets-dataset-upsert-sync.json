@@ -1,14 +1,14 @@
 {
-  "name": "13 - Google Sheets Upsert Sync from Apify Dataset (429 Retry + Flatten)",
+  "name": "13 - Google Sheets Upsert Sync from an Apify Dataset",
   "nodes": [
     {
       "parameters": {
-        "content": "## Google Sheets Upsert Sync from Apify Dataset\n\n### How it works\nSyncs any Apify Dataset into Google Sheets on a schedule with automatic nested-JSON flattening and key-based deduplication.\n\n1. Triggers every 6 hours and prepares target spreadsheet + dataset IDs.\n2. Calls **StructMint Google Sheets Sync** (`?maxTotalChargeUsd=0.10`) with backoff retries for 429 limits.\n\n### Setup steps\n- [ ] Set `APIFY_API_TOKEN` and `GOOGLE_SERVICE_ACCOUNT_JSON` in n8n environment variables.\n- [ ] Replace `YOUR_SHEET_ID` and `YOUR_APIFY_DATASET_ID` in **Configure Sheet & Dataset** (or switch to `import_public` mode for read-only sheet ingestion).",
+        "content": "## Google Sheets Upsert Sync\n\nSave a private Google Sheets Dataset Sync task in Apify with your Spreadsheet, Dataset and **Google Service Account JSON**. Select the same Apify Header Auth credential in both HTTP nodes.\n\nStart manually with **dryRun** enabled. Review OUTPUT.csv in the run before testing a write. Leave the schedule inactive until you have checked the intended spreadsheet and row counts.",
         "height": 480,
         "width": 520
       },
       "id": "sticky-overview-13",
-      "name": "Sticky Note \u2014 Overview",
+      "name": "Sticky Note — Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
@@ -19,12 +19,12 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## 1. Configure Sheet & Dataset\nDefines target Sheet URL, Apify dataset ID, and upsert primary key.",
+        "content": "## Configure Sheet & Dataset\n\nPaste the task ID. Leave sourceDatasetId empty to use the task’s saved source. Choose a stable text key such as sku or listingId. Store the tracked URL in its own column. Set the same key on incoming records and existing Sheet rows.",
         "height": 340,
         "width": 400
       },
       "id": "sticky-config-13",
-      "name": "Sticky Note \u2014 Config",
+      "name": "Sticky Note — Config",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
@@ -35,17 +35,28 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## 2. Sync & Upsert Rows\nRuns deterministic upsert under `?maxTotalChargeUsd=0.10`.",
+        "content": "## Check the result\n\nStart one capped Apify run. **Keep Sheets Run ID** returns the Console link. In the run’s OUTPUT, review rowsInserted and rowsUpdated. If no ID came back, check Apify Runs by task and start time before submitting again.",
         "height": 340,
-        "width": 260
+        "width": 445
       },
       "id": "sticky-run-13",
-      "name": "Sticky Note \u2014 Run",
+      "name": "Sticky Note — Run",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        610,
+        1120,
         100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "manual-sheets-upsert",
+      "name": "Try Sheets Sync",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        220,
+        475
       ]
     },
     {
@@ -73,15 +84,15 @@
         "assignments": {
           "assignments": [
             {
-              "id": "sheet-url",
-              "name": "spreadsheetUrlOrId",
-              "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit",
+              "id": "task-id",
+              "name": "apifyTaskId",
+              "value": "YOUR_APIFY_TASK_ID",
               "type": "string"
             },
             {
               "id": "dataset-id",
               "name": "sourceDatasetId",
-              "value": "YOUR_APIFY_DATASET_ID",
+              "value": "",
               "type": "string"
             },
             {
@@ -89,6 +100,12 @@
               "name": "primaryKeyColumn",
               "value": "id",
               "type": "string"
+            },
+            {
+              "id": "dry-run",
+              "name": "dryRun",
+              "value": true,
+              "type": "boolean"
             }
           ]
         }
@@ -104,39 +121,102 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "https://api.apify.com/v2/actors/structmint~google-sheets-dataset-sync/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ operationMode: 'export_service_account', spreadsheetUrlOrId: $json.spreadsheetUrlOrId, sheetName: 'Apify Data', writeMode: 'upsert', primaryKeyColumn: $json.primaryKeyColumn, sourceDatasetId: $json.sourceDatasetId, flattenNestedObjects: true, skipEmptyRows: true, googleServiceAccountJson: $env.GOOGLE_SERVICE_ACCOUNT_JSON }) }}",
+        "method": "GET",
+        "url": "https://api.apify.com/v2/actor-tasks?limit=1000",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "options": {
-          "timeout": 90000
+          "timeout": 15000,
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "offset",
+                    "value": "={{ $pageCount * 1000 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body?.data?.count || $response.body.data.offset + $response.body.data.count >= $response.body.data.total }}"
+            }
+          }
         }
       },
-      "id": "apify-sheets-sync",
-      "name": "Upsert Dataset to Google Sheets",
+      "id": "sheets-list-tasks",
+      "name": "List Apify Tasks",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
         680,
         300
       ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const config = $('Configure Sheet & Dataset').first().json;\nconst taskId = String(config.apifyTaskId ?? '').trim();\nif (!/^[A-Za-z0-9]+$/.test(taskId)) {\n  throw new Error('Enter the ID of your private Google Sheets Dataset Sync task.');\n}\nconst task = $input.all()\n  .flatMap(item => item.json.data?.items ?? [])\n  .find(candidate => candidate.id === taskId);\nif (!task || task.actId !== '5MJmk7ogV0xPkOkkd' || task.isPublic === true) {\n  throw new Error('Select a private Google Sheets Dataset Sync task from the connected Apify account.');\n}\nconst primaryKeyColumn = String(config.primaryKeyColumn ?? '').trim();\nif (!primaryKeyColumn) throw new Error('Enter the name of a stable key column.');\nif (typeof config.dryRun !== 'boolean') throw new Error('Choose a boolean dryRun value.');\n\nconst sourceDatasetId = String(config.sourceDatasetId ?? '').trim();\nconst actorInput = {\n  operationMode: 'export_service_account',\n  writeMode: 'upsert',\n  primaryKeyColumn,\n  dryRun: config.dryRun,\n};\nif (sourceDatasetId) {\n  actorInput.sourceDatasetId = sourceDatasetId;\n  actorInput.records = [];\n  actorInput.sourceUrl = '';\n}\nreturn [{ json: { taskId, actorInput, requestedAt: new Date().toISOString() } }];"
+      },
+      "id": "sheets-prepare-task-run",
+      "name": "Prepare Sheets Task Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.apify.com/v2/actor-tasks/' + $json.taskId + '/runs?waitForFinish=0&maxTotalChargeUsd=0.10&restartOnError=false' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.actorInput) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "apify-sheets-sync",
+      "name": "Start Sheets Task Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        300
+      ],
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = $('Prepare Sheets Task Run').first().json;\nconst run = $input.first().json.data;\nconst common = {\n  taskId: request.taskId,\n  requestedAt: request.requestedAt,\n  dryRun: request.actorInput.dryRun,\n};\nif (run?.actId !== '5MJmk7ogV0xPkOkkd' || run.actorTaskId !== request.taskId ||\n    typeof run.id !== 'string' || !/^[A-Za-z0-9]+$/.test(run.id)) {\n  return [{ json: {\n    ...common,\n    launchState: 'UNKNOWN',\n    actorRunsUrl: 'https://console.apify.com/actors/runs',\n    nextAction: 'Check Apify Runs by task and start time before submitting again.',\n  } }];\n}\nreturn [{ json: {\n  ...common,\n  runId: run.id,\n  runStatus: run.status,\n  runUrl: 'https://console.apify.com/view/runs/' + run.id,\n  summaryRecordUrl: 'https://api.apify.com/v2/actor-runs/' + run.id + '/key-value-store/records/OUTPUT',\n} }];"
+      },
+      "id": "sheets-run-receipt",
+      "name": "Keep Sheets Run ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        300
+      ]
     }
   ],
   "connections": {
+    "Try Sheets Sync": {
+      "main": [
+        [
+          {
+            "node": "Configure Sheet & Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Schedule Every 6 Hours": {
       "main": [
         [
@@ -152,7 +232,40 @@
       "main": [
         [
           {
-            "node": "Upsert Dataset to Google Sheets",
+            "node": "List Apify Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Apify Tasks": {
+      "main": [
+        [
+          {
+            "node": "Prepare Sheets Task Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Sheets Task Run": {
+      "main": [
+        [
+          {
+            "node": "Start Sheets Task Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Sheets Task Run": {
+      "main": [
+        [
+          {
+            "node": "Keep Sheets Run ID",
             "type": "main",
             "index": 0
           }
@@ -165,5 +278,6 @@
   },
   "meta": {
     "templateCredsSetupCompleted": false
-  }
+  },
+  "active": false
 }

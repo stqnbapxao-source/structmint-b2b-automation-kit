@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+const workflow = JSON.parse(readFileSync(new URL('../workflows/n8n/13-google-sheets-dataset-upsert-sync.json', import.meta.url)));
+const [, schedule, config, list, prepare, start, receipt] = workflow.nodes.filter(node => !node.type.endsWith('.stickyNote'));
+const taskId = 'PrivateSheetsTask';
+const actId = '5MJmk7ogV0xPkOkkd';
+const sampleConfig = { apifyTaskId: taskId, primaryKeyColumn: 'sku', dryRun: true };
+const privateTask = { id: taskId, actId, isPublic: false };
+
+/**
+ * Execute a Code node's exported source against supplied n8n inputs.
+ * @param {object} node n8n Code node.
+ * @param {object} input Root items and named n8n node result.
+ * @returns {object} First output JSON item.
+ * @throws {Error} If the workflow Code node rejects the input.
+ */
+function runCode(node, { items, upstream }) {
+  return JSON.parse(JSON.stringify(runInNewContext(`(() => { ${node.parameters.jsCode} })()`, {
+    $input: { all: () => items, first: () => items[0] },
+    $: () => ({ first: () => ({ json: upstream }) }),
+  })[0].json));
+}
+
+test('starts one capped task run for a checked private task without copying Google credentials', () => {
+  const entry = workflow.nodes.find(node => node.type.endsWith('.manualTrigger'));
+  assert.equal(workflow.active, false);
+  assert.equal(workflow.connections[entry.name].main[0][0].node, config.name);
+  assert.equal(workflow.connections[schedule.name].main[0][0].node, config.name);
+  assert.equal(config.parameters.assignments.assignments.find(item => item.name === 'dryRun').value, true);
+  assert.equal(list.parameters.url, 'https://api.apify.com/v2/actor-tasks?limit=1000');
+  assert.deepEqual(workflow.nodes.filter(node => node.parameters.method === 'POST'), [start]);
+  assert.equal(start.retryOnFail, false);
+  assert.equal(start.onError, 'continueRegularOutput');
+  assert.equal(list.parameters.genericAuthType, 'httpHeaderAuth');
+  assert.equal(start.parameters.genericAuthType, 'httpHeaderAuth');
+
+  const request = runCode(prepare, {
+    upstream: sampleConfig,
+    items: [{ json: { data: { items: [] } } }, { json: { data: { items: [privateTask] } } }],
+  });
+  assert.deepEqual(request.actorInput, {
+    operationMode: 'export_service_account', writeMode: 'upsert', primaryKeyColumn: 'sku', dryRun: true,
+  });
+  const expression = start.parameters.url.slice(3, -2);
+  const url = new URL(runInNewContext(expression, { $json: request }));
+  assert.equal(url.pathname, `/v2/actor-tasks/${taskId}/runs`);
+  assert.equal(url.searchParams.get('maxTotalChargeUsd'), '0.10');
+  assert.equal(url.searchParams.get('waitForFinish'), '0');
+  assert.equal(url.searchParams.get('restartOnError'), 'false');
+});
+
+test('checks the task and key before writing and clears inherited sources for a dataset override', () => {
+  const items = [{ json: { data: { items: [privateTask] } } }];
+  const request = runCode(prepare, {
+    upstream: { ...sampleConfig, sourceDatasetId: 'newDataset', dryRun: false },
+    items,
+  });
+  assert.equal(request.actorInput.dryRun, false);
+  assert.equal(request.actorInput.sourceDatasetId, 'newDataset');
+  assert.deepEqual(request.actorInput.records, []);
+  assert.equal(request.actorInput.sourceUrl, '');
+  for (const task of [{ ...privateTask, actId: 'wrongActor' }, { ...privateTask, isPublic: true }]) {
+    assert.throws(() => runCode(prepare, {
+      upstream: sampleConfig, items: [{ json: { data: { items: [task] } } }],
+    }), /private Google Sheets Dataset Sync task/);
+  }
+  assert.throws(() => runCode(prepare, { upstream: { ...sampleConfig, primaryKeyColumn: ' ' }, items }), /stable key column/);
+  assert.throws(() => runCode(prepare, { upstream: { ...sampleConfig, dryRun: 'false' }, items }), /boolean dryRun/);
+});
+
+test('retains a matching run receipt or asks for a run-history check before another write', () => {
+  const upstream = { taskId, requestedAt: '2026-12-08T20:00:00Z', actorInput: { dryRun: true } };
+  const confirmed = { id: 'SheetsRun', actId, actorTaskId: taskId, status: 'READY' };
+  const result = runCode(receipt, { upstream, items: [{ json: { data: confirmed } }] });
+  assert.equal(result.runUrl, 'https://console.apify.com/view/runs/SheetsRun');
+  assert.equal(result.dryRun, true);
+  for (const json of [{ error: 'timeout' }, { data: { ...confirmed, actorTaskId: 'DifferentTask' } }]) {
+    const unknown = runCode(receipt, { upstream, items: [{ json }] });
+    assert.equal(unknown.launchState, 'UNKNOWN');
+    assert.equal(unknown.runId, undefined);
+    assert.equal(unknown.actorRunsUrl, 'https://console.apify.com/actors/runs');
+  }
+});
+
+test('the documented URL key remains stable across runs while preserving resource parameters', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const example = readme.match(/```js\n(const source = new URL\(row.url\);[\s\S]+?stableUrlKey: source.href \};)\n```/);
+  assert.ok(example);
+  const urls = [
+    'https://example.com/item?id=7&variant=001&variant=002&utm_source=email#section',
+    'https://example.com/item?id=7&variant=001&variant=002&UTM_SOURCE=search&gclid=test#section',
+    'https://example.com/item?id=8&variant=001&variant=002&utm_source=email#section',
+  ];
+  const keys = urls.map(url => {
+    const prepared = runInNewContext(`${example[1]}\npreparedRow`, { URL, URLSearchParams, row: { url } });
+    assert.equal(prepared.url, url);
+    return prepared.stableUrlKey;
+  });
+  assert.equal(keys[0], 'https://example.com/item?id=7&variant=001&variant=002#section');
+  assert.equal(keys[1], keys[0]);
+  assert.notEqual(keys[2], keys[0]);
+});

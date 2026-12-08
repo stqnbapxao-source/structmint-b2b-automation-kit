@@ -391,7 +391,7 @@ Set a run charge limit after checking the episode duration with the [audio cost 
 - **n8n (Catalog CSV to Excel):** [`17-catalog-csv-to-excel-dedupe.json`](./workflows/n8n/17-catalog-csv-to-excel-dedupe.json) — connect a Header Auth credential and try the two-row SKU sample. For your own file, use `csvText` or `publicCsvUrl` in **Workbook Config**, and set `dedupeColumn` to the matching header. Download `OUTPUT.xlsx` from the last node's Binary tab. The JSON tab shows workbook rows and published Dataset items separately. [Estimate your batch](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#dedupe-cost) before changing the sample's $0.01 cap. Use an existing Apify run ID to recover its workbook without starting another run.
 
   When the same SKU has multiple photos, enter `sku` as `dedupeColumn` and `Image Src` as `additionalDedupeColumns`. For more matching columns, put each additional header on its own line. The Actor merges rows only when the values in all selected columns match after normalization. A catalog with two distinct image URLs and one repeat for SKU `00105` yields two workbook rows.
-- **n8n (Featured — Google Sheets Upsert Sync):** [`13-google-sheets-dataset-upsert-sync.json`](./workflows/n8n/13-google-sheets-dataset-upsert-sync.json) — **6-Hour Dataset -> Google Sheets Upsert** with Service Account RS256 OAuth2, nested JSON flattening & automatic 429 retry backoff.
+- **n8n Google Sheets Upsert:** [`13-google-sheets-dataset-upsert-sync.json`](./workflows/n8n/13-google-sheets-dataset-upsert-sync.json) syncs an Apify Dataset through a private saved task. Start with a [manual dry run and a stable key](#keep-the-same-google-sheets-row-across-syncs).
 - **n8n (Scanned PDF & Receipt OCR):** [`14-scanned-pdf-ocr-markdown-extract.json`](./workflows/n8n/14-scanned-pdf-ocr-markdown-extract.json) — select the same Header Auth credential in the three HTTP nodes and try the three-page scan with a $0.10 charge cap. The workflow returns Markdown and RAG Dataset rows with an Apify run link. Download the combined `OUTPUT.md` from the same run's key-value store. If waiting or reading fails, enter the run ID in **Manual Recovery Config** to read the existing result. [OCR benchmark](https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark).
 - **n8n (Featured — AI Image Upscaler 2x/4x):** [`15-ai-image-upscaler-2x-4x-batch.json`](./workflows/n8n/15-ai-image-upscaler-2x-4x-batch.json) — **Real-ESRGAN ONNX Batch Upscaler** with RGBA alpha preservation & WebP/ZIP export (`$0.008/image`).
 - **n8n (Featured — Core Web Vitals Watch):** [`16-pagespeed-lighthouse-cwv-regression-watch.json`](./workflows/n8n/16-pagespeed-lighthouse-cwv-regression-watch.json) — **Weekly Google Lighthouse & CWV Regression Watch** alerting only when Performance regresses.
@@ -453,6 +453,29 @@ Keep the Apify run URL and open **Storage → Key-value store → OUTPUT** for t
 | The later edition has `reportDiff.hasPreviousBaseline: false` or `reportDiff.diffGated: true` | Check the earlier edition, the reported reason and any unreadable pages. Review the source or [try the OCR sample for a scanned PDF](https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr). |
 
 When switching an existing comparison to n8n or Make, set `watchNamespace` to the `watchStateKey` in the last verified `OUTPUT`. Preserve the series setting and table layout. Use `matchBaselineAcrossSeries: true` when successive editions use different URLs. Stop the previous launch schedule and let its active runs finish before starting the replacement. [n8n Watch template](./workflows/n8n/09-pdf-structured-tables-change-watch.json) · [Make Watch template and recovery](./workflows/make/README.md#pdf-table-changes).
+
+### Keep the same Google Sheets row across syncs
+
+1. Save a private [Google Sheets Dataset Sync task](https://apify.com/structmint/google-sheets-dataset-sync) in Apify with your source Dataset, target spreadsheet and tab. Set **Export via Service Account** and enter the key in the Actor's **Google Service Account JSON** secret field. The service account needs write access to that spreadsheet. [Apify task setup](https://docs.apify.com/actors/running/tasks) · [Secret input](https://docs.apify.com/actors/development/actor-definition/input-schema/secret-input).
+2. Import [Google Sheets Upsert Sync](./workflows/n8n/13-google-sheets-dataset-upsert-sync.json). Select the same [Header Auth credential](https://docs.n8n.io/integrations/builtin/credentials/httprequest/#header-auth) in both HTTP nodes with header `Authorization: Bearer <your Apify token>`. In **Configure Sheet & Dataset**, enter the task ID and the exact key column. Leave the Dataset field empty to use the task's source, or enter the ID for the current batch.
+3. Run **Try Sheets Sync** with `dryRun: true`. Open the saved run URL and check `OUTPUT.csv` for the intended columns and key values. The preview checks the source without writing to Google Sheets. When ready, use `dryRun: false` on a test tab. In that run's `OUTPUT`, check `rowsInserted`, `rowsUpdated`, and `rowsSkippedUnchanged`. The Actor cap is $0.10 per run. If a launch result is unknown, check [Apify Runs](https://console.apify.com/actors/runs) by task and start time before trying again.
+4. If replacing a scheduled sync, turn off the previous trigger and let its active run finish before activating the new one. Use the same task and key when you intend to update the existing worksheet.
+
+For example, keep `sku` such as `001` in a text column and use it as `primaryKeyColumn` in both batches. The `url` cell can change from `https://example.com/item?id=7&utm_source=email` to `https://example.com/item?id=7&utm_source=search` while Sheets updates the same SKU row. Check for blank or repeated key values in both the source and the existing tab before switching keys. Backfill verified keys in the existing tab or test on a separate tab first.
+
+If a URL is your only identifier, generate a separate `stableUrlKey` for incoming records and existing Sheet rows. This JavaScript example removes common tracking fields and preserves the other query pairs, including resource IDs and repeated parameters. Use the original `url` column for the link.
+
+```js
+const source = new URL(row.url);
+const stableQuery = source.search.slice(1).split('&').filter(pair => {
+  const [name = ''] = new URLSearchParams(pair).keys();
+  return !/^utm_/i.test(name) && !/^(gclid|fbclid)$/i.test(name);
+});
+source.search = stableQuery.join('&');
+const preparedRow = { ...row, stableUrlKey: source.href };
+```
+
+Use `stableUrlKey` as `primaryKeyColumn`. Dataset Merger's `normalizeUrls` groups matching URLs within one input batch and the surviving row keeps its original URL.
 
 ### Match a PDF table row to a Google Sheets reference
 
