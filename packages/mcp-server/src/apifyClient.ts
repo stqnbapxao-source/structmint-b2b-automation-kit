@@ -73,8 +73,25 @@ export interface ApifyActorRunnerOptions {
 	serverVersion?: string;
 }
 
+/** Upstream HTTP error with a sanitized response message. */
+class ApifyHttpError extends Error {
+	/**
+	 * Creates an error for a failed Apify request.
+	 * @param status Apify HTTP response code.
+	 * @param message Sanitized response preview.
+	 */
+	constructor(readonly status: number, message: string) {
+		super(message);
+	}
+}
+
+const REQUEST_TIMEOUT_MS = 10_000;
+const STATUS_WAIT_SECONDS = 25;
+const ACTIVE_RUN_STATUSES = new Set(["READY", "RUNNING", "TIMING-OUT", "ABORTING"]);
+const FAILED_RUN_STATUSES = new Set(["FAILED", "TIMED-OUT", "ABORTED"]);
+
 /**
- * Stateless HTTP runner invoking StructMint Apify Actors via `/run-sync-get-dataset-items`.
+ * Stateless HTTP runner that launches once and reads the result by run ID.
  * Never throws during construction when `APIFY_TOKEN` is unset so MCP inspection always succeeds.
  */
 export class ApifyActorRunner {
@@ -108,97 +125,119 @@ export class ApifyActorRunner {
 	}
 
 	/**
-	 * Builds the synchronous Apify REST API v2 execution URL with `?maxTotalChargeUsd=...`.
-	 * @param actorSlug StructMint Actor slug (without `structmint~` prefix).
-	 * @param maxTotalChargeUsd Positive USD spend cap enforced by Apify.
-	 * @returns Fully qualified Apify REST API URL.
+	 * Launches one Actor run and reads its result without resubmitting the input.
+	 * @param call Validated Actor input and spend cap.
+	 * @returns The run ID, status and any completed dataset items.
+	 * @throws {MissingApifyTokenError} If the caller supplied no token.
+	 * @throws {ApifyApiRequestError} If Apify did not return a usable launch receipt.
 	 */
-	public buildRunSyncUrl(
-		actorSlug: StructMintMcpActorSlug,
-		maxTotalChargeUsd: number,
-	): string {
-		const actorId = encodeURIComponent(`structmint~${actorSlug}`);
-		const params = new URLSearchParams({
-			maxTotalChargeUsd: String(maxTotalChargeUsd),
-		});
-		return `${this.baseUrl}/v2/acts/${actorId}/run-sync-get-dataset-items?${params.toString()}`;
-	}
-
-	/**
-	 * Executes a validated StructMint Actor call synchronously and returns its dataset items.
-	 * @param call Validated Actor invocation payload produced by `StructMintToolRegistry`.
-	 * @returns Structured dataset items and run metadata.
-	 * @throws {MissingApifyTokenError} when `APIFY_TOKEN` is not configured.
-	 * @throws {ApifyApiRequestError} on HTTP errors, invalid JSON, or network timeouts.
-	 */
-	public async runSync(call: PreparedActorCall): Promise<ApifyRunResult> {
+	public async run(call: PreparedActorCall): Promise<ApifyRunResult> {
 		const token = this.resolveToken();
 		if (!token) {
-			throw new MissingApifyTokenError(
-				call.toolName,
+			throw new MissingApifyTokenError(call.toolName, call.actorSlug, call.actorUrl, call.maxTotalChargeUsd);
+		}
+
+		const actorId = encodeURIComponent(`structmint~${call.actorSlug}`);
+		const actorPath = `/v2/acts/${actorId}`;
+		const query = new URLSearchParams({ maxTotalChargeUsd: String(call.maxTotalChargeUsd), waitForFinish: "0" });
+		let runId: string;
+		let status: string;
+		try {
+			const receipt = await this.requestJson<{ data?: { id?: unknown; status?: unknown } }>(
+				`${actorPath}/runs?${query}`, token, REQUEST_TIMEOUT_MS, call.actorInput,
+			);
+			const { id, status: initialStatus } = receipt?.data ?? {};
+			if (typeof id !== "string" || !/^[A-Za-z0-9]+$/.test(id) || typeof initialStatus !== "string" || !initialStatus) {
+				throw new Error("Apify did not return a complete launch receipt.");
+			}
+			runId = id;
+			status = initialStatus;
+		} catch (error) {
+			const detail = this.redactToken(error instanceof Error ? error.message : String(error), token);
+			throw new ApifyApiRequestError(
 				call.actorSlug,
-				call.actorUrl,
-				call.maxTotalChargeUsd,
+				error instanceof ApifyHttpError ? error.status : 0,
+				`Could not confirm the launch of structmint/${call.actorSlug}. ${detail} Check https://console.apify.com/actors/${actorId}/runs before retrying.`,
 			);
 		}
 
-		const requestUrl = this.buildRunSyncUrl(
-			call.actorSlug,
-			call.maxTotalChargeUsd,
-		);
-
-		let response: Response;
+		const runPath = `/v2/actor-runs/${runId}`;
+		const datasetPath = `${runPath}/dataset/items`;
+		let items: unknown[] = [];
+		let readError: string | undefined;
 		try {
-			response = await this.fetchImpl(requestUrl, {
-				method: "POST",
+			if (ACTIVE_RUN_STATUSES.has(status)) {
+				const waitSeconds = Math.min(STATUS_WAIT_SECONDS, Math.floor(call.timeoutMs / 1000));
+				const latest = await this.requestJson<{ data?: { id?: unknown; status?: unknown } }>(
+					`${runPath}?waitForFinish=${waitSeconds}`, token, (waitSeconds + 5) * 1000,
+				);
+				if (latest?.data?.id !== runId || typeof latest.data.status !== "string" || !latest.data.status) {
+					throw new Error("Apify did not return the status of the existing run.");
+				}
+				status = latest.data.status;
+			}
+			if (status === "SUCCEEDED") {
+				const dataset = await this.requestJson<unknown>(datasetPath, token, REQUEST_TIMEOUT_MS);
+				if (!Array.isArray(dataset)) throw new Error("Apify did not return a dataset item array.");
+				items = dataset;
+			}
+		} catch (error) {
+			readError = this.redactToken(error instanceof Error ? error.message : String(error), token);
+		}
+
+		let outputState: ApifyRunResult["outputState"] = "STATUS_UNAVAILABLE";
+		if (status === "SUCCEEDED") outputState = readError ? "RESULT_UNAVAILABLE" : "COMPLETE";
+		else if (FAILED_RUN_STATUSES.has(status)) outputState = "FAILED";
+		else if (ACTIVE_RUN_STATUSES.has(status) && !readError) outputState = "PENDING";
+
+		return {
+			actorSlug: call.actorSlug,
+			runId,
+			runUrl: `https://console.apify.com/view/runs/${runId}`,
+			datasetItemsUrl: `${this.baseUrl}${datasetPath}`,
+			status,
+			outputState,
+			...(readError ? { readError } : {}),
+			maxTotalChargeUsd: call.maxTotalChargeUsd,
+			itemCount: items.length,
+			items,
+		};
+	}
+
+	/**
+	 * Sends one Apify REST request with a bounded time to receive its JSON body.
+	 * @param path Relative path on the configured Apify API origin.
+	 * @param token Caller token used only in the authorization header.
+	 * @param timeoutMs Timeout in milliseconds.
+	 * @param input Optional Actor input. Supplying it selects POST.
+	 * @returns Apify's decoded response.
+	 * @throws {ApifyHttpError} If Apify returns a non-2xx HTTP status.
+	 * @throws {Error} If the request fails or its body is invalid JSON.
+	 */
+	private async requestJson<T>(path: string, token: string, timeoutMs: number, input?: Record<string, unknown>): Promise<T> {
+		try {
+			const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+				method: input === undefined ? "GET" : "POST",
 				headers: {
 					Authorization: `Bearer ${token}`,
 					"Content-Type": "application/json",
 					Accept: "application/json",
 					"User-Agent": `structmint-mcp-server/${this.serverVersion}`,
 				},
-				body: JSON.stringify(call.actorInput),
-				signal: AbortSignal.timeout(call.timeoutMs),
+				body: input === undefined ? undefined : JSON.stringify(input),
+				redirect: "manual",
+				signal: AbortSignal.timeout(timeoutMs),
 			});
+			if (!response.ok) {
+				const detail = this.redactToken(await response.text(), token).slice(0, 400).trim();
+				throw new ApifyHttpError(response.status, `Apify API error (${response.status}): ${detail || response.statusText}`);
+			}
+			return await response.json() as T;
 		} catch (error) {
-			const reason = error instanceof Error ? error.message : String(error);
-			throw new ApifyApiRequestError(
-				call.actorSlug,
-				0,
-				`Network or timeout error calling structmint/${call.actorSlug} (cap $${call.maxTotalChargeUsd}): ${this.redactToken(reason, token)}`,
-			);
+			if (error instanceof ApifyHttpError) throw error;
+			const detail = this.redactToken(error instanceof Error ? error.message : String(error), token);
+			throw new Error(detail, { cause: error });
 		}
-
-		const rawText = await response.text();
-		if (!response.ok) {
-			const snippet = this.redactToken(rawText.slice(0, 400).trim(), token);
-			const hint = this.buildStatusHint(response.status, call);
-			throw new ApifyApiRequestError(
-				call.actorSlug,
-				response.status,
-				`Apify API error (${response.status}) for structmint/${call.actorSlug}: ${snippet || response.statusText}.${hint ? ` ${hint}` : ""}`,
-			);
-		}
-
-		let parsed: unknown;
-		try {
-			parsed = rawText.trim().length > 0 ? JSON.parse(rawText) : [];
-		} catch {
-			throw new ApifyApiRequestError(
-				call.actorSlug,
-				response.status,
-				`Apify returned non-JSON response for structmint/${call.actorSlug}.`,
-			);
-		}
-
-		const items = Array.isArray(parsed) ? parsed : [parsed];
-		return {
-			actorSlug: call.actorSlug,
-			requestUrl,
-			maxTotalChargeUsd: call.maxTotalChargeUsd,
-			itemCount: items.length,
-			items,
-		};
 	}
 
 	/**
@@ -214,25 +253,4 @@ export class ApifyActorRunner {
 		return text.split(token).join("[REDACTED_TOKEN]");
 	}
 
-	/**
-	 * Produces concise troubleshooting guidance for common HTTP status codes.
-	 * @param status HTTP status code returned by Apify.
-	 * @param call Active Actor call context.
-	 * @returns Guidance string or empty string.
-	 */
-	private buildStatusHint(status: number, call: PreparedActorCall): string {
-		if (status === 401 || status === 403) {
-			return "Verify that APIFY_TOKEN is valid and active at https://console.apify.com/settings/integrations.";
-		}
-		if (status === 402) {
-			return `Your Apify account usage limit or maxTotalChargeUsd=${call.maxTotalChargeUsd} cap was reached.`;
-		}
-		if (status === 404) {
-			return `Actor structmint/${call.actorSlug} was not found or is not yet publicly available (${call.actorUrl}).`;
-		}
-		if (status === 408 || status === 504) {
-			return "The synchronous run timed out; try reducing batch size (e.g. maxFiles/maxPagesPerPdf/maxEpisodesPerFeed/maxImages/maxUrls).";
-		}
-		return "";
-	}
 }

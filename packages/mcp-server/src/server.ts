@@ -14,6 +14,7 @@ import {
 	ToolInputValidationError,
 	getActorStoreUrl,
 } from "./tools.js";
+import type { ApifyRunResult } from "./types.js";
 import { SERVER_VERSION } from "./version.js";
 
 /** Package name reported during MCP `initialize`. */
@@ -128,15 +129,10 @@ export class StructMintMcpServer {
 
 		try {
 			const prepared = this.registry.validateAndPrepareCall(toolName, rawArgs);
-			const result = await this.runner.runSync(prepared);
-			const payloadText = this.formatSuccessPayload(
-				spec.name,
-				result.actorSlug,
-				result.maxTotalChargeUsd,
-				result.items,
-			);
+			const result = await this.runner.run(prepared);
 			return {
-				content: [{ type: "text", text: payloadText }],
+				...(result.outputState === "FAILED" ? { isError: true } : {}),
+				content: [{ type: "text", text: this.formatRunPayload(spec.name, result) }],
 			};
 		} catch (error) {
 			if (
@@ -181,38 +177,29 @@ export class StructMintMcpServer {
 	}
 
 	/**
-	 * Serializes Apify Actor output safely for MCP text responses with size bounding.
+	 * Serializes Apify Actor output and retains its receipt even for truncated responses.
 	 * @param toolName Executed MCP tool name.
-	 * @param actorSlug Executed StructMint Actor slug.
-	 * @param maxTotalChargeUsd Applied Apify spend cap in USD.
-	 * @param items Dataset items returned by Apify.
+	 * @param result Status and data for the launched run.
 	 * @returns Formatted JSON string.
 	 */
-	private formatSuccessPayload(
-		toolName: string,
-		actorSlug: string,
-		maxTotalChargeUsd: number,
-		items: unknown[],
-	): string {
-		const envelope = {
+	private formatRunPayload(toolName: string, result: ApifyRunResult): string {
+		const { actorSlug, items, ...receipt } = result;
+		const metadata = {
 			tool: toolName,
 			actor: `structmint/${actorSlug}`,
-			maxTotalChargeUsd,
-			itemCount: items.length,
-			items,
+			...receipt,
+			...(result.outputState !== "COMPLETE" ? { nextAction: "Open this run in Apify Console to check its status and output before starting another." } : {}),
 		};
-		const serialized = JSON.stringify(envelope, null, 2);
+		const serialized = JSON.stringify({ ...metadata, items }, null, 2);
 		if (serialized.length <= MAX_RESPONSE_CHARS) {
 			return serialized;
 		}
 		return JSON.stringify(
 			{
-				tool: toolName,
-				actor: `structmint/${actorSlug}`,
-				maxTotalChargeUsd,
-				itemCount: items.length,
+				...metadata,
 				truncated: true,
 				note: `Output exceeded ${MAX_RESPONSE_CHARS} characters; showing a safe prefix.`,
+				nextAction: "Download the full dataset from the existing run.",
 				preview: serialized.slice(0, MAX_RESPONSE_CHARS),
 			},
 			null,

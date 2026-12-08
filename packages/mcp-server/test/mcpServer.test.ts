@@ -406,7 +406,7 @@ test("Bulk Media maps the validated MCP URL list to the Actor's object array", (
 	assert.equal(maxTotalChargeUsd, 0.01);
 });
 
-test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer auth (mocked fetch)", async () => {
+test("ApifyActorRunner starts each Actor once, preserves its cap, and reads the returned run", async () => {
 	const recordedRequests: Array<{
 		url: string;
 		method: string;
@@ -422,10 +422,11 @@ test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer aut
 			authHeader: headers.get("authorization"),
 			body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>,
 		});
-		return new Response(JSON.stringify([{ ok: true, rows: 2 }]), {
-			status: 200,
-			headers: { "content-type": "application/json" },
-		});
+		if (init?.method === "POST") {
+			return Response.json({ data: { id: "FixtureRun", status: "READY" } }, { status: 201 });
+		}
+		if (new URL(String(input)).pathname.endsWith("/dataset/items")) return Response.json([{ ok: true, rows: 2 }]);
+		return Response.json({ data: { id: "FixtureRun", status: "SUCCEEDED" } });
 	};
 
 	const dummyToken = ["apify", "test", "dummy", "token", "12345"].join("_");
@@ -440,25 +441,25 @@ test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer aut
 			name: "structmint_bulk_media_download",
 			args: { urls: ["https://example.com/a.png"], imageFormat: "webp" },
 			expectedUrl:
-				"https://api.apify.com/v2/acts/structmint~bulk-file-media-downloader/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
+				"https://api.apify.com/v2/acts/structmint~bulk-file-media-downloader/runs?maxTotalChargeUsd=0.25&waitForFinish=0",
 		},
 		{
 			name: "structmint_dedupe_merge_dataset",
 			args: { records: [{ email: "ops@example.com" }], exportFormat: "both", maxTotalChargeUsd: 0.4 },
 			expectedUrl:
-				"https://api.apify.com/v2/acts/structmint~dataset-lead-dedupe-normalizer/run-sync-get-dataset-items?maxTotalChargeUsd=0.4",
+				"https://api.apify.com/v2/acts/structmint~dataset-lead-dedupe-normalizer/runs?maxTotalChargeUsd=0.4&waitForFinish=0",
 		},
 		{
 			name: "structmint_transcribe_audio_podcast",
 			args: { mediaUrls: ["https://example.com/clip.mp3"], modelSize: "base" },
 			expectedUrl:
-				"https://api.apify.com/v2/acts/structmint~audio-podcast-transcriber/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
+				"https://api.apify.com/v2/acts/structmint~audio-podcast-transcriber/runs?maxTotalChargeUsd=0.25&waitForFinish=0",
 		},
 		{
 			name: "structmint_extract_diff_pdf_tables",
 			args: { pdfUrls: ["https://example.com/fees.pdf"], tableStrategy: "auto" },
 			expectedUrl:
-				"https://api.apify.com/v2/acts/structmint~pdf-structured-tables-watch/run-sync-get-dataset-items?maxTotalChargeUsd=0.15",
+				"https://api.apify.com/v2/acts/structmint~pdf-structured-tables-watch/runs?maxTotalChargeUsd=0.15&waitForFinish=0",
 		},
 		{
 			name: "structmint_sync_google_sheets",
@@ -471,7 +472,7 @@ test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer aut
 				serviceAccountJson: '{"client_email":"bot@example.iam.gserviceaccount.com","private_key":"dummy"}',
 			},
 			expectedUrl:
-				"https://api.apify.com/v2/acts/structmint~google-sheets-dataset-sync/run-sync-get-dataset-items?maxTotalChargeUsd=0.15",
+				"https://api.apify.com/v2/acts/structmint~google-sheets-dataset-sync/runs?maxTotalChargeUsd=0.15&waitForFinish=0",
 		},
 		{
 			name: "structmint_pdf_image_ocr_text_extractor",
@@ -482,7 +483,7 @@ test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer aut
 				maxTotalChargeUsd: 0.3,
 			},
 			expectedUrl:
-				"https://api.apify.com/v2/acts/structmint~pdf-image-ocr-text-extractor/run-sync-get-dataset-items?maxTotalChargeUsd=0.3",
+				"https://api.apify.com/v2/acts/structmint~pdf-image-ocr-text-extractor/runs?maxTotalChargeUsd=0.3&waitForFinish=0",
 		},
 		{
 			name: "structmint_ai_image_upscaler_2x_4x",
@@ -493,7 +494,7 @@ test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer aut
 				outputFormat: "webp",
 			},
 			expectedUrl:
-				"https://api.apify.com/v2/acts/structmint~ai-image-upscaler-2x-4x-batch/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
+				"https://api.apify.com/v2/acts/structmint~ai-image-upscaler-2x-4x-batch/runs?maxTotalChargeUsd=0.25&waitForFinish=0",
 		},
 		{
 			name: "structmint_pagespeed_lighthouse_cwv_auditor",
@@ -504,7 +505,7 @@ test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer aut
 				exportCsv: true,
 			},
 			expectedUrl:
-				"https://api.apify.com/v2/acts/structmint~pagespeed-lighthouse-cwv-auditor/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
+				"https://api.apify.com/v2/acts/structmint~pagespeed-lighthouse-cwv-auditor/runs?maxTotalChargeUsd=0.25&waitForFinish=0",
 		},
 	];
 
@@ -514,20 +515,21 @@ test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer aut
 		const parsed = JSON.parse(response.content[0].text) as {
 			tool: string;
 			itemCount: number;
+			runId: string;
+			outputState: string;
 		};
 		assert.equal(parsed.tool, entry.name);
 		assert.equal(parsed.itemCount, 1);
+		assert.equal(parsed.runId, "FixtureRun");
+		assert.equal(parsed.outputState, "COMPLETE");
 	}
 
-	assert.equal(recordedRequests.length, 8);
-	for (let i = 0; i < calls.length; i++) {
-		assert.equal(recordedRequests[i].url, calls[i].expectedUrl);
-		assert.equal(recordedRequests[i].method, "POST");
-		assert.equal(
-			recordedRequests[i].authHeader,
-			`Bearer ${dummyToken}`,
-		);
-	}
+	assert.deepEqual(recordedRequests.map(({ url, method }) => [method, url]), calls.flatMap(({ expectedUrl }) => [
+		["POST", expectedUrl],
+		["GET", "https://api.apify.com/v2/actor-runs/FixtureRun?waitForFinish=25"],
+		["GET", "https://api.apify.com/v2/actor-runs/FixtureRun/dataset/items"],
+	]));
+	assert.ok(recordedRequests.every(request => request.authHeader === `Bearer ${dummyToken}`));
 });
 
 test("ApifyActorRunner redacts tokens from upstream API errors and never crashes", async () => {
@@ -550,4 +552,51 @@ test("ApifyActorRunner redacts tokens from upstream API errors and never crashes
 	assert.match(text, /Apify API error \(401\)/);
 	assert.doesNotMatch(text, new RegExp(fakeSecret));
 	assert.match(text, /\[REDACTED_TOKEN\]/);
+});
+
+test("long or unreadable MCP audio runs retain the same receipt with a single launch", async () => {
+	const scenarios = [
+		{ status: "RUNNING", expected: "PENDING", methods: ["POST", "GET"] },
+		{ status: "SUCCEEDED", expected: "RESULT_UNAVAILABLE", methods: ["POST", "GET", "GET"] },
+		{ status: "WRONG_RUN", expected: "STATUS_UNAVAILABLE", methods: ["POST", "GET"] },
+		{ status: "TIMED-OUT", expected: "FAILED", methods: ["POST", "GET"] },
+	];
+	for (const scenario of scenarios) {
+		const methods: string[] = [];
+		const runner = new ApifyActorRunner({
+			env: { APIFY_TOKEN: "local-mock-value" },
+			fetchImpl: async (input, init) => {
+				methods.push(init?.method ?? "GET");
+				if (init?.method === "POST") return Response.json({ data: { id: "LongAudio", status: "RUNNING" } });
+				if (String(input).endsWith("/dataset/items")) return new Response("Bad response local-mock-value", { status: 503 });
+				return Response.json({ data: { id: scenario.status === "WRONG_RUN" ? "AnotherRun" : "LongAudio", status: scenario.status } });
+			},
+		});
+		const server = new StructMintMcpServer({ runner });
+		const result = await server.handleToolCall("structmint_transcribe_audio_podcast", { mediaUrls: ["https://example.com/episode.mp3"] });
+		assert.equal(result.isError === true, scenario.expected === "FAILED");
+		const payload = JSON.parse(result.content[0].text);
+		assert.equal(payload.runId, "LongAudio");
+		assert.equal(payload.runUrl, "https://console.apify.com/view/runs/LongAudio");
+		assert.equal(payload.outputState, scenario.expected);
+		assert.match(payload.nextAction, /this run in Apify Console/);
+		assert.doesNotMatch(result.content[0].text, /local-mock-value/);
+		assert.deepEqual(methods, scenario.methods);
+	}
+});
+
+test("a lost launch receipt points to run history without resubmitting", async () => {
+	const methods: string[] = [];
+	const runner = new ApifyActorRunner({
+		env: { APIFY_TOKEN: "local-mock-value" },
+		fetchImpl: async (_input, init) => {
+			methods.push(init?.method ?? "GET");
+			throw new Error("Connection closed after POST");
+		},
+	});
+	const server = new StructMintMcpServer({ runner });
+	const result = await server.handleToolCall("structmint_transcribe_audio_podcast", { mediaUrls: ["https://example.com/episode.mp3"] });
+	assert.equal(result.isError, true);
+	assert.match(result.content[0].text, /audio-podcast-transcriber\/runs before retrying/);
+	assert.deepEqual(methods, ["POST"]);
 });

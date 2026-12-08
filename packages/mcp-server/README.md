@@ -1,6 +1,6 @@
 # `@structmint/mcp-server` (Stdio MCP Server for StructMint on Apify)
 
-MIT open-source Model Context Protocol (`stdio`) server (`v1.1.0`) exposing **all 8 flagship StructMint Apify Actors** to **Claude Desktop**, **Cursor**, **VS Code**, and the **Glama MCP Inspector** with built-in `?maxTotalChargeUsd` spend protection.
+MIT open-source Model Context Protocol (`stdio`) server exposing **all 8 flagship StructMint Apify Actors** to **Claude Desktop**, **Cursor**, **VS Code**, and the **Glama MCP Inspector** with built-in `?maxTotalChargeUsd` spend protection.
 
 ## Exposed Tools (8 Flagship StructMint Actors)
 
@@ -24,6 +24,10 @@ npm test
 ```
 
 Running the server without `APIFY_TOKEN` cleanly serves `initialize` and `tools/list` with zero stderr output (for automated inspection such as Glama MCP Inspector) and returns actionable setup guidance on `tools/call`.
+
+## Read the result of a longer run
+
+Each tool call starts one Actor run and returns its `runId` and `runUrl`. When `outputState` is `COMPLETE`, read `items` in the response. When it is `PENDING`, open `runUrl` and wait for that run. For `STATUS_UNAVAILABLE` or `RESULT_UNAVAILABLE`, use the same link to check or download its output. If the launch response itself was lost, check the Actor’s recent runs before submitting another call. The request uses your `maxTotalChargeUsd` limit for that launch.
 
 ## Docker Usage
 

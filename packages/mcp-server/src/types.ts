@@ -72,11 +72,16 @@ export type FetchLike = (
 ) => Promise<Response>;
 
 /**
- * Structured output returned by `ApifyActorRunner.runSync`.
+ * Structured output and receipt returned by the stdio Actor runner.
  */
 export interface ApifyRunResult {
 	actorSlug: StructMintMcpActorSlug;
-	requestUrl: string;
+	runId: string;
+	runUrl: string;
+	datasetItemsUrl: string;
+	status: string;
+	outputState: "PENDING" | "COMPLETE" | "FAILED" | "STATUS_UNAVAILABLE" | "RESULT_UNAVAILABLE";
+	readError?: string;
 	maxTotalChargeUsd: number;
 	itemCount: number;
 	items: unknown[];
