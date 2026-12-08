@@ -1,0 +1,9 @@
+Page,Table,Row key,Column,Previous value,Current value
+1,1,Starter,Overage Rate,$0.0040 / unit,$0.0045 / unit
+1,1,Growth,SLA Uptime,99.9%,99.95%
+1,1,Business,Overage Rate,$0.0025 / unit,$0.0024 / unit
+1,1,Business,SLA Uptime,99.95%,99.99%
+2,2,US-East,Latency Target,120 ms,110 ms
+2,2,EU-Central,Retention Days,180,365
+2,2,AP-Southeast,Latency Target,160 ms,150 ms
+2,2,AP-Southeast,Audit Log,Optional,Included

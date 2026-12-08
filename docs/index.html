@@ -326,6 +326,9 @@
         <li><strong>PDF table</strong> &middot; Four rows from page 1 of the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf">sample fee schedule</a>.
           <a href="./sample-outputs/pdf-fee-schedule-table.csv" download>Download sample table CSV</a>
         </li>
+        <li id="pdf-report-diff-sample"><strong>PDF edition comparison</strong> &middot; The local comparison of the synthetic <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/samples/public-cloud-fee-schedule-q4-2026.pdf">Q4 2026</a> and <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/samples/public-cloud-fee-schedule-q1-2027.pdf">Q1 2027</a> fee schedules found eight changed cells, one row added and one removed.
+          <a href="./sample-outputs/pdf-fee-schedule-cell-changes.csv" download>Download before-and-after cells</a>. For literal values on public reports, enable cell-value storage in the <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/09-pdf-structured-tables-change-watch.json">n8n template</a> and seed a fresh baseline.
+        </li>
       </ul>
       <p>For larger examples, download the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/bulk-media-50-webp-archive.zip">50-image WebP ZIP</a>, the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/dedupe-10k-output.xlsx">7,200-row Excel workbook</a>, or the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/audio-59m-transcript.vtt">59-minute LibriVox captions (WebVTT)</a>.</p>
       <h3 id="request-a-sample">Request a free sample run</h3>
@@ -788,6 +791,7 @@
           </div>
           <div class="card-links">
             <a href="https://apify.com/structmint/pdf-structured-tables-watch">Run on Apify &rarr;</a>
+            <a href="#pdf-report-diff-sample">Preview an edition comparison &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/09-pdf-structured-tables-change-watch.json">Import the n8n workflow &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/1">Benchmark Issue #1</a>
           </div>

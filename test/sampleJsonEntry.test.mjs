@@ -32,6 +32,13 @@ test('each valid sample input points to its Actor form and retains the intended 
   const [headers, ...tableRows] = pdfCsv.trimEnd().split('\n');
   assert.equal(headers, 'Tier,Included Credits,Overage Rate,SLA Uptime');
   assert.equal(tableRows.length, 4);
+  assert.match(html, /id="pdf-report-diff-sample"/);
+  assert.match(html, /href="\.\/sample-outputs\/pdf-fee-schedule-cell-changes\.csv" download/);
+  const diffCsv = readFileSync(new URL('../docs/sample-outputs/pdf-fee-schedule-cell-changes.csv', import.meta.url), 'utf8');
+  const [diffHeader, ...changedCells] = diffCsv.trimEnd().split('\n');
+  assert.equal(diffHeader, 'Page,Table,Row key,Column,Previous value,Current value');
+  assert.equal(changedCells.length, 8);
+  assert.equal(changedCells[0], '1,1,Starter,Overage Rate,$0.0040 / unit,$0.0045 / unit');
   const forms = [...section.matchAll(/href="(https:\/\/console\.apify\.com\/actors\/[^"]+)"/g)].map(([, link]) => new URL(link));
   assert.deepEqual(forms.map(url => url.pathname), ['/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI', '/actors/DCkQiVeERzDAvz1VC']);
   assert.ok(forms.every(url => url.pathname.endsWith(`/${url.searchParams.get('addFromActorId')}`)));
