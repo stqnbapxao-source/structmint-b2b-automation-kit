@@ -440,6 +440,18 @@ Use [PDF Table Watch](https://apify.com/structmint/pdf-structured-tables-watch) 
 
 In the Dataset item, expect one table on `pageNumber: 1`, with `Code` equal to `001` and `Fee` equal to `12.50`. `scannedPagesDetected` should be `[2]`. These expected values were checked using the local Actor service. In Watch runs, raster pages can still gate removals when the extraction cannot support a comparison.
 
+### Check a PDF Watch result
+
+Keep the Apify run URL and open **Storage → Key-value store → OUTPUT** for that run. Its processing status and document counts explain what happened before you read the Dataset or repeat the request. [Apify run file API](https://docs.apify.com/api/v2/actor-run-key-value-store-record-get).
+
+| What you see | What to check |
+| --- | --- |
+| `status: SUCCEEDED`, `documentsFailed: 0`, and `documentsUnchanged` accounts for the whole batch | The reports were unchanged. With `onlyChanged: true`, the Dataset can be empty. |
+| `status: COMPLETED_WITH_ERRORS` or `NO_INPUT_URLS` | Inspect `errors`, `notes` and the original Input. A failed fetch can leave the Dataset empty. Check `urlsProcessed` against `urlsRequested` for a partial batch. |
+| The later edition has `reportDiff.hasPreviousBaseline: false` or `reportDiff.diffGated: true` | Check the earlier edition, the reported reason and any unreadable pages. Review the source or [try the OCR sample for a scanned PDF](https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr). |
+
+When switching an existing comparison to n8n or Make, set `watchNamespace` to the `watchStateKey` in the last verified `OUTPUT`. Preserve the series setting and table layout. Use `matchBaselineAcrossSeries: true` when successive editions use different URLs. Stop the previous launch schedule and let its active runs finish before starting the replacement. [n8n Watch template](./workflows/n8n/09-pdf-structured-tables-change-watch.json) · [Make Watch template and recovery](./workflows/make/README.md#pdf-table-changes).
+
 ### Match a PDF table row to a Google Sheets reference
 
 Use the [synthetic fee schedule](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/borderless-fees-before.pdf) to test against the reference `003`. The PDF actor accepts public document URLs. Keep private payment records in your approved document-processing workflow and use a synthetic file for this example.

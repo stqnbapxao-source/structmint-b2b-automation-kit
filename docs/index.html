@@ -443,7 +443,7 @@
           <div id="pdf-edition-result" hidden>
             <label for="pdf-edition-json">PDF Table Watch input JSON</label>
             <textarea id="pdf-edition-json" name="editionInput" rows="7" readonly spellcheck="false"></textarea>
-            <p>Paste into the Actor’s JSON input and set the maximum cost per run to $0.02 for the two-PDF trial. In Output, inspect the later edition’s <code>reportDiff</code>.</p>
+            <p>Paste into the Actor’s JSON input and set the maximum cost per run to $0.02 for the two-PDF trial. In Output, inspect the later edition’s <code>reportDiff</code>. For an empty result or an unreadable page, <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#check-a-pdf-watch-result">check the run summary</a>.</p>
             <div class="cta-row">
               <button class="btn" type="button" id="pdf-edition-copy">Copy JSON</button>
               <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener">Open PDF Table Watch</a>
@@ -493,7 +493,7 @@
         <li><strong>Catalog merge</strong> &middot; Download <code>OUTPUT.xlsx</code> for Excel or <code>OUTPUT.csv</code> for CSV.</li>
         <li><strong>Catalog images</strong> &middot; Download <code>ARCHIVE.zip</code> if the run saved a ZIP to Apify storage.</li>
         <li><strong>Audio</strong> &middot; Download the requested <code>.srt</code>, <code>.vtt</code>, or <code>.md</code> files.</li>
-        <li><strong>PDF tables</strong> &middot; On the <strong>Output</strong> tab, open the file's result and use the <code>csv</code> field in each entry under <code>tables</code>.</li>
+        <li><strong>PDF tables</strong> &middot; On the <strong>Output</strong> tab, open the file's result and use the <code>csv</code> field in each entry under <code>tables</code>. For a recurring report, <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#check-a-pdf-watch-result">check the Watch status</a> before using the result.</li>
         <li><strong>Scanned PDF OCR</strong> &middot; Download <code>OUTPUT.md</code> or <code>OUTPUT.txt</code> from the key-value store when file output is enabled.</li>
       </ul>
     </section>
