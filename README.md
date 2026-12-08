@@ -57,7 +57,7 @@ For a recurring catalog, save the Dataset Merger input as a task. In that task's
 
 #### Shopify product images from CSV
 
-For a ZIP of the images, open the [Shopify CSV tool](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv). It reads your export in the browser, keeps one copy of each image URL, and builds JSON for one Bulk Media run. Paste that JSON into the Actor input and check the run cap before starting.
+For a ZIP of the images, open the [Shopify CSV tool](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv). Choose original files for a backup or WebP for web delivery. The tool reads your export in the browser, keeps one copy of each image URL and builds JSON for one Bulk Media run. Paste that JSON into the Actor input and check the run cap before starting.
 
 For later batches, keep the Output JSON export next to its ZIP and select all earlier exports in the tool. It skips images covered by those ZIPs and lets you download one product-to-ZIP CSV that identifies the matching export for each image.
 

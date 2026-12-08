@@ -488,8 +488,8 @@
         </div>
       </div>
       <div class="shopify-csv-panel" id="shopify-csv">
-        <h3>Shopify CSV to WebP ZIP</h3>
-        <p>Prepare Bulk Media input from the product and variant image columns. Your CSV stays in this browser.</p>
+        <h3>Shopify CSV to image ZIP</h3>
+        <p>Prepare Bulk Media input from the product and variant image columns. Back up the files served by those URLs or convert the images to WebP. Your CSV stays in this browser.</p>
         <p>The three-row sample produces two WebP images in one ZIP. Estimated Free-tier Actor charge at 1 GB with Apify storage is <strong>$0.00915</strong>. <a href="./sample-outputs/catalog-webp-preview.zip" download>Download the sample ZIP</a>.</p>
         <p><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/2">Request a free sample run</a> with 5&ndash;10 public image URLs.</p>
         <form id="shopify-csv-form" hidden>
@@ -497,6 +497,11 @@
           <input id="shopify-csv-file" name="productCsv" type="file" accept=".csv,text/csv">
           <label for="shopify-csv-pasted">Or paste CSV with its header row</label>
           <textarea id="shopify-csv-pasted" name="pastedCsv" rows="4" spellcheck="false"></textarea>
+          <label for="shopify-csv-archive-mode">Files to put in the ZIP</label>
+          <select id="shopify-csv-archive-mode" name="archiveMode">
+            <option value="webp">WebP images up to 1200 px wide</option>
+            <option value="original">Original files as served by their URLs</option>
+          </select>
           <label for="shopify-csv-batch-size">Images to prepare for this run</label>
           <select id="shopify-csv-batch-size" name="batchSize">
             <option value="5">First 5 unique image URLs</option>
@@ -505,7 +510,7 @@
           </select>
           <details>
             <summary>Continue after earlier ZIP runs</summary>
-            <p>Keep each ZIP with its Apify run’s <strong>Output</strong> export in <strong>All fields → JSON</strong>. Select all the exports for ZIPs you have kept. Images without a ZIP entry remain eligible for the next batch.</p>
+            <p>Keep each ZIP with its Apify run’s <strong>Output</strong> export in <strong>All fields → JSON</strong>. Select the exports for ZIPs you have kept in the chosen mode. When backing up originals, only entries confirmed as unconverted count toward coverage.</p>
             <label for="shopify-csv-previous">Previous run Output JSON files <span>(optional)</span></label>
             <input id="shopify-csv-previous" name="previousDataset" type="file" accept=".json,application/json" multiple>
           </details>
@@ -541,13 +546,13 @@
             <div class="cta-row">
               <button type="submit" class="btn">Download product-to-ZIP CSV</button>
             </div>
-            <p><strong>Dataset export</strong> identifies the file paired with each ZIP. Rows without a matching image have an empty ZIP path. In Excel, import the SKU column as text to keep leading zeros.</p>
+            <p><strong>Dataset export</strong> identifies the file paired with each ZIP. Rows without a file for the selected mode have an empty ZIP path. Verify the files before removing products from Shopify. In Excel, import the SKU column as text to keep leading zeros.</p>
           </form>
           <p id="shopify-map-status" role="status"></p>
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=6';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=7';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script">

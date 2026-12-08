@@ -20,6 +20,49 @@ test('the Shopify sample preserves both image URLs and prepares one WebP ZIP run
   ]);
 });
 
+test('prepares originals without re-encoding or selecting URLs beyond the batch', () => {
+  const first = 'https://cdn.shopify.com/photo.png';
+  const second = 'https://cdn.shopify.com/variant.jpg';
+  const csv = `Image Src\n${first}\n${second}\n`;
+  const prepared = prepareShopifyBulkInput(csv, 1, null, 'original');
+  assert.equal(prepared.count, 1);
+  assert.equal(prepared.deferred, 1);
+  assert.deepEqual(prepared.input, {
+    urls: [{ url: first, metadata: { shopifyArchiveMode: 'original' } }],
+    optimizeImages: false,
+    extractFromWebpages: false,
+    createZipArchive: true,
+    storeInKvs: true,
+    maxFiles: 1,
+  });
+  assert.throws(() => prepareShopifyBulkInput(csv, 1, null, 'png'), /Choose WebP or original files/);
+});
+
+test('resumes and maps the selected archive mode without crossing known original and WebP files', () => {
+  const original = 'https://cdn.shopify.com/original.jpg';
+  const duplicate = 'https://cdn.shopify.com/duplicate.jpg';
+  const webp = 'https://cdn.shopify.com/converted.jpg';
+  const unknown = 'https://cdn.shopify.com/old-export.jpg';
+  const csv = `Handle,Image Src\ntee,${original}\ntee,${duplicate}\ntee,${webp}\ntee,${unknown}\n`;
+  const receipts = [
+    { sourceUrl: original, status: 'downloaded', zipEntryPath: 'original.jpg', imageOptimized: false, metadata: { shopifyArchiveMode: 'original' } },
+    { sourceUrl: duplicate, status: 'deduplicated', duplicateOfUrl: original },
+    { sourceUrl: webp, status: 'downloaded', zipEntryPath: 'converted.webp', imageOptimized: true },
+    { sourceUrl: unknown, status: 'downloaded', zipEntryPath: 'legacy.webp' },
+  ];
+  const backup = prepareShopifyBulkInput(csv, null, receipts, 'original');
+  assert.equal(backup.completed, 2);
+  assert.deepEqual(backup.input.urls.map(item => item.url), [webp, unknown]);
+  const conversion = prepareShopifyBulkInput(csv, null, receipts, 'webp');
+  assert.equal(conversion.completed, 2);
+  assert.deepEqual(conversion.input.urlsText.split('\n'), [original, duplicate]);
+  const backupMap = buildShopifyArchiveMap(csv, receipts, 'original');
+  assert.equal(backupMap.matched, 2);
+  assert.match(backupMap.csv, /duplicate\.jpg","original\.jpg","deduplicated"/);
+  assert.match(backupMap.csv, /converted\.jpg","","different_archive_mode"/);
+  assert.match(backupMap.csv, /old-export\.jpg","","different_archive_mode"/);
+});
+
 test('selects the first distinct image URLs for a trial without including other URLs in the Actor input', () => {
   const imageUrls = Array.from({ length: 11 }, (_, index) => `https://cdn.shopify.com/photo-${index + 1}.jpg`);
   const rows = [imageUrls[0], 'file:///invalid.jpg', ...imageUrls].map(url => `product,00105,${url}`);
