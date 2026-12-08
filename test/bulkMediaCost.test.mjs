@@ -10,7 +10,7 @@ assert.ok(script, 'The published estimator script is present');
 /**
  * Runs the published script against a small representation of the estimator form and table.
  * @param {object} options Overrides for the default example.
- * @returns {{total: string, message: string|undefined, rows: Record<string, string[]>}} Rendered values.
+ * @returns {object} Rendered values and a helper for reading locally selected sample JSON.
  * @throws {Error} If a required element referenced by the published script is absent.
  */
 function renderEstimate({ tier = 'free', memoryGb = 1, downloaded = 100, optimized = 100, storedMiB = 20, uploadedMiB = 0, inputsValid = true } = {}) {
@@ -19,24 +19,40 @@ function renderEstimate({ tier = 'free', memoryGb = 1, downloaded = 100, optimiz
     dataset: { event },
     cells: [null, {}, {}, {}],
   }));
+  /**
+   * Creates a numeric form control with browser-like value access.
+   * @param {number} initial Initial numeric value.
+   * @returns {{value: string, valueAsNumber: number}} Numeric input test double.
+   */
+  function numberInput(initial) {
+    return { value: String(initial), get valueAsNumber() { return Number(this.value); } };
+  }
   const form = {
     hidden: true,
     elements: {
       tier: { value: tier },
       memoryGb: { value: String(memoryGb) },
-      downloaded: { valueAsNumber: downloaded },
-      optimized: { valueAsNumber: optimized },
-      storedMiB: { valueAsNumber: storedMiB },
-      uploadedMiB: { valueAsNumber: uploadedMiB },
+      downloaded: numberInput(downloaded),
+      optimized: numberInput(optimized),
+      storedMiB: numberInput(storedMiB),
+      uploadedMiB: numberInput(uploadedMiB),
     },
     checkValidity: () => inputsValid,
     addEventListener: () => {},
   };
   const total = {};
   const error = {};
+  const sample = { hidden: true };
+  const fileInput = { files: [] };
+  const sampleStatus = {};
+  let onSampleClick;
   selectors.set('#bulk-media-cost-form', form);
   selectors.set('#bulk-media-cost-total', total);
   selectors.set('#bulk-media-cost-error', error);
+  selectors.set('#bulk-media-sample', sample);
+  selectors.set('#bulk-media-sample-output', fileInput);
+  selectors.set('#bulk-media-use-sample', { addEventListener: (event, click) => { onSampleClick = click; } });
+  selectors.set('#bulk-media-sample-status', sampleStatus);
 
   runInNewContext(script, {
     document: {
@@ -48,10 +64,24 @@ function renderEstimate({ tier = 'free', memoryGb = 1, downloaded = 100, optimiz
     },
   });
   assert.equal(form.hidden, false);
-  return {
+  assert.equal(sample.hidden, false);
+  const snapshot = () => ({
     total: total.textContent,
     message: error.hidden ? undefined : error.textContent,
     rows: Object.fromEntries(rows.map(row => [row.dataset.event, row.cells.slice(1).map(cell => cell.textContent)])),
+  });
+  return {
+    ...snapshot(),
+    /**
+     * Applies a local sample and returns the updated measurements and status.
+     * @param {object} output Parsed sample data to serialize as a local file.
+     * @returns {Promise<object>} Updated estimate and sample status.
+     */
+    async applySample(output) {
+      fileInput.files = [{ text: async () => JSON.stringify(output) }];
+      await onSampleClick();
+      return { ...snapshot(), sampleMessage: sampleStatus.textContent };
+    },
   };
 }
 
@@ -84,4 +114,30 @@ test('shows an explanation and clears the total for invalid estimates', () => {
   const incompleteSize = renderEstimate({ storedMiB: Number.NaN, inputsValid: false });
   assert.equal(incompleteSize.total, '—');
   assert.match(incompleteSize.message, /nonnegative sizes/);
+});
+
+test('projects the 50-file Bulk Media sample to 1,000 downloads at the selected memory and tier', async () => {
+  const result = await renderEstimate({ downloaded: 1000, memoryGb: 2 }).applySample({
+    status: 'SUCCEEDED', downloadedCount: 50, optimizedImagesCount: 50, budgetLimitReached: false,
+    billing: { totalStoredBytes: 6_220_062, totalCloudBytes: 0 },
+  });
+  assert.equal(result.total, '$3.33010');
+  assert.deepEqual(result.rows.optimize, ['1,000', '$0.00150', '$1.50000']);
+  assert.deepEqual(result.rows.store, ['12', '$0.00250', '$0.03000']);
+  assert.deepEqual(result.rows.upload, ['0', '$0.00500', '$0.00000']);
+  assert.match(result.sampleMessage, /Sample measurements applied/);
+});
+
+test('keeps exact whole conversions and ignores samples interrupted by a charge cap', async () => {
+  const estimate = renderEstimate({ downloaded: 100 });
+  const sample = {
+    status: 'SUCCEEDED', downloadedCount: 100, optimizedImagesCount: 7, budgetLimitReached: false,
+    billing: { totalStoredBytes: 10_485_760, totalCloudBytes: 0 },
+  };
+  const measured = await estimate.applySample(sample);
+  assert.equal(measured.rows.optimize[0], '7');
+  assert.equal(measured.rows.store[0], '1');
+  const blocked = await estimate.applySample({ ...sample, budgetLimitReached: true, optimizedImagesCount: 100 });
+  assert.equal(blocked.total, measured.total);
+  assert.match(blocked.sampleMessage, /no budget stop/);
 });
