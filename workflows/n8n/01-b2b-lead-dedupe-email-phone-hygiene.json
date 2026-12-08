@@ -1,6 +1,18 @@
 {
-  "name": "StructMint 01 — Small Sample Smoke Test: B2B Lead Dedupe + Email DNS + Phone Hygiene (Cap $0.10, <=300 rows)",
+  "name": "StructMint 01 — Lead Hygiene Sample (50 rows, $0.10 total Actor event cap)",
   "nodes": [
+    {
+      "parameters": {
+        "content": "## Try a small lead batch\nCreate one **Header Auth** credential with name `Authorization` and value `Bearer <your Apify token>`. Select it in all three HTTP nodes. Run manually with the included synthetic sample or provide up to 50 records on the trigger item. The Actor event caps are $0.02 for Dedupe, $0.05 for Email DNS and $0.03 for Phone. Branches with no inputs make no request. For larger CSV or Excel batches, use the [Dataset Merger Actor](https://apify.com/structmint/dataset-lead-dedupe-normalizer), review its pricing and choose your run limit before starting.",
+        "height": 304,
+        "width": 530
+      },
+      "id": "lead-smoke-setup",
+      "name": "Lead Sample Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [240, -60]
+    },
     {
       "parameters": {},
       "id": "manual-trigger",
@@ -11,44 +23,79 @@
     },
     {
       "parameters": {
+        "jsCode": "const items = $input.all();\nif (items.length !== 1) throw new Error('Pass one item containing an array of at most 50 records.');\nconst records = items[0].json.records ?? [\n  { name: 'Sample One', company: 'Sample Company', email: 'lead-one@example.com', phone: '+1 (415) 555-0100' },\n  { name: 'Sample Two', company: 'Sample Company', email: 'lead-two@example.com', phone: '(415) 555-0101' },\n];\nif (!Array.isArray(records) || records.length > 50 || records.some(record => !record || typeof record !== 'object' || Array.isArray(record))) {\n  throw new Error('Use an array of up to 50 record objects. For larger batches, use the Dataset Merger Actor directly.');\n}\nreturn records.length ? [{ json: { records } }] : [];"
+      },
+      "id": "prepare-lead-sample",
+      "name": "Prepare Lead Sample",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~dataset-lead-dedupe-normalizer/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
-          ]
-        },
+        "url": "https://api.apify.com/v2/actors/structmint~dataset-lead-dedupe-normalizer/run-sync-get-dataset-items?maxTotalChargeUsd=0.02",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { records: $json.records ?? [{ name: 'Alice Nguyen', company: 'Acme Cloud Inc.', email: 'alice+crm@acme.io', phone: '+1 (415) 890-4410' }, { name: 'Bob Patel', company: 'Northstar Ops', email: 'bob@northstar.example', phone: '(415) 890-4411' }], similarityThreshold: 0.88, survivorship: 'most-complete' } }}"
+        "jsonBody": "={{ { records: $json.records, similarityThreshold: 0.88, survivorship: 'most-complete' } }}"
       },
       "id": "dedupe-leads",
       "name": "1. Dedupe & Normalize Leads",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [460, 300]
+      "retryOnFail": false,
+      "position": [680, 300]
     },
     {
       "parameters": {
-        "jsCode": "const rows = $input.all().map(i => i.json);\nconst rawRecords = Array.isArray($('When clicking Execute workflow').first()?.json?.records)\n  ? $('When clicking Execute workflow').first().json.records\n  : [];\nconst intlByDigits = new Map();\nfor (const r of rawRecords) {\n  const raw = typeof r?.phone === 'string' ? r.phone.trim() : '';\n  const digits = raw.replace(/\\D+/g, '');\n  if (digits && (raw.startsWith('+') || raw.startsWith('00'))) intlByDigits.set(digits, true);\n}\nconst emails = [...new Set(rows.map(r => r.canonicalEmail).filter(Boolean))];\nconst phones = [];\nconst seenPhones = new Set();\nfor (const r of rows) {\n  const digits = typeof r.normalizedPhoneDigits === 'string' ? r.normalizedPhoneDigits.trim() : '';\n  const fallback = typeof r.phone === 'string' ? r.phone.trim() : '';\n  const candidate = digits ? (intlByDigits.get(digits) ? '+' + digits : digits) : fallback;\n  if (candidate && !seenPhones.has(candidate)) {\n    seenPhones.add(candidate);\n    phones.push({ phone: candidate });\n  }\n}\nreturn [{ json: { emails, phones, dedupedCount: rows.length } }];"
+        "jsCode": "const rows = $input.all().map(item => item.json);\nconst rawRecords = $('Prepare Lead Sample').first().json.records;\nconst intlByDigits = new Map();\nfor (const record of rawRecords) {\n  const raw = typeof record.phone === 'string' ? record.phone.trim() : '';\n  const digits = raw.replace(/\\D+/g, '');\n  if (digits && raw.startsWith('+')) intlByDigits.set(digits, '+' + digits);\n  if (digits.length > 2 && raw.startsWith('00')) intlByDigits.set(digits, '+' + digits.slice(2));\n}\nconst emails = [...new Set(rows.map(row => row.canonicalEmail).filter(Boolean))];\nconst phones = [];\nconst seenPhones = new Set();\nfor (const row of rows) {\n  const digits = typeof row.normalizedPhoneDigits === 'string' ? row.normalizedPhoneDigits.trim() : '';\n  const fallback = typeof row.phone === 'string' ? row.phone.trim() : '';\n  const candidate = digits ? (intlByDigits.get(digits) ?? digits) : fallback;\n  if (candidate && !seenPhones.has(candidate)) {\n    seenPhones.add(candidate);\n    phones.push({ phone: candidate });\n  }\n}\nreturn [{ json: { emails, phones, dedupedCount: rows.length } }];"
       },
       "id": "batch-deduped-leads",
       "name": "1b. Batch Emails & Preserve Phone Semantics",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [680, 300]
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            { "id": "emails-present", "leftValue": "={{ $json.emails.length }}", "rightValue": 0, "operator": { "type": "number", "operation": "gt" } }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "has-lead-emails",
+      "name": "Has Email Addresses",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1120, 220]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            { "id": "phones-present", "leftValue": "={{ $json.phones.length }}", "rightValue": 0, "operator": { "type": "number", "operation": "gt" } }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "has-lead-phones",
+      "name": "Has Phone Numbers",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1120, 380]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~b2b-email-dns-deliverability-verifier/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
-          ]
-        },
+        "url": "https://api.apify.com/v2/actors/structmint~b2b-email-dns-deliverability-verifier/run-sync-get-dataset-items?maxTotalChargeUsd=0.05",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ { emails: $json.emails, checkDns: true, deduplicateCanonical: true } }}"
@@ -57,18 +104,15 @@
       "name": "2. Verify Email MX/SPF/DMARC",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [920, 220]
+      "retryOnFail": false,
+      "position": [1340, 220]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~phone-e164-region-validator/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            { "name": "Authorization", "value": "=Bearer {{ $env.APIFY_API_TOKEN }}" }
-          ]
-        },
+        "url": "https://api.apify.com/v2/actors/structmint~phone-e164-region-validator/run-sync-get-dataset-items?maxTotalChargeUsd=0.03",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ { defaultCountry: 'US', phones: $json.phones } }}"
@@ -77,11 +121,15 @@
       "name": "3. Format E.164 & Timezones",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [920, 380]
+      "retryOnFail": false,
+      "position": [1340, 380]
     }
   ],
   "connections": {
     "When clicking Execute workflow": {
+      "main": [[{ "node": "Prepare Lead Sample", "type": "main", "index": 0 }]]
+    },
+    "Prepare Lead Sample": {
       "main": [[{ "node": "1. Dedupe & Normalize Leads", "type": "main", "index": 0 }]]
     },
     "1. Dedupe & Normalize Leads": {
@@ -89,10 +137,17 @@
     },
     "1b. Batch Emails & Preserve Phone Semantics": {
       "main": [[
-        { "node": "2. Verify Email MX/SPF/DMARC", "type": "main", "index": 0 },
-        { "node": "3. Format E.164 & Timezones", "type": "main", "index": 0 }
+        { "node": "Has Email Addresses", "type": "main", "index": 0 },
+        { "node": "Has Phone Numbers", "type": "main", "index": 0 }
       ]]
+    },
+    "Has Email Addresses": {
+      "main": [[{ "node": "2. Verify Email MX/SPF/DMARC", "type": "main", "index": 0 }], []]
+    },
+    "Has Phone Numbers": {
+      "main": [[{ "node": "3. Format E.164 & Timezones", "type": "main", "index": 0 }], []]
     }
   },
-  "settings": { "executionOrder": "v1" }
+  "settings": { "executionOrder": "v1" },
+  "active": false
 }

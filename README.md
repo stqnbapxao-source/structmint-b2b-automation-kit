@@ -290,7 +290,7 @@ Import a `.json` file from [`workflows/n8n/`](./workflows/n8n/) with **Import fr
 
 ### Ready & Live Today (`n8n`)
 0. [`00-ats-hiring-and-disclosed-salary-tracker.json`](./workflows/n8n/00-ats-hiring-and-disclosed-salary-tracker.json) — **Ashby Salary Tiers + Lever Hiring Velocity + Greenhouse Departments** (`$0` Actor start).
-1. [`01-b2b-lead-dedupe-email-phone-hygiene.json`](./workflows/n8n/01-b2b-lead-dedupe-email-phone-hygiene.json) — **Lead Dedupe -> Email DNS Verifier -> E.164 Phone Router**.
+1. [`01-b2b-lead-dedupe-email-phone-hygiene.json`](./workflows/n8n/01-b2b-lead-dedupe-email-phone-hygiene.json) — Try up to 50 records with one Header Auth credential and a $0.10 combined Actor event cap. For larger CSV or Excel batches, use the [Dataset Merger Actor](https://apify.com/structmint/dataset-lead-dedupe-normalizer) directly to export `OUTPUT.xlsx`.
 3. [`03-invoice-extraction-and-iban-vat-reconciliation.json`](./workflows/n8n/03-invoice-extraction-and-iban-vat-reconciliation.json) — **UBL/Text Invoice Math Extraction -> Offline EU VAT & ISO-13616 MOD-97 IBAN Check**.
 5. [`05-rss-podcast-and-appstore-review-monitor.json`](./workflows/n8n/05-rss-podcast-and-appstore-review-monitor.json) — **RSS/Podcast/App Store Review Normalizer** (`6h` schedule).
 6. [`06-sec-form-d-to-ats-hiring-radar.json`](./workflows/n8n/06-sec-form-d-to-ats-hiring-radar.json) — **SEC Form D Offerings -> Verified Ashby & Lever Hiring Signals**.
