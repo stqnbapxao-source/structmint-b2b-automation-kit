@@ -14,7 +14,7 @@ assert.ok(script && formatCharge, 'The published audio estimator and formatter a
  * @returns {object} Displayed charges and the prepared Audio input if requested.
  * @throws {Error} If the estimator cannot render with the supplied controls.
  */
-function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', urls, provider = 'groq', nextDurations }) {
+function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', urls, provider = 'groq', nextDurations, audioSource = 'files' }) {
   const rows = ['start', 'minute', 'rag'].map(event => ({ dataset: { event }, cells: [null, {}, {}, {}] }));
   const listeners = {};
   const form = {
@@ -23,7 +23,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
       durations: { value: durations }, engine: { value: engine }, tier: { value: tier },
       memoryGb: { value: memoryGb }, includeRag: { checked: includeRag },
       maxDurationMinutes: { value: maxDurationMinutes },
-      mediaUrls: { value: urls ?? '' }, provider: { value: provider }, runInput: { value: '' },
+      mediaUrls: { value: urls ?? '' }, audioSource: { value: audioSource }, provider: { value: provider }, runInput: { value: '' },
     },
     addEventListener: (type, handler) => { listeners[type] = handler; },
   };
@@ -33,11 +33,14 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
   const runResult = {};
   const runOptions = {};
   const runProvider = {};
+  const runUrlsLabel = {};
+  const runSourceNotes = {};
   const runCopy = { addEventListener: () => {} };
   const selectors = new Map([
     ['#audio-cost-form', form], ['#audio-cost-total', total], ['#audio-cost-error', error],
     ['#audio-run-status', runStatus], ['#audio-run-result', runResult], ['#audio-run-options', runOptions],
     ['#audio-run-provider', runProvider], ['#audio-run-copy', runCopy],
+    ['#audio-run-urls-label', runUrlsLabel], ['#audio-run-source-notes', runSourceNotes],
   ]);
   runInNewContext(`${formatCharge}\n${script}`, {
     document: { querySelector: selector => selectors.get(selector), querySelectorAll: () => rows },
@@ -58,6 +61,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     providerHidden: runProvider.hidden,
     runStatus: runStatus.textContent,
     runOptions: runOptions.textContent,
+    runUrlsLabel: runUrlsLabel.textContent,
     rows: Object.fromEntries(rows.map(row => [row.dataset.event, row.cells.slice(1).map(cell => cell.textContent)])),
   };
 }
@@ -117,7 +121,7 @@ test('prepares the run using the same duration ceiling, model, RAG selection and
   assert.equal(result.runHidden, false);
   assert.equal(result.providerHidden, true);
   assert.deepEqual(result.input, {
-    mediaUrls: [urls], modelSize: 'base', byokProvider: 'none', maxDurationMinutes: 60,
+    mediaUrls: [urls], maxEpisodesPerFeed: 1, modelSize: 'base', byokProvider: 'none', maxDurationMinutes: 60,
     includeSrt: true, includeVtt: true, includeMarkdown: true, saveFilesToKvs: true,
     includeRagChunks: true, watchMode: false,
   });
@@ -143,4 +147,25 @@ test('rejects mismatched or duplicate file URLs and clears prepared input when t
   const changed = estimate({ durations: '0:12', urls, nextDurations: '1:12' });
   assert.equal(changed.input, null);
   assert.equal(changed.runHidden, true);
+});
+
+test('uses the quoted episode count as the limit for a single RSS or Atom feed', () => {
+  const feed = 'https://example.test/podcast.xml';
+  const result = estimate({ audioSource: 'feed', durations: '0:12\n1:01', urls: feed, includeRag: true });
+  assert.equal(result.total, '$0.03660');
+  assert.match(result.runUrlsLabel, /RSS or Atom feed URL/);
+  assert.deepEqual(result.input, {
+    rssFeedUrls: [feed], maxEpisodesPerFeed: 2, modelSize: 'base', byokProvider: 'none', maxDurationMinutes: 60,
+    includeSrt: true, includeVtt: true, includeMarkdown: true, saveFilesToKvs: true,
+    includeRagChunks: true, watchMode: false,
+  });
+  assert.match(result.runOptions, /\$0\.04/);
+  assert.equal(estimate({ audioSource: 'feed', durations: '0:12', urls: feed }).input.maxEpisodesPerFeed, 1);
+  assert.equal(estimate({ audioSource: 'feed', durations: '0:12\n'.repeat(50), urls: feed }).input.maxEpisodesPerFeed, 50);
+  const oversized = estimate({ audioSource: 'feed', durations: '0:12\n'.repeat(51), urls: feed });
+  assert.equal(oversized.total, '—');
+  assert.match(oversized.runStatus, /up to 50 episode durations/);
+  const multiple = estimate({ audioSource: 'feed', durations: '0:12', urls: feed + '\nhttps://example.test/other.xml' });
+  assert.equal(multiple.input, null);
+  assert.match(multiple.runStatus, /one public podcast feed URL/);
 });

@@ -959,10 +959,15 @@
           </div>
           <p><label><input type="checkbox" name="includeRag"> Include RAG chunks</label></p>
           <details class="sample-json">
-            <summary>Prepare Actor input for these files</summary>
-            <label for="audio-run-urls">Public audio or video URLs, one per duration in the same order</label>
+            <summary>Prepare Actor input for this batch</summary>
+            <label for="audio-run-source">Audio source</label>
+            <select id="audio-run-source" name="audioSource">
+              <option value="files">Audio or video file URLs</option>
+              <option value="feed">One podcast RSS or Atom feed</option>
+            </select>
+            <label id="audio-run-urls-label" for="audio-run-urls">Public audio or video URLs, one per duration in the same order</label>
             <textarea id="audio-run-urls" name="mediaUrls" rows="3" spellcheck="false"></textarea>
-            <p class="estimate-notes">Use file URLs here. With default settings and empty source fields, <strong>Try one 12-second audio sample</strong> uses built-in Whisper. For your own content, use file URLs, <strong>Podcast RSS / Atom</strong>, or <strong>Source Apify Dataset</strong>. Set the episode or Dataset item limit for your first run.</p>
+            <p class="estimate-notes" id="audio-run-source-notes"></p>
             <label id="audio-run-provider" hidden>BYOK provider
               <select name="provider">
                 <option value="groq">Groq</option>
@@ -1014,6 +1019,8 @@
         const audioRunResult = document.querySelector('#audio-run-result');
         const audioRunOptions = document.querySelector('#audio-run-options');
         const audioRunCopy = document.querySelector('#audio-run-copy');
+        const audioRunUrlsLabel = document.querySelector('#audio-run-urls-label');
+        const audioRunSourceNotes = document.querySelector('#audio-run-source-notes');
 
         /**
          * Parses a single m:ss duration, rounding up any started minute.
@@ -1032,7 +1039,14 @@
          * @returns {{valid: boolean, fileCount: number, durationLimit: number, total: number}} Rendered estimate data.
          */
         function renderAudioCost() {
-          const { durations, engine, maxDurationMinutes, tier, memoryGb, includeRag, runInput } = audioCostForm.elements;
+          const { durations, engine, maxDurationMinutes, tier, memoryGb, includeRag, runInput, audioSource } = audioCostForm.elements;
+          const feedMode = audioSource.value === 'feed';
+          audioRunUrlsLabel.textContent = feedMode
+            ? 'Public RSS or Atom feed URL'
+            : 'Public audio or video URLs, one per duration in the same order';
+          audioRunSourceNotes.textContent = feedMode
+            ? 'Enter durations for the newest episodes you want to process. The number of durations sets the episode limit for this run.'
+            : 'For a feed, choose the podcast source and enter the episode durations. For a short built-in sample, use Try one 12-second audio sample in Apify.';
           audioRunProvider.hidden = engine.value !== 'byok';
           audioRunResult.hidden = true;
           audioRunStatus.textContent = '';
@@ -1044,6 +1058,8 @@
           let error = '';
           if (!minuteCounts.length || !minuteCounts.every(Number.isSafeInteger)) {
             error = 'Enter at least one positive duration in m:ss format, with seconds from 00 to 59.';
+          } else if (feedMode && minuteCounts.length > 50) {
+            error = 'Enter up to 50 episode durations for a single feed.';
           } else if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 180) {
             error = 'Choose a whole-number per-file duration limit from 1 to 180 minutes.';
           } else if (minuteCounts.some(minutes => minutes > durationLimit)) {
@@ -1075,31 +1091,31 @@
         }
 
         /**
-         * Parses a set of distinct public file URLs without fetching them.
-         * @param {string} text File URLs, one per line.
+         * Parses distinct public source URLs without fetching them.
+         * @param {string} text Source URLs, one per line.
          * @returns {string[]} Normalized HTTP or HTTPS URLs.
          * @throws {Error} If any address is invalid, contains user credentials, or is repeated.
          */
-        function readAudioFileUrls(text) {
+        function readAudioSourceUrls(text) {
           const urls = text.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
             let url;
             try {
               url = new URL(line);
             } catch {
-              throw new Error('Enter full public HTTP or HTTPS file URLs.');
+              throw new Error('Enter full public HTTP or HTTPS URLs.');
             }
             if (!/^https?:\/\//i.test(line) || /\s/.test(line) || url.username || url.password) {
-              throw new Error('Use public HTTP or HTTPS file URLs without credentials.');
+              throw new Error('Use public HTTP or HTTPS URLs without credentials.');
             }
             url.hash = '';
             return url.href;
           });
-          if (new Set(urls).size !== urls.length) throw new Error('Enter each audio file URL once.');
+          if (new Set(urls).size !== urls.length) throw new Error('Enter each source URL once.');
           return urls;
         }
 
         /**
-         * Prepares one direct-file Actor input and its corresponding run options locally.
+         * Prepares the Actor input and corresponding run options locally.
          * @param {SubmitEvent} event Submission from the Audio estimate form.
          * @returns {void}
          */
@@ -1110,13 +1126,18 @@
             audioRunStatus.textContent = audioCostError.textContent;
             return;
           }
-          const { mediaUrls, engine, provider, memoryGb, includeRag, runInput } = audioCostForm.elements;
+          const { mediaUrls, audioSource, engine, provider, memoryGb, includeRag, runInput } = audioCostForm.elements;
           try {
-            const urls = readAudioFileUrls(mediaUrls.value);
-            if (urls.length !== estimate.fileCount) throw new Error(`Enter exactly ${estimate.fileCount} file URLs to match the durations above.`);
+            const urls = readAudioSourceUrls(mediaUrls.value);
+            const feedMode = audioSource.value === 'feed';
+            if (feedMode && urls.length !== 1) throw new Error('Enter one public podcast feed URL.');
+            if (!feedMode && urls.length !== estimate.fileCount) throw new Error(`Enter exactly ${estimate.fileCount} file URLs to match the durations above.`);
+            const source = feedMode
+              ? { rssFeedUrls: urls, maxEpisodesPerFeed: estimate.fileCount }
+              : { mediaUrls: urls, maxEpisodesPerFeed: 1 };
             const byok = engine.value === 'byok';
             runInput.value = JSON.stringify({
-              mediaUrls: urls,
+              ...source,
               modelSize: engine.value === 'hq' ? 'small' : 'base',
               byokProvider: byok ? provider.value : 'none',
               maxDurationMinutes: estimate.durationLimit,

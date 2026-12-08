@@ -383,7 +383,7 @@ To try the first Dataset row, open [Audio & Podcast Transcriber](https://apify.c
 }
 ```
 
-Set a run charge limit after checking the episode duration with the [audio cost estimator](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost). After the run, open its Output to check the transcript and captions. If you only have a podcast feed URL, use the Transcriber's **Podcast RSS / Atom** field directly and set **Max Episodes Per Podcast Feed** to `1` for the first run.
+Set a run charge limit after checking the episode duration with the [audio cost estimator](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost). For a podcast feed, enter the duration of its newest episode and choose **One podcast RSS or Atom feed** under **Prepare Actor input for this batch**. The generated input limits the first run to one episode. Open the run's Output to check the transcript and captions.
 
 ### Featured Live Workflows (`Audio/Podcast Whisper`, `Bulk Media S3/R2/WebP`, `PDF Tables Watch` & `Remote Jobs Watch`)
 - **n8n (Catalog CSV to Excel):** [`17-catalog-csv-to-excel-dedupe.json`](./workflows/n8n/17-catalog-csv-to-excel-dedupe.json) — connect a Header Auth credential and try the two-row SKU sample. For your own file, use `csvText` or `publicCsvUrl` in **Workbook Config**, and set `dedupeColumn` to the matching header. Download `OUTPUT.xlsx` from the last node's Binary tab. The JSON tab shows workbook rows and published Dataset items separately. [Estimate your batch](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#dedupe-cost) before changing the sample's $0.01 cap. Use an existing Apify run ID to recover its workbook without starting another run.
