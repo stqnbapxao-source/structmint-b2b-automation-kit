@@ -31,6 +31,8 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(mixed.maxFiles, 2);
   assert.equal(mixed.maxTotalChargeUsd, 0.02);
   assert.match(html, /href="#bulk-mixed-sample"/);
+  assert.match(html, /Maximum cost per run<\/strong> to <strong>\$0\.01<\/strong> for the five Apify Store samples/);
+  assert.match(html, /Use <strong>\$0\.02<\/strong> for the PNG and PDF ZIP or the two-PDF comparisons/);
   assert.equal(json['audio-sample-input'].byokProvider, 'none');
   assert.equal(json['audio-sample-input'].includeVtt, true);
   assert.equal(json['audio-sample-input'].includeRagChunks, false);
