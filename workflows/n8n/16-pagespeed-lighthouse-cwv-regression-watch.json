@@ -1,67 +1,83 @@
 {
-  "name": "16 - Weekly PageSpeed & Core Web Vitals Regression Watch",
+  "name": "Automated Core Web Vitals & Lighthouse Regression Monitor (Sheets Archive + Slack Alerts)",
   "nodes": [
     {
       "parameters": {
-        "content": "## Weekly PageSpeed & Core Web Vitals Regression Watch\n\n### How it works\nRuns headless Lighthouse audits across production URLs every Monday, compares Performance/LCP/CLS against the previous run, and triggers alerts only on real regressions.\n\n1. Schedules weekly at 08:00 and sets target URLs + `watchNamespace`.\n2. Calls **StructMint PageSpeed & Lighthouse Bulk Auditor** (`?maxTotalChargeUsd=0.15`, `$0` for failed/blocked URLs).\n3. Branches downstream Slack/email alerts only when `regressionDetected === true`.\n\n### Setup steps\n- [ ] Set `APIFY_API_TOKEN` in n8n environment variables.\n- [ ] Replace `urlsText` with your storefront or landing page URLs (or sitemap URL).",
-        "height": 520,
+        "content": "## Automated Core Web Vitals & Lighthouse Regression Monitor\n\n### How it works\nMonitors production landing pages, marketing funnels, or storefront URLs every Monday with real headless **Google Lighthouse**, tracks baseline regressions via `watchNamespace`, archives historical snapshots to **Google Sheets**, and dispatches a single aggregated **Slack** alert digest only when Core Web Vitals regress or breach thresholds.\n\n### Pricing & Spend Safety\n- Uses [`structmint/pagespeed-lighthouse-cwv-auditor`](https://apify.com/structmint/pagespeed-lighthouse-cwv-auditor) (**`$0.0035` per URL strategy audit**; bot blocks, SSRF rejections, and failed runs are **`$0.00`**).\n- Apify Free plan includes **`$5.00/mo` starter credit** (~1,425 strategy audits/month).\n- Enforces **`?maxTotalChargeUsd={{ $json.maxSpendUsd }}`** (`$0.15` default cap) on every execution.",
+        "height": 540,
         "width": 520
       },
-      "id": "sticky-overview-16",
-      "name": "Sticky Note \u2014 Overview",
+      "id": "sticky-cwv-overview",
+      "name": "Sticky Note — Overview & Cost",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -380,
-        100
+        -480,
+        80
       ]
     },
     {
       "parameters": {
         "color": 7,
-        "content": "## 1. Schedule & Target URLs\nSets weekly trigger, target URLs, and persistent `watchNamespace`.",
+        "content": "## 1. Credentials Setup\n- Set **`APIFY_API_TOKEN`** in n8n Environment Variables (`https://console.apify.com/settings/integrations`).\n- Connect **Google Sheets** OAuth2/Service Account on the Sheets node and replace `REPLACE_WITH_YOUR_GOOGLE_SHEET_ID` in **Audit Config & Spend Cap**.\n- Connect **Slack** credential on both Slack nodes and adjust `#seo-cwv-alerts` / `#ops-alerts`.",
         "height": 340,
-        "width": 400
+        "width": 440
       },
-      "id": "sticky-config-16",
-      "name": "Sticky Note \u2014 Config",
+      "id": "sticky-cwv-credentials",
+      "name": "Sticky Note — Credentials Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        180,
-        100
+        80,
+        80
       ]
     },
     {
       "parameters": {
         "color": 7,
-        "content": "## 2. Lighthouse Audit & Diff\nComputes LCP/CLS/TBT/SEO & compares against baseline (`$0.0035/audit`).",
+        "content": "## 2. Regression Classification\nAudits Mobile + Desktop via `lighthouse_local` (`$0` on blocked targets) and classifies each URL into `CRITICAL`, `WARNING`, or `HEALTHY` against `lcpWarnMs`, `clsWarn`, `perfFloor`, and `scoreDelta.regressionDetected`.",
         "height": 340,
-        "width": 260
+        "width": 440
       },
-      "id": "sticky-run-16",
-      "name": "Sticky Note \u2014 Run",
+      "id": "sticky-cwv-classification",
+      "name": "Sticky Note — Regression Classification",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        610,
-        100
+        560,
+        80
       ]
     },
     {
       "parameters": {
         "color": 7,
-        "content": "## 3. Regression Gate\nPasses items downstream only when score drops >= threshold.",
+        "content": "## 3. Google Sheets History\nAppends one flat telemetry row per URL & strategy (Performance, SEO, Accessibility, Best Practices, LCP, CLS, TBT, TTFB, top opportunity, severity) to `CWV_History`.",
         "height": 340,
-        "width": 240
+        "width": 360
       },
-      "id": "sticky-if-16",
-      "name": "Sticky Note \u2014 Alert Gate",
+      "id": "sticky-cwv-sheets",
+      "name": "Sticky Note — Google Sheets History",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        890,
-        100
+        1040,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "content": "## 4. Slack Alerts & Ops Guard\nAggregates all `WARNING` / `CRITICAL` URLs into one concise Slack Markdown digest instead of noisy per-item alerts, and routes blocked/error runs to `#ops-alerts`.",
+        "height": 340,
+        "width": 420
+      },
+      "id": "sticky-cwv-slack",
+      "name": "Sticky Note — Slack Alerts",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        80
       ]
     },
     {
@@ -80,13 +96,24 @@
           ]
         }
       },
-      "id": "weekly-cwv-trigger",
+      "id": "cwv-weekly-schedule",
       "name": "Weekly Schedule (Mon 08:00)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        220,
-        300
+        120,
+        460
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "cwv-manual-trigger",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        120,
+        660
       ]
     },
     {
@@ -94,33 +121,69 @@
         "assignments": {
           "assignments": [
             {
-              "id": "cwv-urls",
+              "id": "cfg-urls",
               "name": "urlsText",
               "value": "https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/",
               "type": "string"
             },
             {
-              "id": "cwv-watch-key",
+              "id": "cfg-watch-ns",
               "name": "watchNamespace",
-              "value": "weekly-cwv-prod",
+              "value": "prod-cwv-monitor",
+              "type": "string"
+            },
+            {
+              "id": "cfg-lcp-warn",
+              "name": "lcpWarnMs",
+              "value": 2500,
+              "type": "number"
+            },
+            {
+              "id": "cfg-cls-warn",
+              "name": "clsWarn",
+              "value": 0.1,
+              "type": "number"
+            },
+            {
+              "id": "cfg-perf-floor",
+              "name": "perfFloor",
+              "value": 75,
+              "type": "number"
+            },
+            {
+              "id": "cfg-max-spend",
+              "name": "maxSpendUsd",
+              "value": 0.15,
+              "type": "number"
+            },
+            {
+              "id": "cfg-sheet-id",
+              "name": "spreadsheetId",
+              "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "cfg-sheet-name",
+              "name": "sheetName",
+              "value": "CWV_History",
               "type": "string"
             }
           ]
         }
       },
-      "id": "set-cwv-config",
-      "name": "CWV Watch Config",
+      "id": "cwv-audit-config",
+      "name": "Audit Config & Spend Cap",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        440,
-        300
+        380,
+        560
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/actors/structmint~pagespeed-lighthouse-cwv-auditor/run-sync-get-dataset-items?maxTotalChargeUsd=0.15",
+        "url": "=https://api.apify.com/v2/actors/structmint~pagespeed-lighthouse-cwv-auditor/run-sync-get-dataset-items?maxTotalChargeUsd={{ $json.maxSpendUsd }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -136,18 +199,142 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ urlsText: $json.urlsText, strategy: 'mobile', engine: 'lighthouse_local', watchMode: true, watchNamespace: $json.watchNamespace, regressionThresholdPoints: 5, exportCsv: true }) }}",
+        "jsonBody": "={{ JSON.stringify({ urlsText: $json.urlsText, strategy: 'both', engine: 'lighthouse_local', watchMode: true, watchNamespace: $json.watchNamespace, regressionThresholdPoints: 5, exportCsv: true }) }}",
         "options": {
           "timeout": 180000
         }
       },
-      "id": "apify-cwv-audit",
-      "name": "Audit Core Web Vitals & Regression",
+      "id": "cwv-run-apify-audit",
+      "name": "Run Lighthouse & CWV Bulk Audit (Apify)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        680,
-        300
+        640,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-url-present",
+              "leftValue": "={{ String($json.url || '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            },
+            {
+              "id": "cond-status-audited",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "audited",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "cwv-if-valid-metrics",
+      "name": "Audit Returned Valid Metrics?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "err-msg",
+              "name": "opsAlertText",
+              "value": "={{ 'CWV Audit skipped/failed (`$0.00` billed): URL=' + ($json.url || 'unknown') + ' | Strategy=' + ($json.strategy || 'n/a') + ' | Status=' + ($json.status || 'unknown') + ' | Code=' + ($json.errorCode || 'NONE') + ' | Detail=' + ($json.errorMessage || 'No metric payload returned') }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "cwv-format-error-notice",
+      "name": "Format Audit Error Notice",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#ops-alerts"
+        },
+        "text": "={{ $json.opsAlertText }}",
+        "otherOptions": {}
+      },
+      "id": "cwv-notify-ops-failure",
+      "name": "Notify Ops on Audit Failure",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1380,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Audit Config & Spend Cap').first()?.json ?? {};\nconst lcpWarnMs = Number(cfg.lcpWarnMs ?? 2500);\nconst clsWarn = Number(cfg.clsWarn ?? 0.1);\nconst perfFloor = Number(cfg.perfFloor ?? 75);\nconst spreadsheetId = String(cfg.spreadsheetId ?? 'REPLACE_WITH_YOUR_GOOGLE_SHEET_ID');\nconst sheetName = String(cfg.sheetName ?? 'CWV_History');\n\nreturn $input.all().map((item) => {\n  const d = item.json ?? {};\n  const perf = d.performanceScore !== null && d.performanceScore !== undefined ? Number(d.performanceScore) : null;\n  const lcpMs = d.lcpMs !== null && d.lcpMs !== undefined ? Number(d.lcpMs) : null;\n  const cls = d.cls !== null && d.cls !== undefined ? Number(d.cls) : null;\n  const delta = d.scoreDelta && typeof d.scoreDelta === 'object' ? d.scoreDelta : {};\n  const regDetected = delta.regressionDetected === true;\n\n  const reasons = [];\n  if (regDetected) reasons.push(`Perf dropped ${delta.performanceDelta ?? 'below threshold'} pts`);\n  if (perf !== null && perf < perfFloor) reasons.push(`Performance ${perf} < floor ${perfFloor}`);\n  if (lcpMs !== null && lcpMs > lcpWarnMs) reasons.push(`LCP ${Math.round(lcpMs)}ms > ${lcpWarnMs}ms`);\n  if (cls !== null && cls > clsWarn) reasons.push(`CLS ${cls} > ${clsWarn}`);\n\n  let severity = 'HEALTHY';\n  if (regDetected || (perf !== null && perf < perfFloor - 15) || (lcpMs !== null && lcpMs > lcpWarnMs * 1.6)) {\n    severity = 'CRITICAL';\n  } else if (reasons.length > 0) {\n    severity = 'WARNING';\n  }\n\n  const topOpp = Array.isArray(d.topOpportunities) && d.topOpportunities.length > 0\n    ? `${d.topOpportunities[0].title || d.topOpportunities[0].id} (${d.topOpportunities[0].displayValue || 'check audit'})`\n    : 'None';\n\n  const markdownSummary = `- *${severity}* | \\`${d.strategy || 'mobile'}\\` ${d.url} — Perf: *${perf ?? 'n/a'}*, LCP: ${lcpMs ?? 'n/a'}ms, CLS: ${cls ?? 'n/a'}${reasons.length ? ' — ' + reasons.join('; ') : ''}`;\n\n  return {\n    json: {\n      auditedAt: d.auditedAt || new Date().toISOString(),\n      url: d.url,\n      finalUrl: d.finalUrl || d.url,\n      strategy: d.strategy || 'mobile',\n      engine: d.engine || 'lighthouse_local',\n      severity,\n      regressionDetected: regDetected,\n      reasons: reasons.join(' | ') || 'Within thresholds',\n      performanceScore: perf,\n      seoScore: d.seoScore ?? null,\n      accessibilityScore: d.accessibilityScore ?? null,\n      bestPracticesScore: d.bestPracticesScore ?? null,\n      lcpMs,\n      cls,\n      tbtMs: d.tbtMs ?? null,\n      ttfbMs: d.ttfbMs ?? null,\n      performanceDelta: delta.performanceDelta ?? null,\n      lcpDeltaMs: delta.lcpDeltaMs ?? null,\n      topOpportunity: topOpp,\n      spreadsheetId,\n      sheetName,\n      markdownSummary,\n    },\n  };\n});"
+      },
+      "id": "cwv-classify-build-row",
+      "name": "Classify CWV Regressions & Build Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.spreadsheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $json.sheetName }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "cwv-log-google-sheets",
+      "name": "Log Historical Snapshot to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1360,
+        460
       ]
     },
     {
@@ -160,26 +347,80 @@
           },
           "conditions": [
             {
-              "id": "has-regression",
-              "leftValue": "={{ $json.scoreDelta?.regressionDetected === true }}",
-              "rightValue": true,
+              "id": "cond-severity-not-healthy",
+              "leftValue": "={{ $json.severity }}",
+              "rightValue": "HEALTHY",
               "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
+                "type": "string",
+                "operation": "notEquals"
               }
             }
           ],
           "combinator": "and"
         }
       },
-      "id": "if-cwv-regression",
-      "name": "Alert Only on Performance Regression",
+      "id": "cwv-if-regression",
+      "name": "Any Regression or Threshold Breach?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        920,
-        300
+        1600,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map((i) => i.json);\nconst criticalCount = rows.filter((r) => r.severity === 'CRITICAL').length;\nconst warningCount = rows.filter((r) => r.severity === 'WARNING').length;\nconst lines = rows.map((r) => r.markdownSummary || `- ${r.severity}: ${r.url} (${r.strategy})`);\nconst slackText = `*Core Web Vitals Alert* (${criticalCount} critical, ${warningCount} warning across ${rows.length} audit(s))\\n${lines.join('\\n')}\\n_Logged full telemetry to Google Sheets tab ${rows[0]?.sheetName || 'CWV_History'}._`;\nreturn [{ json: { criticalCount, warningCount, affectedCount: rows.length, slackText } }];"
+      },
+      "id": "cwv-aggregate-slack-digest",
+      "name": "Aggregate Slack Regression Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#seo-cwv-alerts"
+        },
+        "text": "={{ $json.slackText }}",
+        "otherOptions": {}
+      },
+      "id": "cwv-send-slack-alert",
+      "name": "Send Slack CWV Regression Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2080,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "healthy-status",
+              "name": "weeklyStatusSummary",
+              "value": "={{ 'HEALTHY: ' + $json.url + ' (' + $json.strategy + ') Perf=' + ($json.performanceScore ?? 'n/a') + ' LCP=' + ($json.lcpMs ?? 'n/a') + 'ms CLS=' + ($json.cls ?? 'n/a') }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "cwv-build-healthy-digest",
+      "name": "Build Healthy Weekly Digest",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1840,
+        580
       ]
     }
   ],
@@ -188,29 +429,120 @@
       "main": [
         [
           {
-            "node": "CWV Watch Config",
+            "node": "Audit Config & Spend Cap",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "CWV Watch Config": {
+    "Manual Test Trigger": {
       "main": [
         [
           {
-            "node": "Audit Core Web Vitals & Regression",
+            "node": "Audit Config & Spend Cap",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Audit Core Web Vitals & Regression": {
+    "Audit Config & Spend Cap": {
       "main": [
         [
           {
-            "node": "Alert Only on Performance Regression",
+            "node": "Run Lighthouse & CWV Bulk Audit (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Lighthouse & CWV Bulk Audit (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Audit Returned Valid Metrics?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Returned Valid Metrics?": {
+      "main": [
+        [
+          {
+            "node": "Classify CWV Regressions & Build Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Audit Error Notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Audit Error Notice": {
+      "main": [
+        [
+          {
+            "node": "Notify Ops on Audit Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify CWV Regressions & Build Row": {
+      "main": [
+        [
+          {
+            "node": "Log Historical Snapshot to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Historical Snapshot to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Any Regression or Threshold Breach?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Regression or Threshold Breach?": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Slack Regression Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Healthy Weekly Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Slack Regression Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack CWV Regression Alert",
             "type": "main",
             "index": 0
           }
