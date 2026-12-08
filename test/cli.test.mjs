@@ -47,7 +47,9 @@ test("tools/call guides missing APIFY_TOKEN cleanly and redacts tokens on HTTP e
 	const secret = ["apify", "api", "fixture", "value", "123"].join("_");
 	const errCli = new StructMintCli({
 		env: { APIFY_TOKEN: secret },
-		fetchImpl: async () => new Response(`bad token ${secret}`, { status: 401 }),
+		fetchImpl: async () => {
+			throw new Error(`transport rejected ${secret}`);
+		},
 	});
 	const errResp = await errCli.executeToolCall("structmint_pagespeed_lighthouse_cwv_auditor", {
 		urlsText: "https://example.com",
@@ -72,17 +74,95 @@ test("Compiled binary runs --mcp-config cleanly via child process", () => {
 	]);
 });
 
-test("CLI sends structured Bulk Media Actor URLs while keeping the caller's existing list format", async () => {
-	const payloads = [];
+test("CLI starts one capped Bulk Media run and returns its receipt with the result", async () => {
+	const calls = [];
 	const cli = new StructMintCli({
 		env: { APIFY_TOKEN: "local-fixture" },
-		fetchImpl: async (_url, init) => {
-			payloads.push(JSON.parse(init.body));
-			return Response.json([]);
+		fetchImpl: async (url, init) => {
+			const { pathname, searchParams } = new URL(url);
+			calls.push({ pathname, method: init?.method ?? "GET" });
+			if (init?.method === "POST") {
+				assert.match(pathname, /\/actors\/structmint~bulk-file-media-downloader\/runs$/);
+				assert.equal(searchParams.get("maxTotalChargeUsd"), "0.01");
+				assert.equal(searchParams.get("waitForFinish"), "0");
+				assert.deepEqual(JSON.parse(init.body), { urls: [{ url: "https://example.com/still.webp" }], maxTotalChargeUsd: 0.01 });
+				return Response.json({ data: { id: "bulkRun", status: "READY" } });
+			}
+			if (pathname.endsWith("/dataset/items")) return Response.json([{ status: "downloaded" }]);
+			if (pathname.endsWith("/OUTPUT")) return Response.json({ zipArchiveKey: "ARCHIVE.zip" });
+			assert.equal(searchParams.get("waitForFinish"), "25");
+			return Response.json({ data: { id: "bulkRun", status: "SUCCEEDED" } });
 		},
 	});
 	const url = "https://example.com/still.webp";
 	const result = await cli.executeToolCall("structmint_bulk_media_download", { urls: [url], maxTotalChargeUsd: 0.01 });
 	assert.equal(result.isError, undefined);
-	assert.deepEqual(payloads, [{ urls: [{ url }], maxTotalChargeUsd: 0.01 }]);
+	const resultBody = JSON.parse(result.content[0].text);
+	assert.equal(resultBody.runId, "bulkRun");
+	assert.equal(resultBody.outputState, "COMPLETE");
+	assert.equal(resultBody.itemCount, 1);
+	assert.equal(resultBody.output.zipArchiveKey, "ARCHIVE.zip");
+	assert.deepEqual(calls.map(({ method }) => method), ["POST", "GET", "GET", "GET"]);
+});
+
+test("CLI keeps the Audio run ID on pending, failed, and unavailable result paths", async () => {
+	for (const [status, expected] of [
+		["RUNNING", "PENDING"],
+		["FAILED", "FAILED"],
+		["SUCCEEDED", "RESULT_UNAVAILABLE"],
+		["offline", "STATUS_UNAVAILABLE"],
+	]) {
+		const methods = [];
+		const cli = new StructMintCli({
+			env: { APIFY_TOKEN: "local-fixture" },
+			fetchImpl: async (url, init) => {
+				const { pathname } = new URL(url);
+				methods.push(init?.method ?? "GET");
+				if (init?.method === "POST") return Response.json({ data: { id: "audioRun", status: "READY" } });
+				if (status === "offline") throw new Error("status request expired");
+				if (pathname.endsWith("/dataset/items")) return new Response(null, { status: 429 });
+				if (pathname.endsWith("/OUTPUT")) return new Response(null, { status: 404 });
+				return Response.json({ data: { id: "audioRun", status } });
+			},
+		});
+		const result = await cli.executeToolCall("structmint_transcribe_audio_podcast", {});
+		const body = JSON.parse(result.content[0].text);
+		assert.equal(body.runUrl, "https://console.apify.com/view/runs/audioRun");
+		assert.equal(body.outputState, expected);
+		assert.equal(result.isError, status === "FAILED" ? true : undefined);
+		assert.deepEqual(methods, status === "SUCCEEDED" ? ["POST", "GET", "GET", "GET"] : ["POST", "GET"]);
+	}
+});
+
+test("CLI preserves valid JSON and links for a transcript exceeding the display budget", async () => {
+	const cli = new StructMintCli({
+		env: { APIFY_TOKEN: "local-fixture" },
+		fetchImpl: async (url) => {
+			const { pathname } = new URL(url);
+			if (pathname.endsWith("/dataset/items")) return Response.json([{ text: "x".repeat(450_000) }]);
+			if (pathname.endsWith("/OUTPUT")) return new Response(null, { status: 404 });
+			return Response.json({ data: { id: "longAudioRun", status: "SUCCEEDED" } });
+		},
+	});
+	const body = JSON.parse((await cli.executeToolCall("structmint_transcribe_audio_podcast", {})).content[0].text);
+	assert.equal(body.truncated, true);
+	assert.equal(body.itemCount, 1);
+	assert.equal(body.runId, "longAudioRun");
+	assert.match(body.datasetItemsUrl, /\/longAudioRun\/dataset\/items$/);
+});
+
+test("CLI gives the run history after an unknown launch and sends one request", async () => {
+	let calls = 0;
+	const cli = new StructMintCli({
+		env: { APIFY_TOKEN: "local-fixture" },
+		fetchImpl: async () => {
+			calls++;
+			return new Response(null, { status: 408 });
+		},
+	});
+	const result = await cli.executeToolCall("structmint_transcribe_audio_podcast", {});
+	assert.equal(result.isError, true);
+	assert.match(result.content[0].text, /HTTP 408/);
+	assert.match(result.content[0].text, /console\.apify\.com\/actors\/runs/);
+	assert.equal(calls, 1);
 });

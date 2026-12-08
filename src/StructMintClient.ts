@@ -106,18 +106,22 @@ function setChargeCap(params: URLSearchParams, cap: number | undefined): void {
 export class StructMintClient {
 	private readonly apiToken: string;
 	private readonly baseUrl: string;
+	private readonly fetchImpl: typeof fetch;
 
 	/**
 	 * Constructs a StructMint API client.
 	 * @param apiToken Apify personal/organization token.
 	 * @param baseUrl Optional API base URL (defaults to `https://api.apify.com`).
+	 * @param fetchImpl Optional custom HTTP transport.
+	 * @throws {Error} If the API token is absent or too short.
 	 */
-	constructor(apiToken: string, baseUrl = "https://api.apify.com") {
+	constructor(apiToken: string, baseUrl = "https://api.apify.com", fetchImpl: typeof fetch = fetch) {
 		if (!apiToken || apiToken.trim().length < 6) {
 			throw new Error("A valid Apify API token is required.");
 		}
 		this.apiToken = apiToken.trim();
 		this.baseUrl = baseUrl.replace(/\/+$/, "");
+		this.fetchImpl = fetchImpl;
 	}
 
 	/**
@@ -140,7 +144,7 @@ export class StructMintClient {
 		}
 		const qs = params.toString();
 		const url = `${this.baseUrl}/v2/acts/${encodeURIComponent(`structmint~${slug}`)}/run-sync-get-dataset-items${qs ? `?${qs}` : ""}`;
-		const res = await fetch(url, {
+		const res = await this.fetchImpl(url, {
 			method: "POST",
 			headers: {
 				Authorization: `Bearer ${this.apiToken}`,
@@ -177,7 +181,7 @@ export class StructMintClient {
 		const actorId = encodeURIComponent(`structmint~${slug}`);
 		const body = JSON.stringify(input);
 		try {
-			const response = await fetch(`${this.baseUrl}/v2/actors/${actorId}/runs?${params}`, {
+			const response = await this.fetchImpl(`${this.baseUrl}/v2/actors/${actorId}/runs?${params}`, {
 				method: "POST",
 				headers: {
 					Authorization: `Bearer ${this.apiToken}`,
@@ -225,17 +229,23 @@ export class StructMintClient {
 	}
 
 	/**
-	 * Reads results for an existing run without waiting for it or creating a new run.
+	 * Reads results for an existing run with an optional bounded wait.
 	 * @param runId ID returned by startRun, a previous error, or Apify Console.
+	 * @param waitForFinishSecs Maximum seconds for one status request, from 0 to 60.
 	 * @returns Dataset rows and the available OUTPUT record if the run succeeded.
 	 * @throws {TypeError} If the run ID is invalid.
+	 * @throws {RangeError} If the wait is outside the supported range.
 	 * @throws {StructMintRunError} If the run is pending, failed, or its results cannot be read.
 	 */
 	public async getRunResult<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(
 		runId: string,
+		waitForFinishSecs = 0,
 	): Promise<StructMintRunResult<TItem, TOutput>> {
 		assertRunId(runId);
-		const status = await this.readRunStatus(runId, 0);
+		if (!Number.isInteger(waitForFinishSecs) || waitForFinishSecs < 0 || waitForFinishSecs > 60) {
+			throw new RangeError("waitForFinishSecs must be a whole number between 0 and 60.");
+		}
+		const status = await this.readRunStatus(runId, waitForFinishSecs);
 		return this.readRunResult<TItem, TOutput>(runId, status);
 	}
 
@@ -249,7 +259,7 @@ export class StructMintClient {
 	 */
 	private async readRunStatus(runId: string, waitSecs: number, previousStatus?: string): Promise<string> {
 		try {
-			const response = await fetch(`${this.baseUrl}/v2/actor-runs/${runId}?waitForFinish=${waitSecs}`, {
+			const response = await this.fetchImpl(`${this.baseUrl}/v2/actor-runs/${runId}?waitForFinish=${waitSecs}`, {
 				headers: { Authorization: `Bearer ${this.apiToken}` },
 			});
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -282,8 +292,8 @@ export class StructMintClient {
 		const headers = { Authorization: `Bearer ${this.apiToken}` };
 		try {
 			const [itemsResponse, outputResponse] = await Promise.all([
-				fetch(`${runPath}/dataset/items`, { headers }),
-				fetch(`${runPath}/key-value-store/records/OUTPUT`, { headers }),
+				this.fetchImpl(`${runPath}/dataset/items`, { headers }),
+				this.fetchImpl(`${runPath}/key-value-store/records/OUTPUT`, { headers }),
 			]);
 			if (!itemsResponse.ok) throw new Error(`Dataset HTTP ${itemsResponse.status}`);
 			if (!outputResponse.ok && outputResponse.status !== 404) throw new Error(`OUTPUT HTTP ${outputResponse.status}`);
@@ -311,7 +321,7 @@ export class StructMintClient {
 		}
 		const path = `/v2/actor-runs/${encodeURIComponent(runId)}/key-value-store/records/${encodeURIComponent(recordKey)}`;
 		try {
-			const response = await fetch(`${this.baseUrl}${path}`, {
+			const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
 				headers: { Authorization: `Bearer ${this.apiToken}` },
 			});
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);

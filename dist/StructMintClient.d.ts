@@ -43,12 +43,15 @@ export declare class StructMintRunError extends Error {
 export declare class StructMintClient {
     private readonly apiToken;
     private readonly baseUrl;
+    private readonly fetchImpl;
     /**
      * Constructs a StructMint API client.
      * @param apiToken Apify personal/organization token.
      * @param baseUrl Optional API base URL (defaults to `https://api.apify.com`).
+     * @param fetchImpl Optional custom HTTP transport.
+     * @throws {Error} If the API token is absent or too short.
      */
-    constructor(apiToken: string, baseUrl?: string);
+    constructor(apiToken: string, baseUrl?: string, fetchImpl?: typeof fetch);
     /**
      * Executes a StructMint Actor synchronously and returns its dataset items directly.
      * @param slug Canonical StructMint Actor slug.
@@ -78,13 +81,15 @@ export declare class StructMintClient {
      */
     runWithOutput<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(slug: StructMintActorSlug, input: Record<string, unknown>, options?: StructMintRunOptions): Promise<StructMintRunResult<TItem, TOutput>>;
     /**
-     * Reads results for an existing run without waiting for it or creating a new run.
+     * Reads results for an existing run with an optional bounded wait.
      * @param runId ID returned by startRun, a previous error, or Apify Console.
+     * @param waitForFinishSecs Maximum seconds for one status request, from 0 to 60.
      * @returns Dataset rows and the available OUTPUT record if the run succeeded.
      * @throws {TypeError} If the run ID is invalid.
+     * @throws {RangeError} If the wait is outside the supported range.
      * @throws {StructMintRunError} If the run is pending, failed, or its results cannot be read.
      */
-    getRunResult<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(runId: string): Promise<StructMintRunResult<TItem, TOutput>>;
+    getRunResult<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(runId: string, waitForFinishSecs?: number): Promise<StructMintRunResult<TItem, TOutput>>;
     /**
      * Reads one status response for a known run ID.
      * @param runId ID of the existing Apify run.

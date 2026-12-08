@@ -55,7 +55,7 @@ export declare class StructMintCli {
      */
     handleRpcRequest(req: JsonRpcRequest): Promise<Record<string, unknown> | null>;
     /**
-     * Executes a StructMint Actor tool synchronously via Apify REST API v2 with hard spend caps.
+     * Starts a capped Actor run and reads its result by ID, with a bounded status wait.
      * @param toolName Requested MCP tool name.
      * @param rawArgs Caller-supplied input arguments object.
      * @returns MCP `tools/call` payload (`isError` set on missing token or API errors).

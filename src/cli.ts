@@ -3,9 +3,14 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import { StructMintClient, StructMintRunError, type StructMintActorSlug } from "./StructMintClient.js";
 
 const MAX_RESPONSE_CHARS = 400_000;
 const HARD_MAX_CHARGE_USD = 50;
+const LAUNCH_TIMEOUT_MS = 10_000;
+const STATUS_WAIT_SECONDS = 25;
+const ACTIVE_RUN_STATUSES = new Set(["READY", "RUNNING", "TIMING-OUT", "ABORTING"]);
+const FAILED_RUN_STATUSES = new Set(["FAILED", "TIMED-OUT", "ABORTED"]);
 const REMOTE_MCP_URL = "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp";
 const PACKAGE_URL =
 	"https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz";
@@ -154,7 +159,7 @@ export class StructMintCli {
 	}
 
 	/**
-	 * Executes a StructMint Actor tool synchronously via Apify REST API v2 with hard spend caps.
+	 * Starts a capped Actor run and reads its result by ID, with a bounded status wait.
 	 * @param toolName Requested MCP tool name.
 	 * @param rawArgs Caller-supplied input arguments object.
 	 * @returns MCP `tools/call` payload (`isError` set on missing token or API errors).
@@ -210,57 +215,72 @@ export class StructMintCli {
 		}
 		inputPayload.maxTotalChargeUsd = spendCap;
 
-		const actorRef = encodeURIComponent(`structmint~${spec.actorSlug}`);
-		const url = `${this.baseUrl}/v2/acts/${actorRef}/run-sync-get-dataset-items?maxTotalChargeUsd=${encodeURIComponent(String(spendCap))}`;
+		const actor = `structmint/${spec.actorSlug}`;
+		const waitSeconds = Math.min(STATUS_WAIT_SECONDS, Math.floor(spec.defaultTimeoutMs / 1000));
+		let receipt;
 
 		try {
-			const controller = new AbortController();
-			const timer = setTimeout(() => controller.abort(), spec.defaultTimeoutMs);
-			let res: Response;
-			try {
-				res = await this.fetchImpl(url, {
-					method: "POST",
-					headers: {
-						Authorization: `Bearer ${token}`,
-						"Content-Type": "application/json",
-					},
-					body: JSON.stringify(inputPayload),
-					signal: controller.signal,
-				});
-			} finally {
-				clearTimeout(timer);
-			}
-
-			if (!res.ok) {
-				const errText = (await res.text()).replaceAll(token, "[REDACTED]").slice(0, 400);
+			const client = new StructMintClient(token, this.baseUrl, (url, init) => this.fetchImpl(url, {
+				...init,
+				redirect: "manual",
+				signal: AbortSignal.timeout(init?.method === "POST" ? LAUNCH_TIMEOUT_MS : (waitSeconds + 5) * 1000),
+			}));
+			receipt = await client.startRun(spec.actorSlug as StructMintActorSlug, inputPayload, { maxTotalChargeUsd: spendCap });
+			const { runId, runUrl } = receipt;
+			const { status, items, output } = await client.getRunResult(runId, waitSeconds);
+			const details = {
+				tool: spec.name,
+				actor,
+				runId,
+				runUrl,
+				datasetItemsUrl: `${this.baseUrl}/v2/actor-runs/${runId}/dataset/items`,
+				status,
+				outputState: "COMPLETE",
+				maxTotalChargeUsd: spendCap,
+				itemCount: items.length,
+			};
+			const text = JSON.stringify({ ...details, items, output }, null, 2);
+			return {
+				content: [{ type: "text", text: text.length <= MAX_RESPONSE_CHARS ? text : JSON.stringify({
+					...details,
+					items: [],
+					truncated: true,
+					nextAction: "Read the complete result from this run using its Console link or authenticated Dataset URL.",
+				}, null, 2) }],
+			};
+		} catch (error) {
+			const detail = error instanceof Error ? error.message : String(error);
+			const cause = error instanceof Error && error.cause instanceof Error ? ` ${error.cause.message}` : "";
+			const message = `${detail}${cause}`.replaceAll(token, "[REDACTED]").slice(0, 600);
+			if (!receipt) {
 				return {
 					isError: true,
-					content: [{ type: "text", text: `Apify API HTTP ${res.status} for structmint/${spec.actorSlug}: ${errText}` }],
+					content: [{ type: "text", text: `${message} Filter by Actor and start time at https://console.apify.com/actors/runs.` }],
 				};
 			}
-
-			const items = (await res.json()) as unknown[];
-			const serialized = JSON.stringify(
-				{
-					tool: spec.name,
-					actor: `structmint/${spec.actorSlug}`,
-					maxTotalChargeUsd: spendCap,
-					itemCount: Array.isArray(items) ? items.length : 0,
-					items,
-				},
-				null,
-				2,
-			);
-			const text =
-				serialized.length <= MAX_RESPONSE_CHARS
-					? serialized
-					: `${serialized.slice(0, MAX_RESPONSE_CHARS)}\n... [truncated]`;
-			return { content: [{ type: "text", text }] };
-		} catch (error) {
-			const message = (error instanceof Error ? error.message : String(error)).replaceAll(token, "[REDACTED]");
+			const lastStatus = error instanceof StructMintRunError ? error.status : undefined;
+			const status = lastStatus ?? receipt.status;
+			const failed = FAILED_RUN_STATUSES.has(status);
+			let outputState = "STATUS_UNAVAILABLE";
+			if (failed) outputState = "FAILED";
+			else if (lastStatus === "SUCCEEDED") outputState = "RESULT_UNAVAILABLE";
+			else if (lastStatus && ACTIVE_RUN_STATUSES.has(lastStatus)) outputState = "PENDING";
 			return {
-				isError: true,
-				content: [{ type: "text", text: `Failed executing structmint/${spec.actorSlug}: ${message}` }],
+				...(failed ? { isError: true } : {}),
+				content: [{ type: "text", text: JSON.stringify({
+					tool: spec.name,
+					actor,
+					runId: receipt.runId,
+					runUrl: receipt.runUrl,
+					datasetItemsUrl: `${this.baseUrl}/v2/actor-runs/${receipt.runId}/dataset/items`,
+					status,
+					outputState,
+					maxTotalChargeUsd: spendCap,
+					itemCount: 0,
+					items: [],
+					message,
+					nextAction: "Open this run in Apify Console to check its status and output before starting another.",
+				}, null, 2) }],
 			};
 		}
 	}
