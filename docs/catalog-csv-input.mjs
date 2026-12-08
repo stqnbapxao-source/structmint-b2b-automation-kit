@@ -22,7 +22,7 @@ function serializeCommaRows(rows) {
  * Check the CSV format and expose column names and a conservative charge row count.
  * @param {string} csv Sheet data with its header row and optional Excel separator declaration.
  * @param {string} delimiter Selected column separator if there is no declaration.
- * @returns {{csv: string, columns: string[], rows: string[][], rowCount: number}} Actor-ready CSV, parsed rows and dimensions.
+ * @returns {{csv: string, columns: string[], rows: string[][], rowCount: number, hasUnnamedColumns: boolean}} Actor-ready CSV, parsed rows and dimensions.
  * @throws {Error} If the input exceeds the Actor's limits or has ambiguous columns.
  */
 export function inspectCatalogCsv(csv, delimiter = ',') {
@@ -43,7 +43,48 @@ export function inspectCatalogCsv(csv, delimiter = ',') {
     throw new Error('Some rows have values beyond the header. Check the column count and quoted fields.');
   }
   const actorCsv = separator === ',' ? source : serializeCommaRows([header, ...rows]);
-  return { csv: actorCsv, columns, rows, rowCount: rows.length };
+  return { csv: actorCsv, columns, rows, rowCount: rows.length, hasUnnamedColumns: header.some(value => !value.trim()) };
+}
+
+/**
+ * Align local supplier CSV files by header name and preserve their data rows as text.
+ * @param {string[]} csvFiles CSV text in selection order.
+ * @param {string} delimiter Selected separator for files without an Excel separator declaration.
+ * @returns {ReturnType<typeof inspectCatalogCsv>} One catalog and its normalized CSV for the Actor.
+ * @throws {Error} If a source is invalid or the combined catalog exceeds the supported limits.
+ */
+export function combineCatalogCsv(csvFiles, delimiter = ',') {
+  if (csvFiles.length === 1) return inspectCatalogCsv(csvFiles[0], delimiter);
+  if (!csvFiles.length) throw new Error('Choose CSV files or paste CSV text.');
+  const catalogs = csvFiles.map((csv, index) => {
+    try {
+      const catalog = inspectCatalogCsv(csv, delimiter);
+      if (catalog.hasUnnamedColumns) throw new Error('Name every column before combining files.');
+      return catalog;
+    } catch (cause) {
+      throw new Error(`CSV file ${index + 1}: ${cause.message}`, { cause });
+    }
+  });
+  const rowCount = catalogs.reduce((sum, catalog) => sum + catalog.rowCount, 0);
+  if (rowCount > MAX_INPUT_ROWS) throw new Error('The combined CSV exceeds 50,000 input rows. Split the files into smaller batches.');
+  const columns = [...new Set(catalogs.flatMap(catalog => catalog.columns))];
+  if ((rowCount + 1) * (columns.length - 1) > MAX_INPUT_BYTES) {
+    throw new Error('The combined CSV exceeds 9 MiB. Use an Apify Dataset or public CSV URLs.');
+  }
+  const destination = new Map(columns.map((column, index) => [column, index]));
+  const rows = catalogs.flatMap(catalog => {
+    const indexes = catalog.columns.map(column => destination.get(column));
+    return catalog.rows.map(row => {
+      const aligned = Array(columns.length).fill('');
+      indexes.forEach((index, source) => { aligned[index] = row[source] ?? ''; });
+      return aligned;
+    });
+  });
+  const csv = serializeCommaRows([columns, ...rows]);
+  if (encoder.encode(csv).length > MAX_INPUT_BYTES) {
+    throw new Error('The combined CSV exceeds 9 MiB. Use an Apify Dataset or public CSV URLs.');
+  }
+  return { csv, columns, rows, rowCount, hasUnnamedColumns: false };
 }
 
 /**
@@ -161,15 +202,15 @@ export function mountCatalogCsvInput(page) {
     clearPreview();
     const current = revision;
     try {
-      const file = form.elements.csvFile.files[0];
       const pasted = form.elements.csvText.value;
-      if (!pasted.trim() && file?.size > MAX_INPUT_BYTES) {
-        throw new Error('This CSV exceeds 9 MiB. Use an Apify Dataset or a public CSV URL.');
+      const files = Array.from(form.elements.csvFile.files);
+      const usePasted = Boolean(pasted.trim());
+      if (!usePasted && files.reduce((total, file) => total + file.size, 0) > MAX_INPUT_BYTES) {
+        throw new Error('Selected CSV files exceed 9 MiB. Use an Apify Dataset or public CSV URLs.');
       }
-      const csv = pasted.trim() ? pasted : await file?.text();
+      const sources = usePasted ? [pasted] : await Promise.all(files.map(file => file.text()));
       if (current !== revision) return;
-      if (!csv) throw new Error('Choose a CSV file or paste CSV text.');
-      catalog = inspectCatalogCsv(csv, separators[form.elements.csvSeparator.value]);
+      catalog = combineCatalogCsv(sources, separators[form.elements.csvSeparator.value]);
       const choices = page.createDocumentFragment();
       for (const column of catalog.columns) {
         const label = page.createElement('label');
@@ -184,7 +225,8 @@ export function mountCatalogCsvInput(page) {
       updateEstimate(catalog.rowCount);
       fields.hidden = false;
       difyCopy.disabled = catalog.csv.length > DIFY_CATALOG_MAX_LENGTH;
-      status.textContent = `${rows} input rows. The table estimates the charge if all rows are kept.`;
+      const scope = sources.length > 1 ? ` across ${sources.length.toLocaleString('en-US')} files` : '';
+      status.textContent = `${rows} input rows${scope}. The table estimates the charge if all rows are kept.`;
       if (difyCopy.disabled) status.textContent += ' Split the CSV to fit the Dify sample limit of 20,000 characters.';
       keys.querySelector('input').focus();
     } catch (error) {

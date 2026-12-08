@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { catalogWorkbookJson, inspectCatalogCsv, mountCatalogCsvInput, previewCatalogMatches } from '../docs/catalog-csv-input.mjs';
+import { catalogWorkbookJson, combineCatalogCsv, inspectCatalogCsv, mountCatalogCsvInput, previewCatalogMatches } from '../docs/catalog-csv-input.mjs';
 
 test('prepares a workbook with exact column names, original CSV text and no sample records', () => {
   const csv = '\uFEFFItem Code, title ,price\r\n00105,"Tee, Blue\nCotton",\r\n00105,Blue,19.99\r\n,,\r\n';
@@ -46,6 +46,31 @@ test('preserves quoted multiline cells when copying tab-separated spreadsheet ro
   assert.equal(catalog.csv, 'SKU,Title\r\n00105,"First line\nSecond line, quoted"');
   assert.deepEqual(inspectCatalogCsv(catalog.csv).rows, [['00105', 'First line\nSecond line, quoted']]);
   assert.throws(() => inspectCatalogCsv('SKU;Title\n00105;Tee;Blue', ';'), /beyond the header/);
+});
+
+test('combines supplier files by named columns, preserves zeros, and previews composite keys', () => {
+  const first = 'Supplier,sku,Title\nA,00105,"Cotton, Blue"';
+  const second = '\uFEFFsep=;\r\nsku;Price;Supplier\r\n00105;"19,99";A\r\n00105;"20,99";B';
+  const catalog = combineCatalogCsv([first, second]);
+  assert.deepEqual(catalog.columns, ['Supplier', 'sku', 'Title', 'Price']);
+  assert.deepEqual(catalog.rows, [
+    ['A', '00105', 'Cotton, Blue', ''],
+    ['A', '00105', '', '19,99'],
+    ['B', '00105', '', '20,99'],
+  ]);
+  assert.equal(previewCatalogMatches(catalog, 'sku').outputRows, 1);
+  assert.equal(previewCatalogMatches(catalog, ['Supplier', 'sku']).outputRows, 2);
+  const input = JSON.parse(catalogWorkbookJson(catalog, ['Supplier', 'sku']));
+  assert.deepEqual(inspectCatalogCsv(input.csvText).rows, catalog.rows);
+  assert.equal(combineCatalogCsv([first]).csv, first);
+});
+
+test('rejects ambiguous supplier columns and limits the combined row count and padded size', () => {
+  assert.throws(() => combineCatalogCsv(['sku,title\n1,Tee', 'sku,\n2,Blue']), /CSV file 2.*Name every column/);
+  const bulk = 'sku\n' + '001\n'.repeat(25_001);
+  assert.throws(() => combineCatalogCsv([bulk, bulk]), /combined CSV exceeds 50,000/);
+  const headers = Array.from({ length: 400 }, (_, i) => `extra_${i}`).join(',');
+  assert.throws(() => combineCatalogCsv([bulk, `${headers}\nvalue`]), /combined CSV exceeds 9 MiB/);
 });
 
 test('copies normalized Dify CSV without selected keys and clears it after input changes', async () => {
@@ -104,6 +129,18 @@ test('copies normalized Dify CSV without selected keys and clears it after input
   await copy.listeners.click();
   assert.equal(fallback.hidden, true);
   assert.equal(csv.value, '');
+
+  form.elements.csvText.value = '';
+  form.elements.csvSeparator.value = 'comma';
+  form.elements.csvFile.files = ['sku,Title\n00105,Tee', 'Price,sku\n19.99,00105'].map(text => ({
+    size: text.length,
+    text: async () => text,
+  }));
+  form.elements.csvFile.listeners.change();
+  await form.listeners.submit(submit);
+  assert.match(controls.get('#catalog-csv-status').textContent, /2 input rows across 2 files/);
+  await copy.listeners.click();
+  assert.equal(csv.value, 'sku,Title,Price\r\n00105,Tee,\r\n00105,,19.99');
 });
 
 test('reports malformed and ambiguous CSV before an Actor input can be copied', () => {
