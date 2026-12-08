@@ -632,7 +632,7 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=8';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=9';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script">
@@ -650,6 +650,7 @@
         const bulkMediaSampleOutput = document.querySelector('#bulk-media-sample-output');
         const bulkMediaUseSample = document.querySelector('#bulk-media-use-sample');
         const bulkMediaSampleStatus = document.querySelector('#bulk-media-sample-status');
+        let bulkMediaAppliedSample = null;
 
         /**
          * Formats a whole number of USD microdollars as an event price.
@@ -680,8 +681,8 @@
          * @throws {Error} If the sample or expected download count cannot support an estimate.
          */
         function projectBulkMediaSample(sample, downloads) {
-          if (!Number.isInteger(downloads) || downloads < 1 || downloads > 50_000) {
-            throw new Error('Enter an expected download count from 1 to 50,000.');
+          if (!Number.isInteger(downloads) || downloads < 0 || downloads > 50_000) {
+            throw new Error('Enter an expected download count from 0 to 50,000.');
           }
           const sampleDownloads = sample?.downloadedCount;
           const sampleOptimized = sample?.optimizedImagesCount;
@@ -705,6 +706,21 @@
         }
 
         /**
+         * Updates conversion and storage fields from the applied sample.
+         * @param {object} sample Representative Bulk Media OUTPUT data.
+         * @param {number} downloads Planned downloads in the current estimate.
+         * @returns {void}
+         * @throws {Error} If the sample cannot support the estimate.
+         */
+        function writeBulkMediaProjection(sample, downloads) {
+          const projected = projectBulkMediaSample(sample, downloads);
+          for (const [field, value] of Object.entries(projected)) {
+            bulkMediaCostForm.elements[field].value = String(value);
+          }
+          bulkMediaSampleStatus.textContent = 'Sample measurements applied. Conversion and storage estimates update when you change the file count.';
+        }
+
+        /**
          * Reads a sample file locally and applies it to the current run estimate.
          * @returns {Promise<void>} Settles after showing projected values or a file error.
          */
@@ -715,13 +731,9 @@
             if (!file) throw new Error('Select the Bulk Media OUTPUT JSON first.');
             const sample = JSON.parse(await file.text());
             if (file !== bulkMediaSampleOutput.files[0]) return;
-            const { downloaded, optimized, storedMiB, uploadedMiB } = bulkMediaCostForm.elements;
-            const projected = projectBulkMediaSample(sample, downloaded.valueAsNumber);
-            optimized.value = String(projected.optimized);
-            storedMiB.value = String(projected.storedMiB);
-            uploadedMiB.value = String(projected.uploadedMiB);
+            writeBulkMediaProjection(sample, bulkMediaCostForm.elements.downloaded.valueAsNumber);
+            bulkMediaAppliedSample = sample;
             renderBulkMediaCost();
-            bulkMediaSampleStatus.textContent = 'Sample measurements applied. Check the selected pricing tier and run memory.';
           } catch (error) {
             if (file === bulkMediaSampleOutput.files[0]) {
               bulkMediaSampleStatus.textContent = error instanceof SyntaxError
@@ -729,6 +741,29 @@
                 : error instanceof Error ? error.message : 'Could not read the sample file.';
             }
           }
+        }
+
+        /**
+         * Refreshes a sample-based projection or switches to manually entered storage values.
+         * @param {Event} event Form input event.
+         * @returns {void}
+         */
+        function updateBulkMediaCost(event) {
+          const { downloaded, optimized, storedMiB, uploadedMiB } = bulkMediaCostForm.elements;
+          if ([optimized, storedMiB, uploadedMiB].includes(event.target)) {
+            if (bulkMediaAppliedSample) bulkMediaSampleStatus.textContent = 'Using manually entered conversion and storage values.';
+            bulkMediaAppliedSample = null;
+          } else if (event.target === downloaded && bulkMediaAppliedSample) {
+            try {
+              writeBulkMediaProjection(bulkMediaAppliedSample, downloaded.valueAsNumber);
+            } catch (error) {
+              optimized.value = '';
+              storedMiB.value = '';
+              uploadedMiB.value = '';
+              bulkMediaSampleStatus.textContent = error instanceof Error ? error.message : 'Could not scale the sample.';
+            }
+          }
+          renderBulkMediaCost();
         }
 
         /**
@@ -771,7 +806,7 @@
         bulkMediaCostForm.hidden = false;
         bulkMediaSample.hidden = false;
         bulkMediaUseSample.addEventListener('click', applyBulkMediaSample);
-        bulkMediaCostForm.addEventListener('input', renderBulkMediaCost);
+        bulkMediaCostForm.addEventListener('input', updateBulkMediaCost);
         bulkMediaCostForm.addEventListener('submit', (event) => event.preventDefault());
         renderBulkMediaCost();
       </script>

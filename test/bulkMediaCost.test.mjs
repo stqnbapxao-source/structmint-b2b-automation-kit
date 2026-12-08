@@ -25,7 +25,7 @@ function renderEstimate({ tier = 'free', memoryGb = 1, downloaded = 100, optimiz
    * @returns {{value: string, valueAsNumber: number}} Numeric input test double.
    */
   function numberInput(initial) {
-    return { value: String(initial), get valueAsNumber() { return Number(this.value); } };
+    return { value: String(initial), get valueAsNumber() { return this.value === '' ? NaN : Number(this.value); } };
   }
   const form = {
     hidden: true,
@@ -38,7 +38,9 @@ function renderEstimate({ tier = 'free', memoryGb = 1, downloaded = 100, optimiz
       uploadedMiB: numberInput(uploadedMiB),
     },
     checkValidity: () => inputsValid,
-    addEventListener: () => {},
+    addEventListener(event, listener) {
+      if (event === 'input') this.onInput = listener;
+    },
   };
   const total = {};
   const error = {};
@@ -80,6 +82,18 @@ function renderEstimate({ tier = 'free', memoryGb = 1, downloaded = 100, optimiz
     async applySample(output) {
       fileInput.files = [{ text: async () => JSON.stringify(output) }];
       await onSampleClick();
+      return { ...snapshot(), sampleMessage: sampleStatus.textContent };
+    },
+    /**
+     * Changes a calculator field and invokes the form's input listener.
+     * @param {string} field Name of the input.
+     * @param {string|number} value Pending value from the field.
+     * @returns {object} Current displayed estimate.
+     */
+    changeField(field, value) {
+      const target = form.elements[field];
+      target.value = String(value);
+      form.onInput({ target });
       return { ...snapshot(), sampleMessage: sampleStatus.textContent };
     },
   };
@@ -140,4 +154,25 @@ test('keeps exact whole conversions and ignores samples interrupted by a charge 
   const blocked = await estimate.applySample({ ...sample, budgetLimitReached: true, optimizedImagesCount: 100 });
   assert.equal(blocked.total, measured.total);
   assert.match(blocked.sampleMessage, /no budget stop/);
+});
+
+test('reprojects a measured batch as counts change and respects an explicit manual override', async () => {
+  const estimate = renderEstimate();
+  const sample = {
+    status: 'SUCCEEDED', downloadedCount: 50, optimizedImagesCount: 50, budgetLimitReached: false,
+    billing: { totalStoredBytes: 6_220_062, totalCloudBytes: 0 },
+  };
+  assert.equal((await estimate.applySample(sample)).total, '$0.33505');
+  const larger = estimate.changeField('downloaded', 1000);
+  assert.equal(larger.total, '$3.33005');
+  assert.equal(larger.rows.optimize[0], '1,000');
+  assert.equal(larger.rows.store[0], '12');
+  assert.equal(estimate.changeField('downloaded', '').total, '—');
+  assert.equal(estimate.changeField('downloaded', 1000).total, '$3.33005');
+  assert.equal(estimate.changeField('downloaded', 0).total, '$0.00005');
+  assert.equal(estimate.changeField('downloaded', 1000).total, '$3.33005');
+  assert.equal(estimate.changeField('storedMiB', '').total, '—');
+  const manual = estimate.changeField('storedMiB', 30);
+  assert.match(manual.sampleMessage, /manually entered/);
+  assert.equal(estimate.changeField('downloaded', 1400).rows.store[0], '3');
 });

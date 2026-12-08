@@ -326,13 +326,16 @@ export function setupShopifyBulkInput(page) {
     }
   }
 
-  /** Apply the prepared file count without changing storage or other estimate inputs. @returns {void} */
+  /** Apply the Shopify batch counts and clear the previous batch's storage assumptions. @returns {void} */
   function applyCounts() {
     const calculator = page.querySelector('#bulk-media-cost-form');
-    calculator.elements.downloaded.value = String(count);
-    calculator.elements.optimized.value = String(optimized);
-    calculator.dispatchEvent(new Event('input', { bubbles: true }));
-    status.textContent = 'File counts added to the estimate. Check the storage and upload sizes for your batch.';
+    const { downloaded, optimized: converted, storedMiB, uploadedMiB } = calculator.elements;
+    downloaded.value = String(count);
+    converted.value = String(optimized);
+    storedMiB.value = '';
+    uploadedMiB.value = '0';
+    storedMiB.dispatchEvent(new Event('input', { bubbles: true }));
+    status.textContent = 'File counts added. Enter the estimated Apify storage size or apply a sample run with matching ZIP settings.';
     page.querySelector('#bulk-media-cost-title').scrollIntoView();
   }
 
