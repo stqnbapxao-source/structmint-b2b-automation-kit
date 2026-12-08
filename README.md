@@ -213,7 +213,7 @@ For one product image, use these arguments for `call-actor`. The `input` limits 
 
 If Apify returns before the run finishes, use `get-actor-run` with the returned run ID. When it succeeds, use `get-key-value-store-record` with its key-value store ID and the key `ARCHIVE.zip`.
 
-Using Dify? [Merge a catalog CSV and download Excel](./workflows/dify/catalog-dedupe-to-excel.md) or [recover a long audio transcript from an existing Apify run](./workflows/dify/recover-audio-transcript.md).
+Using Dify? [Convert a product image to a WebP ZIP](./workflows/dify/product-image-to-webp-zip.md), [merge a catalog CSV and download Excel](./workflows/dify/catalog-dedupe-to-excel.md), or [recover a long audio transcript from an existing Apify run](./workflows/dify/recover-audio-transcript.md).
 
 ### Option B — One-Command Zero-Dependency `npx` (Claude Desktop, Cursor & VS Code)
 

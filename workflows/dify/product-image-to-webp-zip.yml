@@ -1,0 +1,190 @@
+app:
+  name: Download one product image as a WebP ZIP
+  description: Convert a public product image to WebP and save ARCHIVE.zip in the
+    Apify run.
+  mode: workflow
+  icon: 📦
+  icon_background: '#E0EAFF'
+  use_icon_as_answer_icon: false
+kind: app
+version: 0.5.0
+dependencies:
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: structmint/structmint_automation:0.2.0@1a34e4381a8e9d589df2131dcfd5e3f713d36427598cb6c6fca3d17fb0f0c5a8
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      enabled: false
+    opening_statement: ''
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+  graph:
+    edges:
+    - id: start-source-convert-target
+      source: start
+      sourceHandle: source
+      target: convert
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: tool
+    - id: convert-source-result-target
+      source: convert
+      sourceHandle: source
+      target: result
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: tool
+        targetType: end
+    nodes:
+    - id: start
+      type: custom
+      height: 90
+      width: 244
+      position:
+        x: 30
+        y: 230
+      positionAbsolute:
+        x: 30
+        y: 230
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Product image URL
+        desc: Paste one public product image URL.
+        selected: false
+        type: start
+        variables:
+        - variable: image_url
+          label: Product image URL
+          type: text-input
+          required: true
+          max_length: 2048
+          options: []
+    - id: convert
+      type: custom
+      height: 126
+      width: 244
+      position:
+        x: 334
+        y: 230
+      positionAbsolute:
+        x: 334
+        y: 230
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Convert and ZIP
+        desc: One Apify run converts one image to WebP, saves ARCHIVE.zip, and has
+          a $0.01 charge cap.
+        selected: false
+        type: tool
+        provider_id: structmint/structmint_automation/structmint_automation
+        provider_name: structmint/structmint_automation/structmint_automation
+        provider_type: builtin
+        plugin_id: structmint/structmint_automation
+        plugin_unique_identifier: structmint/structmint_automation:0.2.0@1a34e4381a8e9d589df2131dcfd5e3f713d36427598cb6c6fca3d17fb0f0c5a8
+        tool_name: bulk_media_downloader
+        tool_label: Bulk File & Media Downloader
+        tool_node_version: '2'
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 0
+        tool_parameters:
+          urls_text:
+            type: variable
+            value:
+            - start
+            - image_url
+        tool_configurations:
+          max_files:
+            type: constant
+            value: 1
+          optimize_images:
+            type: constant
+            value: true
+          image_format:
+            type: constant
+            value: webp
+          max_width:
+            type: constant
+            value: 1200
+          store_in_kvs:
+            type: constant
+            value: true
+          create_zip_archive:
+            type: constant
+            value: true
+          upload_to_s3:
+            type: constant
+            value: false
+          max_spend_usd:
+            type: constant
+            value: 0.01
+        output_schema:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+            item_count:
+              type: integer
+            actor_slug:
+              type: string
+            max_spend_usd:
+              type: number
+    - id: result
+      type: custom
+      height: 108
+      width: 244
+      position:
+        x: 638
+        y: 230
+      positionAbsolute:
+        x: 638
+        y: 230
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Download results
+        desc: Check item status and download ARCHIVE.zip from the matching Apify run.
+        selected: false
+        type: end
+        outputs:
+        - variable: returned_files
+          value_selector:
+          - convert
+          - item_count
+          value_type: number
+        - variable: items
+          value_selector:
+          - convert
+          - items
+          value_type: array[object]
+    viewport:
+      x: 0
+      y: 0
+      zoom: 0.8

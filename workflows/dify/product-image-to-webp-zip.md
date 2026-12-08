@@ -1,0 +1,21 @@
+# Convert a product image to a WebP ZIP in Dify
+
+Use the [StructMint Automation plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation) in a private Dify Workflow. This example downloads one public image, converts it to WebP and saves `ARCHIVE.zip` in the Apify run.
+
+## Try one product image
+
+Import the [Dify app package](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/product-image-to-webp-zip.ifpkg) or the [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/product-image-to-webp-zip.yml). Both reference StructMint Automation 0.2.0. Select your Apify credential in **Convert and ZIP**, then paste this public URL into **Product image URL** and run the workflow once. [Dify app import](https://docs.dify.ai/en/cloud/use-dify/workspace/export-import-apps).
+
+```text
+https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png
+```
+
+The Workflow limits the run to one file, resizes to at most 1200 px wide, saves the files in Apify and sets a $0.01 Actor charge cap. Automatic retries are disabled. Check that Dify returned one file record with `status` set to `downloaded`. [Preview a sample ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/sample-outputs/catalog-webp-preview.zip).
+
+## Get the ZIP from that run
+
+1. Open [Bulk Media in Apify Console](https://console.apify.com/actors/szxBZWVjoOwVr1MXL) in the account connected to Dify. In **Runs**, match the start time and URL in the **Input** tab to your Dify execution. Keep the run URL for later.
+2. When that run reaches **Succeeded**, open **Storage → Key-value store** and download `ARCHIVE.zip`. Open the ZIP and check that it contains the WebP image.
+3. If Dify timed out, check the same Apify run before trying again. A run that is still processing may produce the ZIP once it finishes. [Apify run storage](https://docs.apify.com/storage/key-value-store).
+
+Before processing a larger batch, estimate the charge for its downloads, image conversions and Apify storage, then set the file limit and charge cap for the batch. [Estimate a Bulk Media batch](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-media-cost).
