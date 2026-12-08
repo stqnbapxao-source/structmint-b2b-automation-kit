@@ -112,15 +112,19 @@ test('only the expected Actor and a successful terminal status reach Dataset rea
   assert.throws(() => checkRun({ ...run, id: 'anotherRun', status: 'SUCCEEDED' }), /expected run/);
 });
 
-test('empty Dataset results stay silent while malformed responses surface a recovery link', () => {
-  /** Runs the import’s Dataset reader. @param {unknown} body Dataset response body. @returns {object[]} Extracted rows. @throws {Error} If the body is not an array. */
-  function unpack(body) {
+test('an empty Dataset reaches the formatter only when PDF processing failed', () => {
+  /** Runs the import’s Dataset reader. @param {unknown} body Dataset response body. @param {number} documentsFailed Failed PDFs in OUTPUT. @returns {object[]} Extracted rows or an item to report the failure. @throws {Error} If the body is not an array. */
+  function unpack(body, documentsFailed = 0) {
     return runInNewContext(`(function () {${unpackNode.parameters.jsCode}})()`, {
       $input: { first: () => ({ json: { body } }) },
-      $: () => ({ first: () => ({ json: receipt }) }),
+      $: name => ({ first: () => ({ json: name === 'Check PDF Watch Summary' ? { documentsFailed } : receipt }) }),
     });
   }
   assert.equal(unpack([]).length, 0);
+  const partial = unpack([], 1);
+  assert.equal(partial.length, 1);
+  assert.equal(partial[0].pairedItem.item, 0);
+  assert.throws(() => formatDigests(partial.map(item => item.json), 1), /1 failed PDF.*view\/runs\/PdfWatchSample/);
   const [document] = unpack([null, { documentId: 'fees' }]);
   assert.equal(document.json.documentId, 'fees');
   assert.equal(document.pairedItem.item, 0);
@@ -269,6 +273,7 @@ test('filters baselines, byte-only changes, incomplete extractions and gated dif
     { watchStatus: 'CHANGED' },
   ];
   assert.equal(formatDigests(records).length, 0);
+  assert.throws(() => formatDigests(records, 2), /2 failed PDF.*view\/runs\/PdfWatchSample/);
 });
 
 test('preserves all report changes and links each digest to its source item', () => {
