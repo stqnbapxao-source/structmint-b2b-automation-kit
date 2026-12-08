@@ -43,6 +43,8 @@ Connect Bulk Media, Dataset Merger, or Audio after an upstream Apify Actor using
 | **[Dataset Deduplicator & CSV/Excel Exporter](https://apify.com/structmint/dataset-lead-dedupe-normalizer)** (`dataset-lead-dedupe-normalizer`) | `sourceDatasetIds: ["{{resource.defaultDatasetId}}"]` | **`$1.80005` on Free or Bronze** for 6,000 cleaned output rows and Actor start at 512 MB. CSV and native Excel are included. |
 | **[Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber)** (`audio-podcast-transcriber`) | `sourceDatasetId` (`{{resource.defaultDatasetId}}`) + optional `audioUrlField` (auto-detects `audioUrl`, `enclosureUrl`, `mediaUrl`, etc.) | For one 60-minute file at 2 GB on Free or Bronze, Actor events total **`$0.33010`** with local Whisper `tiny`/`base` or **`$0.15010`** with BYOK. Optional RAG adds an Actor charge. BYOK provider usage is billed by the provider. |
 
+Download the [sample Excel, CSV, WebP ZIP, and Whisper captions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sample-outputs) produced from the public demo inputs.
+
 ### Turn a catalog CSV into a WebP ZIP
 
 Use the [three-row sample CSV](./samples/catalog-product-images.csv) to test a catalog that has two distinct photos for the same SKU and one duplicate row. If you already have a plain list of unique image URLs, paste it directly into [Bulk Media](https://apify.com/structmint/bulk-file-media-downloader) to run one Actor.
