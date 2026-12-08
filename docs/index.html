@@ -919,7 +919,7 @@
             <summary>Prepare Actor input for these files</summary>
             <label for="audio-run-urls">Public audio or video URLs, one per duration in the same order</label>
             <textarea id="audio-run-urls" name="mediaUrls" rows="3" spellcheck="false"></textarea>
-            <p class="estimate-notes">Use file URLs here. For an RSS feed, set its episode limit in Apify.</p>
+            <p class="estimate-notes">Use file URLs here. For an RSS feed or Dataset, open the Actor form, clear any sample URL from <strong>Audio / Video URLs</strong>, and set the episode or item limit for your first run.</p>
             <label id="audio-run-provider" hidden>BYOK provider
               <select name="provider">
                 <option value="groq">Groq</option>
@@ -932,6 +932,7 @@
             <div id="audio-run-result" hidden>
               <label for="audio-run-json">Audio Transcriber input JSON</label>
               <textarea id="audio-run-json" name="runInput" rows="7" readonly spellcheck="false"></textarea>
+              <p class="estimate-notes">Replace the Actor’s entire <strong>JSON</strong> input with the copied configuration.</p>
               <p id="audio-run-options"></p>
               <button class="btn" type="button" id="audio-run-copy">Copy JSON</button>
             </div>
