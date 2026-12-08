@@ -3,16 +3,19 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Remote Jobs Watch — Only-New Alerts\n\nPolls **Jobicy**, **Remote OK**, and **We Work Remotely** via [`structmint/remote-jobs-watch-aggregator`](https://apify.com/structmint/remote-jobs-watch-aggregator) using server-side **Watch Mode** (`onlyNew: true`). Watch mode suppresses previously delivered IDs across sequential runs of the same watch (90-day / 15,000-ID / 1.8 MB retention).\n\n### Quick Setup\n1. Set the `APIFY_API_TOKEN` environment variable (or switch the HTTP Request node to Header Auth with `Authorization: Bearer <token>`).\n2. Edit **Watch Config** to set your `keywords`, `remoteEligibility` (`worldwide`, `eu-remote`, `us-remote`, `americas-remote`, `apac-remote`, `uk-remote`, `region-restricted`, `unknown`), and a stable `watchStateKey`.\n3. Connect the final node (**Format Alert Digest**) to Slack, Discord, Telegram, Email, or Google Sheets.\n\n### Pricing & Cadence\n- **Schedule:** Hourly at minute 07. Coordinate other runs to respect Jobicy's hourly limit.\n- **Cost guard:** Built-in `?maxTotalChargeUsd=0.05` cap (`$0.00005` run start + `$0.0009–$0.0012` per newly delivered job; empty Watch runs emit `0` listing events).\n- **Attribution:** Every alert keeps `sourceAttribution` and `canonicalJobUrl`.",
-        "height": 420,
-        "width": 360,
+        "content": "## Remote Jobs Watch\n\n1. Set the same **Header Auth** credential (Authorization: Bearer <your Apify token>) on the four HTTP Request nodes. Configure your feeds, filters and watch key.\n\n2. Use **Manual Test** with an empty recovery ID for a test launch. **Notify on Jobs or Warnings** has a true output for downstream alerts and a false output for a quiet hour.\n\n3. If a read or wait fails, set the existing run ID in **Manual Recovery Config** and use Manual Test to read the same run. If the launch returned no ID, inspect Apify Runs before retrying. Use the digest ID to avoid sending a recovered digest twice.\n\n4. Activate one hourly schedule per watch at minute 07. To continue an existing watch, use the same watch key and filter settings and stop the old schedule before activating this template.\n\nThe launch keeps the $0.05 Actor charge cap. The digest includes original salary, source attribution and canonical job URLs. The run reports delivered rows per board plus warnings from OUTPUT. The current Actor output lacks per-board drop totals.",
+        "height": 540,
+        "width": 515,
         "color": 4
       },
       "id": "setup-sticky-note",
       "name": "Setup & Attribution Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [60, 140]
+      "position": [
+        0,
+        -340
+      ]
     },
     {
       "parameters": {
@@ -30,7 +33,75 @@
       "name": "Every Hour (Watch Schedule)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [460, 300]
+      "position": [
+        495,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "manual-test-pdf-watch",
+      "name": "Manual Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        405
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "existing-run-id",
+              "name": "existingRunId",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "manual-recovery-config",
+      "name": "Manual Recovery Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        245,
+        405
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "use-existing-run",
+              "leftValue": "={{ $json.existingRunId.trim().length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "existing-run-check",
+      "name": "Existing Apify Run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        490,
+        405
+      ]
     },
     {
       "parameters": {
@@ -42,37 +113,77 @@
       "name": "1. Configure Watch Filters",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [700, 300]
+      "position": [
+        735,
+        100
+      ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/structmint~remote-jobs-watch-aggregator/run-sync-get-dataset-items?maxTotalChargeUsd=0.05",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
-            }
-          ]
-        },
+        "url": "https://api.apify.com/v2/acts/structmint~remote-jobs-watch-aggregator/runs?waitForFinish=0&maxTotalChargeUsd=0.05",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ $json }}",
         "options": {
-          "response": {
-            "response": {
-              "neverError": false
-            }
-          }
+          "timeout": 30000
         }
       },
       "id": "fetch-only-new-jobs",
-      "name": "2. Run Remote Jobs Watch (Apify)",
+      "name": "Start Remote Jobs Watch",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [940, 300]
+      "position": [
+        980,
+        100
+      ],
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $input.first().json;\nconst runId = source.data?.id ?? source.existingRunId?.trim();\nif (typeof runId !== 'string' || !/^[A-Za-z0-9]+$/.test(runId)) {\n  throw new Error('Enter a valid Apify run ID, or check Apify run history before retrying a launch without a receipt.');\n}\nreturn [{ json: {\n  runId,\n  runUrl: 'https://console.apify.com/view/runs/' + runId,\n  pollUntil: Date.now() + 10 * 60 * 1000\n} }];"
+      },
+      "id": "keep-run-receipt",
+      "name": "Keep Apify Run ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1230,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId }}",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "get-run-status",
+      "name": "Read Apify Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1470,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { runId, runUrl, pollUntil } = $('Keep Apify Run ID').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== runId || run.actId !== 'Eqyied705FtGJMpXp') {\n  throw new Error('Use the expected run from StructMint Remote Jobs Watch: ' + runUrl);\n}\nif (['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)) {\n  if (Date.now() < pollUntil) return [{ json: { runId, runUrl, shouldPoll: true } }];\n  throw new Error('Stopped waiting for Apify. Check the existing run before starting another: ' + runUrl);\n}\nif (!['SUCCEEDED', 'FAILED', 'TIMED-OUT', 'ABORTED'].includes(run.status)) {\n  throw new Error('Apify returned an unknown run status. Check ' + runUrl);\n}\nreturn [{ json: { runId, runUrl, apifyStatus: run.status, shouldPoll: false } }];"
+      },
+      "id": "check-run-status",
+      "name": "Check Apify Run Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1710,
+        310
+      ]
     },
     {
       "parameters": {
@@ -80,40 +191,143 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
+            "typeValidation": "strict"
           },
           "conditions": [
             {
-              "id": "has-job-id",
-              "leftValue": "={{ $json.jobId }}",
+              "id": "run-pending",
+              "leftValue": "={{ $json.shouldPoll }}",
               "rightValue": "",
               "operator": {
-                "type": "string",
-                "operation": "notEmpty",
+                "type": "boolean",
+                "operation": "true",
                 "singleValue": true
               }
             }
           ],
           "combinator": "and"
-        },
-        "options": {}
+        }
       },
-      "id": "skip-empty-runs",
-      "name": "3. Skip Empty Watch Runs",
+      "id": "poll-again",
+      "name": "Still Running?",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [1180, 300]
+      "typeVersion": 2,
+      "position": [
+        1950,
+        310
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const jobs = $input.all().map(i => i.json).filter(j => j && j.jobId);\nif (!jobs.length) return [];\n\n/** @param {{salaryMinUsd?: number | null, salaryMaxUsd?: number | null, salaryOriginal?: string | null}} job\n * @returns {string} Salary with original disclosure when conversion is unavailable.\n */\nfunction formatSalary({ salaryMinUsd: min, salaryMaxUsd: max, salaryOriginal }) {\n  const thousands = value => `$${Math.round(value / 1000)}k`;\n  if (min != null && max != null) {\n    return min === max ? `${thousands(min)}/yr` : `${thousands(min)}–${thousands(max)}/yr`;\n  }\n  if (min != null) return `from ${thousands(min)}/yr`;\n  if (max != null) return `up to ${thousands(max)}/yr`;\n  return salaryOriginal ? `annual USD unavailable (${salaryOriginal})` : 'Salary not disclosed';\n}\n\nconst lines = jobs.map((job, idx) => {\n  const salary = formatSalary(job);\n  const region = job.remoteEligibility || 'unspecified';\n  const source = job.sourceAttribution || job.sourceName || job.sourceBoard;\n  return `${idx + 1}. **${job.title}** — ${job.companyName} (${region} · ${salary})\\n   Source: ${source} · ${job.canonicalJobUrl}`;\n});\n\nconst byBoard = jobs.reduce((acc, j) => {\n  const key = j.sourceAttribution || j.sourceBoard || 'unknown';\n  acc[key] = (acc[key] || 0) + 1;\n  return acc;\n}, {});\n\nreturn [\n  {\n    json: {\n      newJobsCount: jobs.length,\n      bySource: byBoard,\n      generatedAt: new Date().toISOString(),\n      digestMarkdown: `### ${jobs.length} New Remote Jobs Found\\n\\n${lines.join('\\n\\n')}`,\n      jobs\n    }\n  }\n];"
+        "resume": "timeInterval",
+        "amount": 10,
+        "unit": "seconds"
+      },
+      "id": "wait-before-poll",
+      "name": "Wait Before Checking Again",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        100
+      ],
+      "webhookId": "b775ea14-bec7-46af-98bf-4dbe15cb7027"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId + '/key-value-store/records/OUTPUT' }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text",
+              "outputPropertyName": "body"
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "read-remote-jobs-summary",
+      "name": "Read Remote Jobs OUTPUT",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        425
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $('Keep Apify Run ID').first().json.runId + '/dataset/items?format=json' }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "read-remote-jobs-dataset",
+      "name": "Read Remote Jobs Dataset",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2440,
+        425
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { runId, runUrl, apifyStatus } = $('Check Apify Run Status').itemMatching(0).json;\nconst summaryResponse = $('Read Remote Jobs OUTPUT').first().json;\nif (summaryResponse.statusCode !== 200) {\n  throw new Error('Could not read Remote Jobs OUTPUT (HTTP ' + summaryResponse.statusCode + '). Check the existing run: ' + runUrl);\n}\nlet summary;\ntry {\n  summary = typeof summaryResponse.body === 'string' ? JSON.parse(summaryResponse.body) : summaryResponse.body;\n} catch {\n  throw new Error('Remote Jobs OUTPUT was not valid JSON. Check ' + runUrl);\n}\nconst counts = ['stagedCount', 'deliveredCount', 'deferredCount'];\nif (summary?.actorSlug !== 'remote-jobs-watch-aggregator' || typeof summary.status !== 'string'\n    || typeof summary.checkpointStatus !== 'string' || !Array.isArray(summary.warnings)\n    || counts.some(key => !Number.isInteger(summary[key]) || summary[key] < 0)) {\n  throw new Error('Remote Jobs OUTPUT did not contain a valid summary. Check ' + runUrl);\n}\nconst response = $input.first().json;\nconst records = response.body;\nif (response.statusCode !== 200 || !Array.isArray(records)) {\n  throw new Error('Could not read the existing Remote Jobs Dataset. Check ' + runUrl);\n}\nconst warnings = summary.warnings.filter(message => typeof message === 'string' && message.trim());\nconst successful = apifyStatus === 'SUCCEEDED' && summary.status === 'SUCCEEDED';\nconst checkpointReady = ['not-requested', 'verified', 'reconciled', 'committed'].includes(summary.checkpointStatus);\nconst validDelivery = records.length === summary.deliveredCount && records.every(row => typeof row?.jobId === 'string' && row.jobId);\nif (!successful) warnings.push(summary.errorMessage || 'Run status: ' + apifyStatus + ' (' + summary.status + ').');\nif (!checkpointReady) warnings.push('Watch checkpoint needs review: ' + summary.checkpointStatus + '.');\nif (!validDelivery) warnings.push('Dataset rows could not be matched to the run delivery summary.');\nif (summary.deferredCount) warnings.push(summary.deferredCount + ' eligible jobs were deferred this run.');\nconst jobs = successful && checkpointReady && validDelivery ? records : [];\nconst boardLabels = { jobicy: 'Jobicy', remoteok: 'Remote OK', weworkremotely: 'We Work Remotely' };\nconst deliveredBySource = { Jobicy: 0, 'Remote OK': 0, 'We Work Remotely': 0 };\nconst bySource = Object.create(null);\nfor (const job of jobs) {\n  const board = Object.hasOwn(boardLabels, job.sourceBoard) ? boardLabels[job.sourceBoard] : 'Unknown';\n  deliveredBySource[board] = (deliveredBySource[board] ?? 0) + 1;\n  const label = job.sourceAttribution || job.sourceBoard || 'unknown';\n  bySource[label] = (bySource[label] ?? 0) + 1;\n}\n\n/** Format the annual estimate while retaining the disclosed salary. @param {object} job Delivered job. @returns {string} Salary text. */\nfunction salaryText(job) {\n  const { salaryMinUsd: min, salaryMaxUsd: max, salaryOriginal } = job;\n  const thousands = value => '$' + Math.round(value / 1000) + 'k';\n  let annual;\n  if (min != null && max != null) annual = min === max ? thousands(min) + '/yr' : thousands(min) + '–' + thousands(max) + '/yr';\n  else if (min != null) annual = 'from ' + thousands(min) + '/yr';\n  else if (max != null) annual = 'up to ' + thousands(max) + '/yr';\n  if (!annual) return salaryOriginal || 'Salary not disclosed';\n  return salaryOriginal ? annual + ' · as published: ' + salaryOriginal : annual;\n}\n\nconst lines = jobs.map((job, index) =>\n  (index + 1) + '. **' + job.title + '** — ' + job.companyName + ' (' + (job.remoteEligibility || 'unspecified') + ' · '\n  + salaryText(job) + ')\\n   Source: ' + (job.sourceAttribution || job.sourceName || job.sourceBoard) + ' · ' + job.canonicalJobUrl,\n);\nconst heading = jobs.length ? '### ' + jobs.length + ' New Remote Jobs Found' : '### Remote Jobs Watch';\nconst deliveryNote = successful && checkpointReady && validDelivery\n  ? 'Delivered by source: ' + Object.entries(deliveredBySource).map(([source, value]) => source + ' ' + value).join(' · ')\n  : 'Delivery counts need review. See the Apify run.';\nconst status = warnings.length ? 'REVIEW_RUN' : jobs.length ? 'NEW_JOBS' : 'NO_NEW_JOBS';\nconst digestMarkdown = [\n  heading, deliveryNote,\n  ...warnings.map(warning => '- ' + warning),\n  ...lines,\n  '[Apify run](' + runUrl + ')',\n].join('\\n\\n');\nreturn [{\n  json: {\n    runId, runUrl, digestId: runId, status, shouldNotify: warnings.length > 0 || jobs.length > 0,\n    stagedCount: summary.stagedCount, deliveredCount: summary.deliveredCount, deferredCount: summary.deferredCount,\n    checkpointStatus: summary.checkpointStatus, warnings,\n    newJobsCount: jobs.length, bySource, deliveredBySource: successful && checkpointReady && validDelivery ? deliveredBySource : null,\n    droppedBySource: null, generatedAt: new Date().toISOString(), digestMarkdown, jobs,\n  },\n}];"
       },
       "id": "format-alert-digest",
       "name": "4. Format Attributed Alert Digest",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1420, 240]
+      "position": [
+        2680,
+        425
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "run-pending",
+              "leftValue": "={{ $json.shouldNotify }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "notify-digest",
+      "name": "Notify on Jobs or Warnings",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2920,
+        425
+      ]
     }
   ],
   "connections": {
@@ -128,29 +342,142 @@
         ]
       ]
     },
+    "Manual Test": {
+      "main": [
+        [
+          {
+            "node": "Manual Recovery Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Recovery Config": {
+      "main": [
+        [
+          {
+            "node": "Existing Apify Run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing Apify Run?": {
+      "main": [
+        [
+          {
+            "node": "Keep Apify Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "1. Configure Watch Filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "1. Configure Watch Filters": {
       "main": [
         [
           {
-            "node": "2. Run Remote Jobs Watch (Apify)",
+            "node": "Start Remote Jobs Watch",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "2. Run Remote Jobs Watch (Apify)": {
+    "Start Remote Jobs Watch": {
       "main": [
         [
           {
-            "node": "3. Skip Empty Watch Runs",
+            "node": "Keep Apify Run ID",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "3. Skip Empty Watch Runs": {
+    "Keep Apify Run ID": {
+      "main": [
+        [
+          {
+            "node": "Read Apify Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Apify Run Status": {
+      "main": [
+        [
+          {
+            "node": "Check Apify Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Apify Run Status": {
+      "main": [
+        [
+          {
+            "node": "Still Running?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still Running?": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Checking Again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Remote Jobs OUTPUT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Checking Again": {
+      "main": [
+        [
+          {
+            "node": "Read Apify Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Remote Jobs OUTPUT": {
+      "main": [
+        [
+          {
+            "node": "Read Remote Jobs Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Remote Jobs Dataset": {
       "main": [
         [
           {
@@ -158,8 +485,18 @@
             "type": "main",
             "index": 0
           }
-        ],
-        []
+        ]
+      ]
+    },
+    "4. Format Attributed Alert Digest": {
+      "main": [
+        [
+          {
+            "node": "Notify on Jobs or Warnings",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     }
   },
