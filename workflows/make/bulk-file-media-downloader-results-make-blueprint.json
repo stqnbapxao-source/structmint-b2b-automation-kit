@@ -31,7 +31,7 @@
         "handleErrors": true
       },
       "mapper": {
-        "url": "https://api.apify.com/v2/actor-runs/{{1.runId}}?waitForFinish=0",
+        "url": "https://api.apify.com/v2/actor-runs/{{encodeURL(1.runId)}}?waitForFinish=0",
         "method": "get",
         "headers": [
           {
@@ -50,6 +50,53 @@
       }
     },
     {
+      "id": 8,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "{{2.data.data.id}}"
+          },
+          {
+            "name": "runStatus",
+            "value": "{{2.data.data.status}}"
+          },
+          {
+            "name": "runUrl",
+            "value": "https://console.apify.com/view/runs/{{2.data.data.id}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 640,
+          "y": 0,
+          "name": "Keep Bulk run receipt"
+        }
+      },
+      "filter": {
+        "name": "Requested run belongs to Bulk Media",
+        "conditions": [
+          [
+            {
+              "a": "{{2.data.data.id}}",
+              "b": "{{1.runId}}",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{2.data.data.actId}}",
+              "b": "szxBZWVjoOwVr1MXL",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      }
+    },
+    {
       "id": 3,
       "module": "http:ActionSendData",
       "version": 3,
@@ -57,7 +104,7 @@
         "handleErrors": true
       },
       "mapper": {
-        "url": "https://api.apify.com/v2/actor-runs/{{1.runId}}/key-value-store/records/OUTPUT",
+        "url": "https://api.apify.com/v2/actor-runs/{{8.runId}}/key-value-store/records/OUTPUT",
         "method": "get",
         "headers": [
           {
@@ -69,18 +116,39 @@
       },
       "metadata": {
         "designer": {
-          "x": 600,
+          "x": 920,
           "y": 0,
           "name": "Read run OUTPUT"
         }
       },
       "filter": {
-        "name": "Apify run succeeded",
+        "name": "Bulk run is terminal",
         "conditions": [
           [
             {
-              "a": "{{2.data.data.status}}",
+              "a": "{{8.runStatus}}",
               "b": "SUCCEEDED",
+              "o": "text:equal"
+            }
+          ],
+          [
+            {
+              "a": "{{8.runStatus}}",
+              "b": "FAILED",
+              "o": "text:equal"
+            }
+          ],
+          [
+            {
+              "a": "{{8.runStatus}}",
+              "b": "TIMED-OUT",
+              "o": "text:equal"
+            }
+          ],
+          [
+            {
+              "a": "{{8.runStatus}}",
+              "b": "ABORTED",
               "o": "text:equal"
             }
           ]
@@ -96,11 +164,11 @@
         "variables": [
           {
             "name": "runId",
-            "value": "{{2.data.data.id}}"
+            "value": "{{8.runId}}"
           },
           {
             "name": "runStatus",
-            "value": "{{2.data.data.status}}"
+            "value": "{{8.runStatus}}"
           },
           {
             "name": "outputStatus",
@@ -136,14 +204,26 @@
           },
           {
             "name": "runUrl",
-            "value": "https://console.apify.com/view/runs/{{2.data.data.id}}"
+            "value": "{{8.runUrl}}"
+          },
+          {
+            "name": "zipEntryCount",
+            "value": "{{3.data.zipEntryCount}}"
+          },
+          {
+            "name": "zipRecordUrl",
+            "value": "https://api.apify.com/v2/actor-runs/{{8.runId}}/key-value-store/records/{{encodeURL(3.data.zipArchiveKey)}}"
+          },
+          {
+            "name": "rejectedCount",
+            "value": "{{3.data.rejectedCount}}"
           }
         ],
         "scope": "roundtrip"
       },
       "metadata": {
         "designer": {
-          "x": 900,
+          "x": 1220,
           "y": 0,
           "name": "Keep ZIP and batch summary"
         }
@@ -157,7 +237,7 @@
         "handleErrors": true
       },
       "mapper": {
-        "url": "https://api.apify.com/v2/actor-runs/{{1.runId}}/dataset/items?format=json",
+        "url": "https://api.apify.com/v2/actor-runs/{{8.runId}}/dataset/items?format=json",
         "method": "get",
         "headers": [
           {
@@ -169,15 +249,20 @@
       },
       "metadata": {
         "designer": {
-          "x": 1200,
+          "x": 1520,
           "y": 0,
           "name": "Read dataset rows"
         }
       },
       "filter": {
-        "name": "There are new files",
+        "name": "A completed run has newly downloaded files",
         "conditions": [
           [
+            {
+              "a": "{{8.runStatus}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
             {
               "a": "{{4.downloadedCount}}",
               "b": "0",
@@ -197,10 +282,22 @@
       },
       "metadata": {
         "designer": {
-          "x": 1500,
+          "x": 1820,
           "y": 0,
           "name": "Iterate dataset rows"
         }
+      },
+      "filter": {
+        "name": "Dataset file count matches OUTPUT",
+        "conditions": [
+          [
+            {
+              "a": "{{length(map(5.data; \"filename\"; \"status\"; \"downloaded\"))}}",
+              "b": "{{4.downloadedCount}}",
+              "o": "number:equal"
+            }
+          ]
+        ]
       }
     },
     {
@@ -267,7 +364,7 @@
       },
       "metadata": {
         "designer": {
-          "x": 1800,
+          "x": 2120,
           "y": 0,
           "name": "Map one newly downloaded file"
         }

@@ -35,17 +35,54 @@ function valueAt(expression, modules) {
 }
 
 /**
- * Applies a blueprint's batch summary mappings to sampled Apify responses.
- * @param {object} run Response body from the status endpoint.
- * @param {object} output Response body from the OUTPUT record.
- * @returns {object} Materialized run and archive mappings.
- * @throws {AssertionError} If a summary mapping has an unexpected shape.
+ * Resolve the exported count formula or a direct variable used in a filter.
+ * @param {string} expression Make filter operand.
+ * @param {object} modules Example module outputs.
+ * @returns {unknown} Value used by the filter.
+ */
+function operand(expression, modules) {
+  const shape = '{{length(map(5.data; "filename"; "status"; "downloaded"))}}';
+  if (expression === shape) return modules[5].data.filter(row => row.status === "downloaded").length;
+  return expression.startsWith("{{") ? valueAt(expression, modules) : expression;
+}
+
+/**
+ * Apply the exported Make filter to a fixture without making network requests.
+ * @param {number} id Make module ID.
+ * @param {object} modules Module outputs to evaluate.
+ * @returns {boolean} Whether the module can receive the fixture bundle.
+ */
+function passes(id, modules) {
+  const filter = reader.flow.find(node => node.id === id).filter;
+  return filter.conditions.some(group => group.every(({ a, b, o }) => {
+    const left = operand(a, modules);
+    const right = operand(b, modules);
+    if (o === "text:equal") return left === right;
+    if (o === "number:greater") return Number(left) > Number(right);
+    assert.equal(o, "number:equal");
+    return Number(left) === Number(right);
+  }));
+}
+
+/**
+ * Apply the blueprint's run-and-archive mappings to an Apify response fixture.
+ * @param {object} run Run metadata from the Apify API.
+ * @param {object} output OUTPUT record body.
+ * @returns {object} Materialized summary bundle.
  */
 function batchSummary(run, output) {
-  const outputModules = { 2: { data: run }, 3: { data: output } };
-  return Object.fromEntries(reader.flow[3].mapper.variables.map(({ name, value }) => [
+  const status = {
+    runId: run.id,
+    runStatus: run.status,
+    runUrl: `https://console.apify.com/view/runs/${run.id}`,
+  };
+  const modules = { 8: status, 3: { data: output } };
+  return Object.fromEntries(reader.flow.find(node => node.id === 4).mapper.variables.map(({ name, value }) => [
     name,
-    name === "runUrl" ? value.replace("{{2.data.data.id}}", run.data.id) : valueAt(value, outputModules),
+    name === "zipRecordUrl"
+      ? value.replace("{{8.runId}}", run.id)
+        .replace("{{encodeURL(3.data.zipArchiveKey)}}", encodeURIComponent(output.zipArchiveKey ?? ""))
+      : valueAt(value, modules),
   ]));
 }
 
@@ -73,40 +110,64 @@ test("launcher sends one capped request and reports an ambiguous response withou
   assert.equal(skip.mapper.method, undefined);
 });
 
-test("reader gets ZIP and budget details by run ID, including partial batches", () => {
-  const [input, status, output, summary, dataset] = reader.flow;
-  assert.equal(input.mapper.variables[0].name, "runId");
-  const requests = reader.flow.filter(node => node.module === "http:ActionSendData");
-  assert.deepEqual(requests.map(node => node.mapper.method), ["get", "get", "get"]);
-  assert.equal(status.mapper.url, "https://api.apify.com/v2/actor-runs/{{1.runId}}?waitForFinish=0");
-  assert.equal(output.mapper.url, "https://api.apify.com/v2/actor-runs/{{1.runId}}/key-value-store/records/OUTPUT");
-  assert.equal(dataset.mapper.url, "https://api.apify.com/v2/actor-runs/{{1.runId}}/dataset/items?format=json");
-  assert.deepEqual(output.filter.conditions, [[{ a: "{{2.data.data.status}}", b: "SUCCEEDED", o: "text:equal" }]]);
-  assert.equal(summary.filter, undefined);
-  const run = { data: { id: "existingRun", status: "SUCCEEDED" } };
-  const storageOutput = {
-    status: "PARTIAL", downloadedCount: 4, budgetLimitReached: true, budgetSkippedCount: 1, failedCount: 0,
-    zipArchiveKey: "ARCHIVE.zip", zipArchiveUrl: "https://example.com/ARCHIVE.zip", zipArchiveBytes: 560914,
-  };
-  const mapped = batchSummary(run, storageOutput);
-  assert.equal(mapped.runId, "existingRun");
-  assert.equal(mapped.runUrl, "https://console.apify.com/view/runs/existingRun");
-  assert.equal(mapped.outputStatus, "PARTIAL");
-  assert.equal(mapped.budgetSkippedCount, 1);
-  assert.equal(mapped.zipArchiveKey, "ARCHIVE.zip");
-  assert.equal(mapped.zipArchiveUrl, storageOutput.zipArchiveUrl);
-  assert.equal(mapped.zipArchiveBytes, 560914);
+test("reader keeps only the exact Bulk run and reads OUTPUT after a terminal state", () => {
+  const byId = Object.fromEntries(reader.flow.map(node => [node.id, node]));
+  assert.deepEqual(reader.flow.filter(node => node.module === "http:ActionSendData").map(node => node.mapper.method), ["get", "get", "get"]);
+  assert.equal(byId[2].mapper.url, "https://api.apify.com/v2/actor-runs/{{encodeURL(1.runId)}}?waitForFinish=0");
+  assert.equal(byId[3].mapper.url, "https://api.apify.com/v2/actor-runs/{{8.runId}}/key-value-store/records/OUTPUT");
+  assert.equal(byId[5].mapper.url, "https://api.apify.com/v2/actor-runs/{{8.runId}}/dataset/items?format=json");
+  const run = { id: "existingRun", actId: "szxBZWVjoOwVr1MXL", status: "RUNNING" };
+  const moduleOutputs = { 1: { runId: run.id }, 2: { data: { data: run } }, 8: { runStatus: run.status } };
+  assert.equal(passes(8, moduleOutputs), true);
+  assert.equal(passes(3, moduleOutputs), false);
+  assert.equal(passes(8, { ...moduleOutputs, 1: { runId: "anotherRun" } }), false);
+  assert.equal(passes(8, {
+    ...moduleOutputs,
+    2: { data: { data: { ...run, actId: "AnotherActor" } } },
+  }), false);
+  for (const runStatus of ["SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT"]) {
+    assert.equal(passes(3, { 8: { runStatus } }), true);
+  }
 });
 
-test("empty batches keep a summary and only downloaded rows reach the per-file module", () => {
-  const run = { data: { id: "existingRun", status: "SUCCEEDED" } };
-  const empty = batchSummary(run, { status: "SUCCEEDED", downloadedCount: 0, zipArchiveUrl: null });
+test("the summary retains partial ZIP output and maps a private archive to an authorized endpoint", () => {
+  const run = { id: "existingRun", status: "SUCCEEDED" };
+  const summary = batchSummary(run, {
+    status: "PARTIAL", downloadedCount: 4, budgetLimitReached: true, budgetSkippedCount: 1,
+    zipArchiveKey: "catalog images.zip", zipArchiveUrl: null, zipArchiveBytes: 560914, zipEntryCount: 4,
+  });
+  assert.equal(summary.runId, run.id);
+  assert.equal(summary.runUrl, "https://console.apify.com/view/runs/existingRun");
+  assert.equal(summary.outputStatus, "PARTIAL");
+  assert.equal(summary.budgetSkippedCount, 1);
+  assert.equal(summary.zipArchiveKey, "catalog images.zip");
+  assert.equal(summary.zipArchiveUrl, null);
+  assert.equal(summary.zipArchiveBytes, 560914);
+  assert.equal(summary.zipEntryCount, 4);
+  assert.equal(summary.zipRecordUrl, "https://api.apify.com/v2/actor-runs/existingRun/key-value-store/records/catalog%20images.zip");
+});
+
+test("the reader withholds empty, truncated, and failed per-file feeds while keeping their summaries", () => {
+  const empty = batchSummary({ id: "existingRun", status: "SUCCEEDED" }, {
+    status: "SUCCEEDED", downloadedCount: 0, zipArchiveUrl: null,
+  });
   assert.equal(empty.downloadedCount, 0);
   assert.equal(empty.zipArchiveUrl, null);
-  const [, , , , dataset, iterator, manifest] = reader.flow;
-  assert.deepEqual(dataset.filter.conditions, [[{ a: "{{4.downloadedCount}}", b: "0", o: "number:greater" }]]);
+  assert.equal(passes(5, { 8: { runStatus: "SUCCEEDED" }, 4: empty }), false);
+  assert.equal(passes(5, { 8: { runStatus: "FAILED" }, 4: { downloadedCount: 2 } }), false);
+  assert.equal(passes(5, { 8: { runStatus: "SUCCEEDED" }, 4: { downloadedCount: 2 } }), true);
+
+  const downloaded = { filename: "first.webp", status: "downloaded" };
+  const deduplicated = { filename: "same.webp", status: "deduplicated" };
+  const modules = { 4: { downloadedCount: 2 }, 5: { data: [downloaded, deduplicated] } };
+  assert.equal(passes(6, modules), false);
+  assert.equal(passes(6, { ...modules, 5: { data: [downloaded, deduplicated, { ...downloaded, filename: "second.webp" }] } }), true);
+  assert.equal(passes(7, { 6: downloaded }), true);
+  assert.equal(passes(7, { 6: deduplicated }), false);
+
+  const iterator = reader.flow.find(node => node.id === 6);
+  const manifest = reader.flow.find(node => node.id === 7);
   assert.equal(iterator.mapper.array, "{{5.data}}");
-  assert.deepEqual(manifest.filter.conditions, [[{ a: "{{6.status}}", b: "downloaded", o: "text:equal" }]]);
   assert.equal(manifest.mapper.variables.find(({ name }) => name === "zipArchiveUrl").value, "{{4.zipArchiveUrl}}");
   assert.equal(manifest.mapper.variables.find(({ name }) => name === "targetUrl").value, "{{ifempty(6.cloudUrl; 6.kvsUrl)}}");
 });
