@@ -67,6 +67,36 @@ test('suppresses a redundant Actor input when the previous ZIP covers the catalo
   assert.throws(() => prepareShopifyBulkInput(sample, null, {}), /JSON array/);
 });
 
+test('continues after two batches and maps identical entry names to their own ZIPs', () => {
+  const a = 'https://cdn.shopify.com/a/photo.jpg';
+  const b = 'https://cdn.shopify.com/b/photo.jpg';
+  const duplicate = 'https://cdn.shopify.com/b/copy.jpg';
+  const missing = 'https://cdn.shopify.com/c/missing.jpg';
+  const csv = `Handle,SKU,Image Src\ntee,00105,${a}\ntee,00105,${b}\ntee,00105,${duplicate}\ntee,00105,${missing}\n`;
+  const archives = [
+    { name: 'batch-one.json', rows: [
+      { sourceUrl: a, status: 'downloaded', zipEntryPath: 'photo.webp' },
+      { sourceUrl: b, status: 'failed' },
+    ] },
+    { name: 'batch-two.json', rows: [
+      { sourceUrl: b, status: 'downloaded', zipEntryPath: 'photo.webp' },
+      { sourceUrl: duplicate, status: 'deduplicated', duplicateOfUrl: b },
+      { sourceUrl: missing, status: 'failed' },
+    ] },
+  ];
+  const prepared = prepareShopifyBulkInput(csv, null, { archives });
+  assert.equal(prepared.completed, 3);
+  assert.equal(prepared.input.urlsText, missing);
+  const mapped = buildShopifyArchiveMap(csv, { archives });
+  assert.equal(mapped.matched, 3);
+  assert.equal(mapped.unmatched, 1);
+  assert.match(mapped.csv, /a\/photo\.jpg","photo\.webp","downloaded","1\. batch-one\.json"/);
+  assert.match(mapped.csv, /b\/photo\.jpg","photo\.webp","downloaded","2\. batch-two\.json"/);
+  assert.match(mapped.csv, /b\/copy\.jpg","photo\.webp","deduplicated","2\. batch-two\.json"/);
+  assert.match(mapped.csv, /c\/missing\.jpg","","failed",""/);
+  assert.throws(() => buildShopifyArchiveMap(csv, { archives: [{ name: 'bad', rows: {} }] }), /JSON array/);
+});
+
 test('reads Shopify product and variant image columns with quoted, multiline and BOM fields', () => {
   const first = 'https://cdn.shopify.com/image.png?token=A%2FZ&crop=left,right';
   const variant = 'https://cdn.shopify.com/variant.png?width=1200';

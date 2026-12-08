@@ -96,10 +96,37 @@ function archiveEntryForUrl(byUrl, sourceUrl) {
 }
 
 /**
+ * Index one legacy dataset or multiple named exports, resolving duplicates within each ZIP.
+ * @param {unknown} source A dataset array, or an object containing named archive exports.
+ * @returns {{entries: Map<string, {status: string, zipEntry: string, archive: string}>, named: boolean}} Best available entry per URL.
+ * @throws {Error} If any included export is malformed.
+ */
+function indexArchiveExports(source) {
+  const named = Array.isArray(source?.archives);
+  const archives = named ? source.archives : [{ name: '', rows: source }];
+  const entries = new Map();
+  for (const [index, archive] of archives.entries()) {
+    const byUrl = indexArchiveDataset(archive.rows);
+    for (const [url, record] of byUrl) {
+      const zipEntry = archiveEntryForUrl(byUrl, url);
+      const existing = entries.get(url);
+      if (!existing || (!existing.zipEntry && zipEntry)) {
+        entries.set(url, {
+          status: record.status,
+          zipEntry,
+          archive: named && zipEntry ? `${index + 1}. ${archive.name}` : '',
+        });
+      }
+    }
+  }
+  return { entries, named };
+}
+
+/**
  * Build input for one Bulk Media run from current and legacy Shopify image columns.
  * @param {string} csv CSV text with its header row.
  * @param {number|null} [batchLimit=null] Limit on unique image URLs selected in export order, or null for the whole catalog.
- * @param {unknown} [previousDataset=null] Optional parsed dataset from a previous run whose ZIP the user has kept.
+ * @param {unknown} [previousDataset=null] One prior dataset or {archives: [{name, rows}]} for ZIPs the user has kept.
  * @returns {{input: object|null, count: number, deferred: number, completed: number, duplicates: number, invalid: number}} Actor input and URL counts. Input is null when all images already have a ZIP entry.
  * @throws {Error} If the CSV or dataset is invalid, the datasets do not share an image URL, or the batch exceeds the Actor's limit.
  */
@@ -130,12 +157,12 @@ export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset 
     }
   }
   if (!urls.size) throw new Error('No HTTP or HTTPS image URLs found in the supported columns.');
-  const previous = previousDataset === null ? new Map() : indexArchiveDataset(previousDataset);
+  const previous = previousDataset === null ? new Map() : indexArchiveExports(previousDataset).entries;
   const catalog = [...urls];
   if (previousDataset !== null && !catalog.some(url => previous.has(url))) {
-    throw new Error('The previous run export has no image URLs from this catalog. Choose the Output JSON for this catalog.');
+    throw new Error('The previous run exports have no image URLs from this catalog. Choose the Output JSON for this catalog.');
   }
-  const remaining = catalog.filter(url => !archiveEntryForUrl(previous, url));
+  const remaining = catalog.filter(url => !previous.get(url)?.zipEntry);
   if (batchLimit === null && remaining.length > MAX_FILES) {
     throw new Error('Bulk Media accepts up to 50,000 files per run. Choose a smaller batch or split the CSV.');
   }
@@ -171,31 +198,34 @@ function quoteArchiveMapCell(value) {
 }
 
 /**
- * Join Shopify image references to paths reported by Bulk Media for the same run.
+ * Join Shopify image references to paths reported by one or more Bulk Media runs.
  * @param {string} csv Shopify product export used to prepare the run.
- * @param {unknown} dataset Parsed JSON array from Bulk Media's default dataset.
+ * @param {unknown} dataset One Bulk Media dataset or {archives: [{name, rows}]}.
  * @returns {{csv: string, matched: number, unmatched: number}} Downloadable CSV and reference counts.
  * @throws {Error} If the Shopify headers or dataset shape are unexpected.
  */
 export function buildShopifyArchiveMap(csv, dataset) {
   const { headers, rows, columns } = readShopifyRows(csv);
-  const byUrl = indexArchiveDataset(dataset);
+  const { entries, named } = indexArchiveExports(dataset);
   const handle = headers.findIndex(key => key === 'url handle' || key === 'handle');
   const sku = headers.findIndex(key => key === 'sku' || key === 'variant sku');
   if (handle === -1 && sku === -1) throw new Error('Include a Shopify handle or SKU column in your original CSV.');
 
   const output = [['Handle', 'SKU', 'Image column', 'Source URL', 'ZIP entry', 'Status']];
+  if (named) output[0].push('Dataset export');
   let matched = 0;
   let unmatched = 0;
   for (const row of rows) {
     for (const column of columns) {
       const sourceUrl = (row[column] ?? '').trim();
       if (!sourceUrl) continue;
-      const record = byUrl.get(sourceUrl);
-      const zipEntry = archiveEntryForUrl(byUrl, sourceUrl);
+      const record = entries.get(sourceUrl);
+      const zipEntry = record?.zipEntry ?? '';
       if (zipEntry) matched++;
       else unmatched++;
-      output.push([row[handle] ?? '', row[sku] ?? '', headers[column], sourceUrl, zipEntry, record?.status ?? 'not_in_dataset']);
+      const reference = [row[handle] ?? '', row[sku] ?? '', headers[column], sourceUrl, zipEntry, record?.status ?? 'not_in_dataset'];
+      if (named) reference.push(record?.archive ?? '');
+      output.push(reference);
     }
   }
   if (matched + unmatched === 0) throw new Error('No image references found in the original Shopify CSV.');
@@ -228,6 +258,25 @@ export function setupShopifyBulkInput(page) {
     return file ? file.text() : form.elements.pastedCsv.value;
   }
 
+  /**
+   * Read local dataset files and preserve their selection order in the map.
+   * @param {FileList} files Selected Output JSON files.
+   * @returns {Promise<{archives: {name: string, rows: object[]}[]}>} Parsed exports.
+   * @throws {Error} If a selected file does not contain a JSON array.
+   */
+  async function readArchiveExports(files) {
+    const archives = await Promise.all(Array.from(files, async (file) => {
+      try {
+        const rows = JSON.parse(await file.text());
+        if (!Array.isArray(rows)) throw new Error('Expected a JSON array.');
+        return { name: file.name, rows };
+      } catch {
+        throw new Error(`Choose a Bulk Media Output JSON array for ${file.name}.`);
+      }
+    }));
+    return { archives };
+  }
+
   /** Clear derived data when the CSV changes. @returns {void} */
   function clearOutput() {
     generation++;
@@ -256,24 +305,21 @@ export function setupShopifyBulkInput(page) {
         if (!response.ok) throw new Error('Could not load the public sample. Open View the sample CSV and paste its contents.');
         csv = await response.text();
       } else {
-        const previousFile = form.elements.previousDataset.files[0];
+        const previousFiles = form.elements.previousDataset.files;
         csv = await readSource();
-        if (previousFile) {
-          previousDataset = JSON.parse(await previousFile.text());
-          if (!Array.isArray(previousDataset)) throw new Error('Choose the previous run’s Output JSON array.');
-        }
+        if (previousFiles.length) previousDataset = await readArchiveExports(previousFiles);
       }
       if (generation !== started) return;
       const limit = form.elements.batchSize.value;
       const prepared = prepareShopifyBulkInput(csv, limit === '' ? null : Number(limit), previousDataset);
       if (!prepared.input) {
-        status.textContent = `The previous ZIP covers all ${prepared.completed.toLocaleString('en-US')} unique images in this catalog.`;
+        status.textContent = `The selected ZIP exports cover all ${prepared.completed.toLocaleString('en-US')} unique images in this catalog.`;
         return;
       }
       count = prepared.count;
       output.value = JSON.stringify(prepared.input, null, 2);
       const deferred = prepared.deferred ? ` ${prepared.deferred.toLocaleString('en-US')} other unique URLs are outside this batch.` : '';
-      const completed = previousDataset ? ` Skipped ${prepared.completed.toLocaleString('en-US')} unique images covered by the previous ZIP.` : '';
+      const completed = previousDataset ? ` Skipped ${prepared.completed.toLocaleString('en-US')} unique images covered by the selected ZIP exports.` : '';
       const imageLabel = count === 1 ? 'unique image URL' : 'unique image URLs';
       status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.`;
       result.hidden = false;
@@ -314,17 +360,17 @@ export function setupShopifyBulkInput(page) {
     const started = generation;
     const request = ++mappingGeneration;
     try {
-      const datasetFile = mappingForm.elements.bulkDataset.files[0];
-      const [csv, json] = await Promise.all([readSource(), datasetFile.text()]);
+      const datasetFiles = mappingForm.elements.bulkDataset.files;
+      const [csv, datasets] = await Promise.all([readSource(), readArchiveExports(datasetFiles)]);
       if (generation !== started || mappingGeneration !== request) return;
-      const mapped = buildShopifyArchiveMap(csv, JSON.parse(json));
+      const mapped = buildShopifyArchiveMap(csv, datasets);
       const fileUrl = URL.createObjectURL(new Blob([mapped.csv], { type: 'text/csv;charset=utf-8' }));
       const link = page.createElement('a');
       link.href = fileUrl;
       link.download = 'shopify-image-zip-map.csv';
       link.click();
       setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
-      mappingStatus.textContent = `${mapped.matched} references linked to ZIP entries. ${mapped.unmatched} have no ZIP entry for this run.`;
+      mappingStatus.textContent = `${mapped.matched} references linked to ZIP entries. ${mapped.unmatched} have no ZIP entry in the selected exports.`;
     } catch (error) {
       if (generation === started && mappingGeneration === request) {
         mappingStatus.textContent = error instanceof Error ? error.message : 'Could not read the dataset JSON.';

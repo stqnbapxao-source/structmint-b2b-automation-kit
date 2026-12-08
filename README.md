@@ -59,6 +59,8 @@ For a recurring catalog, save the Dataset Merger input as a task. In that task's
 
 For a ZIP of the images, open the [Shopify CSV tool](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv). It reads your export in the browser, keeps one copy of each image URL, and builds JSON for one Bulk Media run. Paste that JSON into the Actor input and check the run cap before starting.
 
+For later batches, keep the Output JSON export next to its ZIP and select all earlier exports in the tool. It skips images covered by those ZIPs and lets you download one product-to-ZIP CSV that identifies the matching export for each image.
+
 In a Shopify product export, look for `URL handle` and `Product image URL`. Older exports can use `Handle` and `Image Src`. Extra images can have their own rows with the same handle and a blank SKU. Use the handle and image URL headers together as your Dedupe keys, then set **Dataset URL Field Paths** in Bulk Media to the exact image URL header from your export. This keeps each distinct photo in the merged dataset, even when the SKU is blank. Shopify lists the column names and explains how image rows are laid out. [Shopify CSV guide](https://help.shopify.com/en/manual/products/import-export/using-csv)
 
 When you only need the image files, copy the image URL column, omit the header and empty cells, and paste one public URL per line into Bulk Media. Choose WebP and ZIP, then set your file limit and review the maximum run charge. [Open Bulk Media input](https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL)

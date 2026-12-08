@@ -439,10 +439,10 @@
             <option value="10">First 10 unique image URLs</option>
           </select>
           <details>
-            <summary>Continue after a previous ZIP run</summary>
-            <p>Keep your previous ZIP. Export its Apify run’s <strong>Output</strong> as <strong>All fields → JSON</strong>. Adding that JSON below skips images covered by the ZIP. Images with failed downloads can be included again.</p>
-            <label for="shopify-csv-previous">Previous run Output JSON <span>(optional)</span></label>
-            <input id="shopify-csv-previous" name="previousDataset" type="file" accept=".json,application/json">
+            <summary>Continue after earlier ZIP runs</summary>
+            <p>Keep each ZIP with its Apify run’s <strong>Output</strong> export in <strong>All fields → JSON</strong>. Select all the exports for ZIPs you have kept. Images without a ZIP entry remain eligible for the next batch.</p>
+            <label for="shopify-csv-previous">Previous run Output JSON files <span>(optional)</span></label>
+            <input id="shopify-csv-previous" name="previousDataset" type="file" accept=".json,application/json" multiple>
           </details>
           <div class="cta-row">
             <button type="submit" class="btn primary">Prepare Bulk Media input</button>
@@ -467,22 +467,22 @@
           <form id="shopify-archive-map-form" hidden>
             <ol>
               <li>Select or paste the original Shopify CSV above.</li>
-              <li>In your completed Bulk Media run, open <strong>Output</strong> and click <strong>Export</strong>. Choose <strong>All fields</strong> and <strong>JSON</strong>, then click <strong>Download</strong>.</li>
-              <li>Choose the exported JSON below. Both files stay in this browser.</li>
+              <li>For each completed Bulk Media run, open <strong>Output</strong> and click <strong>Export</strong>. Choose <strong>All fields</strong> and <strong>JSON</strong>, then click <strong>Download</strong>.</li>
+              <li>Choose the exported JSON files below. Your CSV and JSON files stay in this browser.</li>
             </ol>
             <p>Try with the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/catalog-product-images.csv">sample Shopify CSV</a> and <a href="./sample-outputs/catalog-webp-dataset.json" download>sample dataset JSON</a> to see how they match the sample ZIP.</p>
-            <label for="shopify-map-dataset">Bulk Media dataset JSON</label>
-            <input id="shopify-map-dataset" name="bulkDataset" type="file" accept=".json,application/json" required>
+            <label for="shopify-map-dataset">Bulk Media dataset JSON files</label>
+            <input id="shopify-map-dataset" name="bulkDataset" type="file" accept=".json,application/json" multiple required>
             <div class="cta-row">
               <button type="submit" class="btn">Download product-to-ZIP CSV</button>
             </div>
-            <p>Rows for images outside the run have an empty ZIP path. In Excel, import the SKU column as text to keep leading zeros.</p>
+            <p><strong>Dataset export</strong> identifies the file paired with each ZIP. Rows without a matching image have an empty ZIP path. In Excel, import the SKU column as text to keep leading zeros.</p>
           </form>
           <p id="shopify-map-status" role="status"></p>
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=5';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=6';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script">
