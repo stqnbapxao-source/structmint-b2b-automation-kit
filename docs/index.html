@@ -211,20 +211,20 @@
       </div>
       <details class="sample-json">
         <summary>Run a sample once with JSON</summary>
-        <p>Copy a sample and open its Actor input. Select <strong>JSON</strong>, paste the input, then check <strong>Maximum cost per run</strong> before starting.</p>
+        <p>Copy a sample and open its Actor input. Select <strong>JSON</strong>, paste the input, then check the memory setting and <strong>Maximum cost per run</strong>. The estimates below use Free-tier Actor event prices for the sample.</p>
         <div class="sample-json-list">
           <div>
             <label for="catalog-sample-input">Catalog merge</label>
             <textarea id="catalog-sample-input" rows="6" readonly>{
   "exportFormat": "xlsx",
   "mode": "generic",
-  "deduplicateFields": ["sku"],
   "records": [
     {"sku": "00105", "name": "Cotton Tee", "category": "Apparel"},
     {"sku": "00105", "name": "  cotton tee ", "weight_g": 220}
   ],
   "dedupeKeys": ["sku"]
 }</textarea>
+            <p>Two rows become one SKU in <code>OUTPUT.xlsx</code> and <code>OUTPUT.csv</code>. Estimated <strong>$0.00035</strong> at 512 MB.</p>
             <div class="sample-json-actions">
               <button type="button" class="btn" data-copy-input="catalog-sample-input" aria-label="Copy catalog merge JSON" hidden>Copy JSON</button>
               <a class="btn" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV" target="_blank" rel="noopener" aria-label="Open catalog merger input">Open Actor input</a>
@@ -234,13 +234,15 @@
             <label for="webp-sample-input">Product image to WebP</label>
             <textarea id="webp-sample-input" rows="6" readonly>{
   "urlsText": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png",
+  "extractFromWebpages": false,
   "optimizeImages": true,
   "imageFormat": "webp",
-  "imageMaxWidth": 1200,
+  "maxWidth": 1200,
   "createZipArchive": true,
-  "maxFiles": 100,
-  "maxWidth": 1200
+  "storeInKvs": true,
+  "maxFiles": 1
 }</textarea>
+            <p>One WebP image in <code>ARCHIVE.zip</code>. Estimated <strong>$0.00585</strong> at 1 GB with Apify storage.</p>
             <div class="sample-json-actions">
               <button type="button" class="btn" data-copy-input="webp-sample-input" aria-label="Copy WebP conversion JSON" hidden>Copy JSON</button>
               <a class="btn" href="https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL" target="_blank" rel="noopener" aria-label="Open WebP downloader input">Open Actor input</a>
@@ -257,6 +259,7 @@
   "includeMarkdown": true,
   "includeRagChunks": false
 }</textarea>
+            <p>Get SRT, WebVTT and Markdown with built-in Whisper. Estimated <strong>$0.00560</strong> at 2 GB. No provider key needed.</p>
             <div class="sample-json-actions">
               <button type="button" class="btn" data-copy-input="audio-sample-input" aria-label="Copy audio clip JSON" hidden>Copy JSON</button>
               <a class="btn" href="https://console.apify.com/actors/Dc3moxoOnHkdwRRAI?addFromActorId=Dc3moxoOnHkdwRRAI" target="_blank" rel="noopener" aria-label="Open audio transcriber input">Open Actor input</a>

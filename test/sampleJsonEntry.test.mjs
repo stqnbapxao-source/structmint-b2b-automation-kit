@@ -12,11 +12,17 @@ test('each valid sample input points to its Actor form and retains the intended 
   const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));
   assert.deepEqual(Object.keys(json), ['catalog-sample-input', 'webp-sample-input', 'audio-sample-input']);
   assert.deepEqual(json['catalog-sample-input'].records.map(record => record.sku), ['00105', '00105']);
+  assert.deepEqual(json['catalog-sample-input'].dedupeKeys, ['sku']);
   assert.equal(json['catalog-sample-input'].exportFormat, 'xlsx');
   assert.equal(json['webp-sample-input'].imageFormat, 'webp');
   assert.equal(json['webp-sample-input'].createZipArchive, true);
+  assert.equal(json['webp-sample-input'].maxFiles, 1);
+  assert.equal(json['webp-sample-input'].maxWidth, 1200);
+  assert.equal(json['webp-sample-input'].storeInKvs, true);
+  assert.equal(json['webp-sample-input'].extractFromWebpages, false);
   assert.equal(json['audio-sample-input'].byokProvider, 'none');
   assert.equal(json['audio-sample-input'].includeVtt, true);
+  assert.equal(json['audio-sample-input'].includeRagChunks, false);
   const forms = [...section.matchAll(/href="(https:\/\/console\.apify\.com\/actors\/[^"]+)"/g)].map(([, link]) => new URL(link));
   assert.deepEqual(forms.map(url => url.pathname), ['/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI']);
   assert.ok(forms.every(url => url.pathname.endsWith(`/${url.searchParams.get('addFromActorId')}`)));
