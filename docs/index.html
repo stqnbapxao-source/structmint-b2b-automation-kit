@@ -189,7 +189,7 @@
       <div class="cta-row">
         <a class="btn primary" href="#apify-samples">Try a sample &rarr;</a>
         <a class="btn" href="#shopify-csv">Use a Shopify product CSV</a>
-        <a class="btn" href="https://apify.com/structmint/pdf-image-ocr-text-extractor">Run Scanned PDF OCR ($0.0025/pg) &rarr;</a>
+        <a class="btn" href="https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr">Try a scanned PDF &rarr;</a>
         <a class="btn" href="https://huggingface.co/spaces/Structmint/b2b-automation-mcp-playground">HF MCP Playground</a>
         <a class="btn" href="https://apify.com/structmint/pdf-structured-tables-watch">PDF Table Diff Watch</a>
         <a class="btn" href="https://apify.com/structmint/ai-image-upscaler-2x-4x-batch">AI Upscaler 2x/4x ($0.008)</a>
@@ -208,7 +208,8 @@
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
         <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Transcribe a 12-second audio clip</a>
-        <a class="btn" href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">Extract tables from a PDF</a>
+        <a class="btn" href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">Extract tables from a text-based PDF</a>
+        <a class="btn" href="https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr">Read a scanned PDF with OCR</a>
         <a class="btn" href="#bulk-media-cost">Estimate an image batch</a>
         <a class="btn" href="#audio-cost">Estimate an audio batch</a>
       </div>
@@ -341,7 +342,8 @@
         <li><strong>Catalog merge</strong> &middot; Download <code>OUTPUT.xlsx</code> for Excel or <code>OUTPUT.csv</code> for CSV.</li>
         <li><strong>Catalog images</strong> &middot; Download <code>ARCHIVE.zip</code> if the run saved a ZIP to Apify storage.</li>
         <li><strong>Audio</strong> &middot; Download the requested <code>.srt</code>, <code>.vtt</code>, or <code>.md</code> files.</li>
-        <li><strong>PDF tables</strong> &middot; On the <strong>Output</strong> tab, open the file's result and use the <code>csv</code> field in each entry under <code>tables</code>. For image-only PDFs, use the <a href="https://apify.com/structmint/pdf-image-ocr-text-extractor">OCR Actor</a>.</li>
+        <li><strong>PDF tables</strong> &middot; On the <strong>Output</strong> tab, open the file's result and use the <code>csv</code> field in each entry under <code>tables</code>.</li>
+        <li><strong>Scanned PDF OCR</strong> &middot; Download <code>OUTPUT.md</code> or <code>OUTPUT.txt</code> from the key-value store when file output is enabled.</li>
       </ul>
     </section>
 
@@ -795,10 +797,11 @@
           <div>
             <h3>PDF &amp; Image OCR Text Extractor (Hybrid RapidOCR)</h3>
             <p>Extract clean plain text, page-headed Markdown, bounding boxes, and RAG chunks from scanned PDFs, receipts, screenshots, and mixed digital+scanned documents with EXIF/angle auto-rotation.</p>
-            <div class="metric"><strong>Verified Cloud run:</strong> <strong>99.23% accuracy</strong> on real 3-page <code>scanned.pdf</code> in 19.2s. <strong>Cost guide:</strong> $0.0025/OCR page ($0.0005/digital text page) &mdash; 6&times; cheaper than $0.015 OCR tools; $0 on errors.</div>
+            <div class="metric"><strong>Three-page scan:</strong> The verified run returned text and Markdown for all three pages, with 99.23% mean OCR confidence. The sample is estimated at <strong>$0.00760</strong> on Free at 2 GB, including the run start charge.</div>
           </div>
           <div class="card-links">
-            <a href="https://apify.com/structmint/pdf-image-ocr-text-extractor">Run on Apify &rarr;</a>
+            <a href="https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr">Try the three-page OCR sample &rarr;</a>
+            <a href="https://apify.com/structmint/pdf-image-ocr-text-extractor">Run OCR on your own file &rarr;</a>
             <a href="https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark">Open OCR Benchmark</a>
             <a href="https://www.kaggle.com/code/structmint/scanned-pdf-receipt-ocr-benchmark-eda-zero-pii">Kaggle EDA Notebook</a>
           </div>
