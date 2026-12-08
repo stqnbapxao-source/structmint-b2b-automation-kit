@@ -9,7 +9,7 @@
         "handleErrors": true
       },
       "mapper": {
-        "url": "https://api.apify.com/v2/actors/structmint~pdf-structured-tables-watch/run-sync-get-dataset-items?maxTotalChargeUsd=0.05",
+        "url": "https://api.apify.com/v2/actors/structmint~pdf-structured-tables-watch/runs?waitForFinish=20&maxTotalChargeUsd=0.05",
         "method": "post",
         "headers": [
           {
@@ -80,6 +80,71 @@
       ]
     },
     {
+      "id": 6,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          { "name": "runId", "value": "{{1.data.data.id}}" },
+          { "name": "runStatus", "value": "{{1.data.data.status}}" },
+          { "name": "runUrl", "value": "https://console.apify.com/view/runs/{{1.data.data.id}}" }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": { "x": 300, "y": 0, "name": "Keep the Apify run ID" }
+      }
+    },
+    {
+      "id": 7,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": { "handleErrors": true },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{6.runId}}/key-value-store/records/OUTPUT",
+        "method": "get",
+        "headers": [
+          { "name": "Authorization", "value": "Bearer {{YOUR_APIFY_TOKEN_IN_MAKE_CREDENTIALS}}" }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": { "x": 600, "y": 0, "name": "Read PDF processing summary" }
+      },
+      "filter": {
+        "name": "PDF Watch run succeeded",
+        "conditions": [[
+          { "a": "{{6.runStatus}}", "b": "SUCCEEDED", "o": "text:equal" },
+          { "a": "{{1.data.data.actId}}", "b": "DCkQiVeERzDAvz1VC", "o": "text:equal" }
+        ]]
+      }
+    },
+    {
+      "id": 8,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": { "handleErrors": true },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{6.runId}}/dataset/items?format=json",
+        "method": "get",
+        "headers": [
+          { "name": "Authorization", "value": "Bearer {{YOUR_APIFY_TOKEN_IN_MAKE_CREDENTIALS}}" }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": { "x": 900, "y": 0, "name": "Read dataset rows" }
+      },
+      "filter": {
+        "name": "At least one PDF processed successfully",
+        "conditions": [
+          [{ "a": "{{7.data.status}}", "b": "SUCCEEDED", "o": "text:equal" }],
+          [{ "a": "{{7.data.status}}", "b": "PARTIAL_SUCCESS", "o": "text:equal" }]
+        ]
+      }
+    },
+    {
       "id": 2,
       "module": "builtin:BasicFeeder",
       "version": 1,
@@ -89,7 +154,7 @@
         "conditions": [
           [
             {
-              "a": "{{length(1.data)}}",
+              "a": "{{length(8.data)}}",
               "b": "0",
               "o": "number:greater"
             }
@@ -97,11 +162,11 @@
         ]
       },
       "mapper": {
-        "array": "{{1.data}}"
+        "array": "{{8.data}}"
       },
       "metadata": {
         "designer": {
-          "x": 300,
+          "x": 1200,
           "y": 0
         }
       }
@@ -156,13 +221,17 @@
           {
             "name": "changeKey",
             "value": "{{2.documentId}}:{{2.extractedAt}}"
-          }
+          },
+          { "name": "runId", "value": "{{6.runId}}" },
+          { "name": "runUrl", "value": "{{6.runUrl}}" },
+          { "name": "processingStatus", "value": "{{7.data.status}}" },
+          { "name": "documentsFailed", "value": "{{7.data.documentsFailed}}" }
         ],
         "scope": "roundtrip"
       },
       "metadata": {
         "designer": {
-          "x": 600,
+          "x": 1500,
           "y": 0,
           "name": "Keep verified PDF changes"
         }

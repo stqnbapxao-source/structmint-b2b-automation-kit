@@ -175,31 +175,65 @@ test('both imports store hashes by default and n8n requires explicit opt-in for 
   assert.equal(JSON.parse(makeBlueprint.flow[0].mapper.data).storeCellValuesForDiff, false);
 });
 
-test('Make PDF Watch uses the intended namespace and skips uncertain launches', () => {
-  const [request] = makeBlueprint.flow;
+test('Make PDF Watch uses one capped launch, keeps the run ID, and skips uncertain launches', () => {
+  const [request, receipt, summary, dataset, iterator] = makeBlueprint.flow;
   const input = JSON.parse(request.mapper.data);
   assert.equal(input.watchNamespace, 'public-cloud-fee-schedule');
   assert.equal(input.watchStateKey, undefined);
   assert.equal(input.onlyChanged, true);
   assert.equal(request.mapper.method, 'post');
-  assert.equal(new URL(request.mapper.url).searchParams.get('maxTotalChargeUsd'), '0.05');
+  const launchUrl = new URL(request.mapper.url);
+  assert.match(launchUrl.pathname, /\/runs$/);
+  assert.equal(launchUrl.searchParams.get('maxTotalChargeUsd'), '0.05');
+  assert.equal(launchUrl.searchParams.get('waitForFinish'), '20');
+  assert.deepEqual(makeBlueprint.flow.filter(node => node.mapper.method === 'post'), [request]);
+  assert.equal(receipt.mapper.variables.find(variable => variable.name === 'runId').value, '{{1.data.data.id}}');
   assert.equal(request.parameters.handleErrors, true);
   assert.equal(request.onerror[0].mapper.variables.find(variable => variable.name === 'launchState').value, 'UNKNOWN');
   assert.equal(request.onerror.at(-1).module, 'builtin:Ignore');
+  assert.match(summary.mapper.url, /\/actor-runs\/\{\{6\.runId\}\}\/key-value-store\/records\/OUTPUT$/);
+  assert.deepEqual(summary.filter.conditions, [[
+    { a: '{{6.runStatus}}', b: 'SUCCEEDED', o: 'text:equal' },
+    { a: '{{1.data.data.actId}}', b: 'DCkQiVeERzDAvz1VC', o: 'text:equal' },
+  ]]);
+  assert.match(dataset.mapper.url, /\/actor-runs\/\{\{6\.runId\}\}\/dataset\/items/);
+  assert.equal(iterator.mapper.array, '{{8.data}}');
 });
 
-test('Make only forwards verified table changes from both the direct run and the read-only recovery', () => {
+test('Make recovery checks the identity, status and processing summary of the existing run', () => {
   const recoveredRequests = makeRecovery.flow.filter(node => node.module === 'http:ActionSendData');
-  assert.equal(recoveredRequests.length, 2);
+  assert.equal(recoveredRequests.length, 3);
   assert.ok(recoveredRequests.every(node => node.mapper.method === 'get' && node.parameters.handleErrors));
-  const [status, items] = recoveredRequests;
+  const [status, summary, items] = recoveredRequests;
   assert.match(status.mapper.url, /\/actor-runs\/\{\{1\.runId\}\}/);
+  assert.match(summary.mapper.url, /\/actor-runs\/\{\{2\.data\.data\.id\}\}\/key-value-store\/records\/OUTPUT$/);
   assert.match(items.mapper.url, /\/actor-runs\/\{\{2\.data\.data\.id\}\}\/dataset\/items/);
-  assert.deepEqual(items.filter.conditions, [[
+  assert.deepEqual(summary.filter.conditions, [[
     { a: '{{2.data.data.status}}', b: 'SUCCEEDED', o: 'text:equal' },
     { a: '{{2.data.data.actId}}', b: 'DCkQiVeERzDAvz1VC', o: 'text:equal' },
     { a: '{{2.data.data.id}}', b: '{{1.runId}}', o: 'text:equal' },
   ]]);
+});
+
+test('Make distinguishes unchanged reports from total processing failures before reading the Dataset', () => {
+  for (const [blueprint, summaryId] of [[makeBlueprint, 7], [makeRecovery, 6]]) {
+    const summary = blueprint.flow.find(node => node.id === summaryId);
+    const dataset = blueprint.flow[blueprint.flow.indexOf(summary) + 1];
+    assert.equal(summary.mapper.method, 'get');
+    assert.equal(summary.mapper.parseResponse, true);
+    assert.equal(summary.parameters.handleErrors, true);
+    assert.equal(dataset.mapper.method, 'get');
+    assert.deepEqual(dataset.filter.conditions, [
+      [{ a: `{{${summaryId}.data.status}}`, b: 'SUCCEEDED', o: 'text:equal' }],
+      [{ a: `{{${summaryId}.data.status}}`, b: 'PARTIAL_SUCCESS', o: 'text:equal' }],
+    ]);
+    const alert = blueprint.flow.at(-1);
+    assert.equal(alert.mapper.variables.find(v => v.name === 'documentsFailed').value, `{{${summaryId}.data.documentsFailed}}`);
+    assert.equal(alert.mapper.variables.find(v => v.name === 'processingStatus').value, `{{${summaryId}.data.status}}`);
+  }
+});
+
+test('Make only forwards verified table changes from both the direct run and the read-only recovery', () => {
   assert.deepEqual(makeBlueprint.flow.at(-1).filter.conditions, [[
     { a: '{{2.watchStatus}}', b: 'CHANGED', o: 'text:equal' },
     { a: '{{2.extractionComplete}}', b: '{{true}}', o: 'boolean:equal' },

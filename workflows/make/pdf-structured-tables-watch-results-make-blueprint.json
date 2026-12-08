@@ -50,14 +50,14 @@
       }
     },
     {
-      "id": 3,
+      "id": 6,
       "module": "http:ActionSendData",
       "version": 3,
       "parameters": {
         "handleErrors": true
       },
       "mapper": {
-        "url": "https://api.apify.com/v2/actor-runs/{{2.data.data.id}}/dataset/items?format=json",
+        "url": "https://api.apify.com/v2/actor-runs/{{2.data.data.id}}/key-value-store/records/OUTPUT",
         "method": "get",
         "headers": [
           {
@@ -71,7 +71,7 @@
         "designer": {
           "x": 600,
           "y": 0,
-          "name": "Read dataset rows"
+          "name": "Read PDF processing summary"
         }
       },
       "filter": {
@@ -98,6 +98,30 @@
       }
     },
     {
+      "id": 3,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": { "handleErrors": true },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{2.data.data.id}}/dataset/items?format=json",
+        "method": "get",
+        "headers": [
+          { "name": "Authorization", "value": "Bearer REPLACE_WITH_APIFY_TOKEN" }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": { "x": 900, "y": 0, "name": "Read dataset rows" }
+      },
+      "filter": {
+        "name": "At least one PDF processed successfully",
+        "conditions": [
+          [{ "a": "{{6.data.status}}", "b": "SUCCEEDED", "o": "text:equal" }],
+          [{ "a": "{{6.data.status}}", "b": "PARTIAL_SUCCESS", "o": "text:equal" }]
+        ]
+      }
+    },
+    {
       "id": 4,
       "module": "builtin:BasicFeeder",
       "version": 1,
@@ -119,7 +143,7 @@
       },
       "metadata": {
         "designer": {
-          "x": 900,
+          "x": 1200,
           "y": 0
         }
       }
@@ -182,13 +206,15 @@
           {
             "name": "runUrl",
             "value": "https://console.apify.com/view/runs/{{2.data.data.id}}"
-          }
+          },
+          { "name": "processingStatus", "value": "{{6.data.status}}" },
+          { "name": "documentsFailed", "value": "{{6.data.documentsFailed}}" }
         ],
         "scope": "roundtrip"
       },
       "metadata": {
         "designer": {
-          "x": 1200,
+          "x": 1500,
           "y": 0,
           "name": "Keep verified PDF changes"
         }
