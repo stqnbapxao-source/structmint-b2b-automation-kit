@@ -428,19 +428,23 @@
             <label>Expected output rows
               <input type="number" name="rows" min="0" max="50000" step="1" value="1000" required>
             </label>
+            <label>Maximum cost per run (USD, optional)
+              <input type="number" name="capUsd" min="0.01" step="0.01" placeholder="0.35">
+            </label>
           </div>
         </form>
         <noscript><p class="estimate-notes">The table estimates the charge for 1,000 output rows.</p></noscript>
         <p class="estimate-error" id="dedupe-cost-error" role="status" hidden>Enter a whole number from 0 to 50,000.</p>
+        <p class="estimate-error" id="dedupe-cap-error" role="status" hidden>Enter a run limit of at least $0.01 in whole cents.</p>
         <table class="estimate-table" aria-label="Estimated Dataset Merger Actor charges in USD">
-          <thead><tr><th scope="col">Apify tier</th><th scope="col">Per 1,000 rows</th><th scope="col">Estimated charge</th></tr></thead>
+          <thead><tr><th scope="col">Apify tier</th><th scope="col">Per 1,000 rows</th><th scope="col">Full Dataset charge</th><th scope="col">Dataset rows within cap</th></tr></thead>
           <tbody aria-live="polite">
-            <tr><th scope="row">Free or Bronze</th><td>$0.30</td><td data-row-rate-micros="300">$0.30005</td></tr>
-            <tr><th scope="row">Silver</th><td>$0.25</td><td data-row-rate-micros="250">$0.25005</td></tr>
-            <tr><th scope="row">Gold, Platinum or Diamond</th><td>$0.20</td><td data-row-rate-micros="200">$0.20005</td></tr>
+            <tr><th scope="row">Free or Bronze</th><td>$0.30</td><td data-row-rate-micros="300">$0.30005</td><td>—</td></tr>
+            <tr><th scope="row">Silver</th><td>$0.25</td><td data-row-rate-micros="250">$0.25005</td><td>—</td></tr>
+            <tr><th scope="row">Gold, Platinum or Diamond</th><td>$0.20</td><td data-row-rate-micros="200">$0.20005</td><td>—</td></tr>
           </tbody>
         </table>
-        <p class="estimate-notes">Includes one $0.00005 start event at up to 1 GB of memory. Higher memory can add start events. At this memory setting, the n8n sample cap of $0.01 covers up to 33 dataset rows on Free or Bronze. For a larger batch, check your tier and set <strong>Maximum cost per run</strong> in Apify or the workflow's USD cap. <a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/pricing">Check current Apify pricing</a>.</p>
+        <p class="estimate-notes">Estimates include one $0.00005 start event at up to 1 GB. Enter your planned limit to see how many expected rows fit within it. A run can produce a complete Excel workbook while only part of it reaches the Dataset. Check the actual Dataset row count before sending it to another Actor. Set the limit in Apify or your workflow. <a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/pricing">Check current Apify pricing</a>.</p>
         <div class="cta-row">
           <a class="btn primary" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV">Merge your own files</a>
           <a class="btn" href="#own-run-files">Find the Excel workbook</a>
@@ -476,19 +480,31 @@
       <script id="dedupe-cost-script">
         const dedupeCostForm = document.querySelector('#dedupe-cost-form');
         const dedupeCostError = document.querySelector('#dedupe-cost-error');
+        const dedupeCapError = document.querySelector('#dedupe-cap-error');
         const dedupeCostCells = document.querySelectorAll('#dedupe-cost [data-row-rate-micros]');
+        const dedupeStartMicros = 50;
 
         /**
-         * Updates each tier's estimate using the number of expected dataset rows.
+         * Updates each tier's charge and how many expected Dataset rows fit within the cap.
          * @returns {void}
          */
         function renderDedupeCost() {
-          const rows = dedupeCostForm.elements.rows.valueAsNumber;
-          const valid = dedupeCostForm.checkValidity() && Number.isSafeInteger(rows);
-          dedupeCostError.hidden = valid;
+          const { rows: expectedRows, capUsd } = dedupeCostForm.elements;
+          const rows = expectedRows.valueAsNumber;
+          const capMicros = Math.round(capUsd.valueAsNumber * 100) * 10000;
+          const validRows = expectedRows.validity.valid && Number.isSafeInteger(rows);
+          const validCap = capUsd.validity.valid && Number.isSafeInteger(capMicros);
+          dedupeCostError.hidden = validRows;
+          dedupeCapError.hidden = !capUsd.validity.badInput && (capUsd.value === '' || validCap);
           for (const cell of dedupeCostCells) {
-            const micros = 50 + rows * Number(cell.dataset.rowRateMicros);
-            cell.textContent = valid ? '$' + (micros / 1_000_000).toFixed(5) : '—';
+            const rateMicros = Number(cell.dataset.rowRateMicros);
+            const chargeMicros = dedupeStartMicros + rows * rateMicros;
+            cell.textContent = validRows ? '$' + (chargeMicros / 1_000_000).toFixed(5) : '—';
+            const remainingMicros = Math.max(0, capMicros - dedupeStartMicros);
+            const covered = Math.min(rows, Math.floor(remainingMicros / rateMicros));
+            cell.nextElementSibling.textContent = validRows && validCap
+              ? covered.toLocaleString('en-US') + ' of ' + rows.toLocaleString('en-US')
+              : '—';
           }
         }
 

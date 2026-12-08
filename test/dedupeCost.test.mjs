@@ -7,26 +7,35 @@ const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'
 const script = html.match(/<script id="dedupe-cost-script">([\s\S]*?)<\/script>/)[1];
 const cells = [...html.matchAll(/data-row-rate-micros="(\d+)">([^<]+)/g)];
 
-test('the Dedupe estimator includes one start event and prices the expected Dataset rows by tier', () => {
-  const displays = cells.map(([, rowRateMicros, textContent]) => ({ dataset: { rowRateMicros }, textContent }));
-  const rows = { valueAsNumber: 1000 };
+test('the Dedupe estimator prices the full Dataset and shows how many rows fit under the cap', () => {
+  const displays = cells.map(([, rowRateMicros, textContent]) => ({ dataset: { rowRateMicros }, textContent, nextElementSibling: {} }));
+  const rows = {
+    valueAsNumber: 1000,
+    get validity() { return { valid: this.valueAsNumber >= 0 && this.valueAsNumber <= 50000 }; },
+  };
+  const capUsd = { valueAsNumber: NaN, value: '', validity: { valid: true, badInput: false } };
   const listeners = {};
   const form = {
-    elements: { rows },
+    elements: { rows, capUsd },
     hidden: true,
-    checkValidity: () => rows.valueAsNumber >= 0 && rows.valueAsNumber <= 50000,
     addEventListener: (name, listener) => { listeners[name] = listener; },
   };
   const error = { hidden: true };
+  const capError = { hidden: true };
   runInNewContext(script, {
     document: {
-      querySelector: selector => selector === '#dedupe-cost-form' ? form : error,
+      querySelector: selector => ({
+        '#dedupe-cost-form': form,
+        '#dedupe-cost-error': error,
+        '#dedupe-cap-error': capError,
+      })[selector],
       querySelectorAll: () => displays,
     },
   });
 
   assert.equal(form.hidden, false);
   assert.deepEqual(displays.map(cell => cell.textContent), ['$0.30005', '$0.25005', '$0.20005']);
+  assert.deepEqual(displays.map(cell => cell.nextElementSibling.textContent), ['—', '—', '—']);
   for (const [count, charges] of [
     [0, ['$0.00005', '$0.00005', '$0.00005']],
     [33, ['$0.00995', '$0.00830', '$0.00665']],
@@ -39,6 +48,27 @@ test('the Dedupe estimator includes one start event and prices the expected Data
     assert.deepEqual(displays.map(cell => cell.textContent), charges);
     assert.equal(error.hidden, true);
   }
+  rows.valueAsNumber = 7200;
+  capUsd.value = '0.35';
+  capUsd.valueAsNumber = 0.35;
+  listeners.input();
+  assert.deepEqual(displays.map(cell => cell.textContent), ['$2.16005', '$1.80005', '$1.44005']);
+  assert.deepEqual(displays.map(cell => cell.nextElementSibling.textContent), ['1,166 of 7,200', '1,399 of 7,200', '1,749 of 7,200']);
+  assert.equal(capError.hidden, true);
+
+  rows.valueAsNumber = 33;
+  capUsd.value = '0.01';
+  capUsd.valueAsNumber = 0.01;
+  listeners.input();
+  assert.deepEqual(displays.map(cell => cell.nextElementSibling.textContent), ['33 of 33', '33 of 33', '33 of 33']);
+
+  capUsd.value = '0.005';
+  capUsd.valueAsNumber = 0.005;
+  capUsd.validity.valid = false;
+  listeners.input();
+  assert.equal(capError.hidden, false);
+  assert.deepEqual(displays.map(cell => cell.nextElementSibling.textContent), ['—', '—', '—']);
+  assert.equal(displays[0].textContent, '$0.00995');
   for (const invalidCount of [NaN, -1, 1.5, 50001]) {
     rows.valueAsNumber = invalidCount;
     listeners.input();
