@@ -155,6 +155,8 @@ url = "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp"
 bearer_token_env_var = "APIFY_TOKEN"
 ```
 
+The hosted gateway returns `runId`, `status`, and `runUrl` after starting an Actor. For short runs, the same reply can include the dataset rows. For a long podcast or a result that is still being prepared, keep that run ID and check `runUrl` in Apify Console. Once the run succeeds, use `datasetItemsUrl` with your Apify token for JSON rows, or open the run's Key-value store for output files such as ZIP and Excel. After a request timeout, check recent runs before starting the same work again.
+
 Direct Apify-hosted MCP alternative (requires `APIFY_TOKEN` upfront on handshake): `https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pdf-image-ocr-text-extractor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/google-sheets-dataset-sync,structmint/dataset-lead-dedupe-normalizer,structmint/ai-image-upscaler-2x-4x-batch,structmint/pagespeed-lighthouse-cwv-auditor`
 
 ### Option B — One-Command Zero-Dependency `npx` (Claude Desktop, Cursor & VS Code)
