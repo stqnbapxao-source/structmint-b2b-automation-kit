@@ -3,6 +3,7 @@ import { readCsvRows } from './csv-rows.mjs?v=2';
 const MAX_INPUT_ROWS = 50_000;
 const MAX_INPUT_BYTES = 9 * 1024 * 1024;
 const MAX_MATCH_COLUMNS = 20;
+const DIFY_CATALOG_MAX_LENGTH = 20_000;
 const encoder = new TextEncoder();
 const separators = { comma: ',', semicolon: ';', tab: '\t' };
 
@@ -119,8 +120,12 @@ export function mountCatalogCsvInput(page) {
   const actions = page.querySelector('#catalog-csv-actions');
   const status = page.querySelector('#catalog-csv-status');
   const copy = page.querySelector('#catalog-csv-copy');
+  const difyCopy = page.querySelector('#catalog-csv-dify-copy');
+  const difyFallback = page.querySelector('#catalog-csv-dify-fallback');
+  const difyCsv = page.querySelector('#catalog-csv-dify-text');
   const estimateRows = page.querySelector('#dedupe-cost-form input[name="rows"]');
-  if (!form || !fields || !keys || !json || !actions || !status || !copy || !estimateRows) return;
+  if (!form || !fields || !keys || !json || !actions || !status || !copy
+    || !difyCopy || !difyFallback || !difyCsv || !estimateRows) return;
 
   let catalog;
   let revision = 0;
@@ -132,6 +137,9 @@ export function mountCatalogCsvInput(page) {
     fields.hidden = true;
     actions.hidden = true;
     json.value = '';
+    difyCopy.disabled = true;
+    difyFallback.hidden = true;
+    difyCsv.value = '';
     status.textContent = '';
   }
 
@@ -175,7 +183,9 @@ export function mountCatalogCsvInput(page) {
       const rows = catalog.rowCount.toLocaleString('en-US');
       updateEstimate(catalog.rowCount);
       fields.hidden = false;
+      difyCopy.disabled = catalog.csv.length > DIFY_CATALOG_MAX_LENGTH;
       status.textContent = `${rows} input rows. The table estimates the charge if all rows are kept.`;
+      if (difyCopy.disabled) status.textContent += ' Split the CSV to fit the Dify sample limit of 20,000 characters.';
       keys.querySelector('input').focus();
     } catch (error) {
       if (current === revision) status.textContent = error.message;
@@ -216,6 +226,23 @@ export function mountCatalogCsvInput(page) {
       json.focus();
       json.select();
       status.textContent = 'Select and copy the JSON, then paste it into the Apify Actor.';
+    }
+  });
+
+  difyCopy.addEventListener('click', async () => {
+    if (!catalog || difyCopy.disabled) return;
+    const current = revision;
+    const csv = catalog.csv;
+    try {
+      await navigator.clipboard.writeText(csv);
+      if (current === revision) status.textContent = 'Copied. Paste into Catalog CSV in Dify.';
+    } catch {
+      if (current !== revision) return;
+      difyCsv.value = csv;
+      difyFallback.hidden = false;
+      difyCsv.focus();
+      difyCsv.select();
+      status.textContent = 'Copy the selected CSV and paste it into Catalog CSV in Dify.';
     }
   });
 

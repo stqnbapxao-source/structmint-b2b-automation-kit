@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { catalogWorkbookJson, inspectCatalogCsv, previewCatalogMatches } from '../docs/catalog-csv-input.mjs';
+import { catalogWorkbookJson, inspectCatalogCsv, mountCatalogCsvInput, previewCatalogMatches } from '../docs/catalog-csv-input.mjs';
 
 test('prepares a workbook with exact column names, original CSV text and no sample records', () => {
   const csv = '\uFEFFItem Code, title ,price\r\n00105,"Tee, Blue\nCotton",\r\n00105,Blue,19.99\r\n,,\r\n';
@@ -46,6 +46,64 @@ test('preserves quoted multiline cells when copying tab-separated spreadsheet ro
   assert.equal(catalog.csv, 'SKU,Title\r\n00105,"First line\nSecond line, quoted"');
   assert.deepEqual(inspectCatalogCsv(catalog.csv).rows, [['00105', 'First line\nSecond line, quoted']]);
   assert.throws(() => inspectCatalogCsv('SKU;Title\n00105;Tee;Blue', ';'), /beyond the header/);
+});
+
+test('copies normalized Dify CSV without selected keys and clears it after input changes', async () => {
+  /** Build the form controls and events used by the CSV preview. @returns {object} Test control. */
+  const control = () => ({
+    value: '',
+    listeners: {},
+    /** @param {string} type Event name. @param {Function} listener Handler. @returns {void} */
+    addEventListener(type, listener) { this.listeners[type] = listener; },
+    /** @returns {void} */
+    append() {},
+    /** @returns {void} */
+    focus() {},
+    /** @returns {void} */
+    select() { this.selected = true; },
+    /** @returns {void} */
+    replaceChildren() {},
+    /** @returns {object} Control matched by the preview. */
+    querySelector() { return control(); },
+    /** @returns {void} */
+    dispatchEvent() {},
+  });
+  const controls = new Map();
+  const form = control();
+  form.elements = {
+    csvFile: { ...control(), files: [] },
+    csvText: { ...control(), value: 'sku;Price\n00105;12,50' },
+    csvSeparator: { ...control(), value: 'semicolon' },
+  };
+  controls.set('#catalog-csv-form', form);
+  const page = {
+    /** @param {string} selector Control selector. @returns {object} Matched control. */
+    querySelector(selector) {
+      if (!controls.has(selector)) controls.set(selector, control());
+      return controls.get(selector);
+    },
+    createDocumentFragment: control,
+    createElement: control,
+  };
+  mountCatalogCsvInput(page);
+  const copy = controls.get('#catalog-csv-dify-copy');
+  const fallback = controls.get('#catalog-csv-dify-fallback');
+  const csv = controls.get('#catalog-csv-dify-text');
+  const submit = { /** @returns {void} */ preventDefault() {} };
+  await form.listeners.submit(submit);
+  await copy.listeners.click();
+  assert.equal(fallback.hidden, false);
+  assert.equal(csv.selected, true);
+  assert.equal(csv.value, 'sku,Price\r\n00105,"12,50"');
+  assert.equal(controls.get('#catalog-csv-actions').hidden, true);
+
+  form.elements.csvText.value = 'sku;Title\n00105;' + 'x'.repeat(20_000);
+  form.elements.csvText.listeners.input();
+  await form.listeners.submit(submit);
+  assert.equal(copy.disabled, true);
+  await copy.listeners.click();
+  assert.equal(fallback.hidden, true);
+  assert.equal(csv.value, '');
 });
 
 test('reports malformed and ambiguous CSV before an Actor input can be copied', () => {

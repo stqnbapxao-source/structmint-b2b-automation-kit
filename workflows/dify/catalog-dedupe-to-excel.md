@@ -24,6 +24,10 @@ If you are adding this to an existing Workflow, add **Dataset Merge, Dedupe & Ex
 
 Run the workflow once. The sample should return one Dataset row with SKU `00105` and `weight_g` `220`. If you need the rows in the rest of the Workflow, select the tool's `items` output. [Preview a sample workbook](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/sample-outputs/catalog-sku-merged.xlsx).
 
+## Prepare an Excel CSV or copied spreadsheet cells
+
+The **Catalog CSV** field expects comma-separated text and the imported Workflow matches the `sku` header. If Excel exported semicolons or you copied cells separated by tabs, open the CSV checker, paste your rows (including headers) or select your file, choose the separator, and click **Read CSV columns**. Confirm that `sku` appears, then use **Copy CSV for Dify** and paste into **Catalog CSV**. The checker runs in your browser and preserves values such as `00105` and `12,50`. Split larger inputs to fit the sample Workflow's 20,000-character limit. [Open the CSV checker](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-csv).
+
 ## Download the workbook from the same run
 
 1. Open [Dataset Merge & Dedupe in Apify Console](https://console.apify.com/actors/iWnUQnzjymvDBjVAV) using the account connected to the Dify tool. In **Runs**, match the run start to the Workflow execution and check its **Input** tab. Save the run URL before making any retry decision.
