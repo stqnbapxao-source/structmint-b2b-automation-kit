@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\nConvert images, keep PDFs and download the ZIP or individual files. Watch mode skips assets already seen under the same watch key. A run-start fee can still apply when no files are new.\n\n### Set up\n1. Create an n8n **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select that same credential in **Start Bulk Media Run**, **Read Apify Run Status**, **Read Run Output** and **Read Dataset Rows**.\n2. Edit URLs and the watch key in **Media Source Config**. For cloud sync, configure the Actor's S3/R2 inputs in **Start Bulk Media Run**. The sample stores files in Apify.\n3. Use **Run Sample Manually** once. Before enabling the 07:30 schedule, check the workflow timezone and disable any old copy of the same schedule.\n\nAfter the test, open **Read Run Output** for ZIP details, counts and billing. **Prepare Asset Manifest Row** emits one item per new file. If a request fails or polling stops, use the ID in **Keep Apify Run ID** to check the run before retrying. If the launch returned no ID, check [Apify run history](https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs) first.",
+        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\nConvert images, keep PDFs and download the ZIP or individual files. Watch mode skips assets already seen under the same watch key. A run-start fee can still apply when no files are new.\n\n### Set up\n1. Create an n8n **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select that same credential in **Start Bulk Media Run**, **Read Apify Run Status**, **Read Run Output** and **Read Dataset Rows**.\n2. Edit URLs and the watch key in **Media Source Config**. For cloud sync, configure the Actor's S3/R2 inputs in **Start Bulk Media Run**. The sample stores files in Apify.\n3. Use **Run Sample Manually** once. Before enabling the 07:30 schedule, check the workflow timezone and disable any old copy of the same schedule.\n\nOpen **Read Run Output** for ZIP details, counts and billing. **Prepare Asset Manifest Row** emits one item per downloaded file. To recover results after a timeout, copy the ID from **Keep Apify Run ID** into **Manual Recovery Config**, then select **Run Sample Manually**. If the launch returned no ID, check [Apify run history](https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs) first.",
         "height": 550,
         "width": 660
       },
@@ -19,7 +19,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## 1. Schedule and sources\nThe manual button and daily 07:30 schedule each start one run. Use one active schedule per source and a stable watch key.\n\nThe default per-run cap is **USD 0.25**. Estimate your batch before changing it. Incomplete batches can have budget-skipped files.",
+        "content": "## 1. Schedule and sources\nThe daily 07:30 schedule starts a new run. Manual execution starts a new run when its recovery ID is blank. Use one active schedule per source and a stable watch key.\n\nThe default per-run cap is **USD 0.25**. Estimate your batch before changing it. Incomplete batches can have budget-skipped files.",
         "height": 550,
         "width": 460
       },
@@ -35,7 +35,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## 2. Start once and track the same run\nThe launch returns an Apify run ID. While Apify is processing, this workflow checks that ID for up to about 10 minutes. If it stops waiting, the run can still finish on Apify. Open the run by ID to recover results.",
+        "content": "## 2. Track the same run\nWhile Apify is processing, n8n checks the run ID for up to about 10 minutes. If n8n stops waiting, the run can still finish on Apify. Enter that ID in **Manual Recovery Config** to recover its ZIP details and manifest using read requests. Clear the ID when you want to start a new manual batch.",
         "height": 550,
         "width": 1170
       },
@@ -71,7 +71,61 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        230,
+        -430,
+        345
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "existing-run-id",
+              "name": "existingRunId",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "manual-recovery-config",
+      "name": "Manual Recovery Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -200,
+        345
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "use-existing-run",
+              "leftValue": "={{ $json.existingRunId.trim().length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "existing-run-check",
+      "name": "Existing Apify Run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        30,
         345
       ]
     },
@@ -156,7 +210,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const runId = $input.first().json.data?.id;\nif (typeof runId !== 'string' || !/^[A-Za-z0-9]+$/.test(runId)) {\n  throw new Error('Apify returned no run ID. Check Apify run history before retrying this launch.');\n}\nreturn [{ json: {\n  runId,\n  runUrl: 'https://console.apify.com/view/runs/' + runId,\n  pollUntil: Date.now() + 10 * 60 * 1000\n} }];"
+        "jsCode": "const source = $input.first().json;\nconst runId = source.data?.id ?? source.existingRunId?.trim();\nif (typeof runId !== 'string' || !/^[A-Za-z0-9]+$/.test(runId)) {\n  throw new Error('Enter a valid Apify run ID, or check Apify run history before retrying a launch without a receipt.');\n}\nreturn [{ json: {\n  runId,\n  runUrl: 'https://console.apify.com/view/runs/' + runId,\n  pollUntil: Date.now() + 10 * 60 * 1000\n} }];"
       },
       "id": "keep-run-receipt",
       "name": "Keep Apify Run ID",
@@ -187,7 +241,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const { runId, runUrl, pollUntil } = $('Keep Apify Run ID').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== runId) {\n  throw new Error('Apify did not return the expected run. Check ' + runUrl);\n}\n\nif (run.status === 'SUCCEEDED') {\n  return [{ json: { runId, runUrl, shouldPoll: false } }];\n}\n\nif (['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)) {\n  if (Date.now() < pollUntil) {\n    return [{ json: { runId, runUrl, shouldPoll: true } }];\n  }\n  throw new Error('Stopped waiting for Apify (' + run.status + '). Check results at ' + runUrl + ' before starting another run.');\n}\n\nthrow new Error('Apify returned ' + (run.status || 'an unknown status') + '. Review ' + runUrl + ' before starting another run.');"
+        "jsCode": "const { runId, runUrl, pollUntil } = $('Keep Apify Run ID').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== runId) {\n  throw new Error('Apify did not return the expected run. Check ' + runUrl);\n}\nif (run.actId !== 'szxBZWVjoOwVr1MXL') {\n  throw new Error('Use a run from StructMint Bulk Media: ' + runUrl);\n}\n\nif (run.status === 'SUCCEEDED') {\n  return [{ json: { runId, runUrl, shouldPoll: false } }];\n}\n\nif (['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)) {\n  if (Date.now() < pollUntil) {\n    return [{ json: { runId, runUrl, shouldPoll: true } }];\n  }\n  throw new Error('Stopped waiting for Apify (' + run.status + '). Check results at ' + runUrl + ' before starting another run.');\n}\n\nthrow new Error('Apify returned ' + (run.status || 'an unknown status') + '. Review ' + runUrl + ' before starting another run.');"
       },
       "id": "check-run-status",
       "name": "Check Apify Run Status",
@@ -316,6 +370,35 @@
     },
     "Run Sample Manually": {
       "main": [
+        [
+          {
+            "node": "Manual Recovery Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Recovery Config": {
+      "main": [
+        [
+          {
+            "node": "Existing Apify Run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing Apify Run?": {
+      "main": [
+        [
+          {
+            "node": "Keep Apify Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Media Source Config",

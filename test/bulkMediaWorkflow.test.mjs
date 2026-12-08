@@ -8,6 +8,7 @@ const workflow = JSON.parse(readFileSync(new URL(
 ), 'utf8'));
 const nodes = Object.fromEntries(workflow.nodes.map(node => [node.name, node]));
 const runId = 'exampleRunId';
+const actId = 'szxBZWVjoOwVr1MXL';
 
 /**
  * Execute a workflow Code node against n8n-shaped inputs and a fixed clock.
@@ -40,12 +41,39 @@ test('the manual and scheduled entry points share one capped, non-retrying launc
   assert.equal(launch.retryOnFail, false);
   assert.equal(workflow.active, false);
   assert.equal(workflow.nodes.filter(node => node.parameters.method === 'POST').length, 1);
-  for (const trigger of ['Run Sample Manually', 'Daily Media Sync (07:30)']) {
-    assert.equal(workflow.connections[trigger].main[0][0].node, 'Media Source Config');
-  }
+  assert.equal(workflow.connections['Run Sample Manually'].main[0][0].node, 'Manual Recovery Config');
+  assert.equal(workflow.connections['Manual Recovery Config'].main[0][0].node, 'Existing Apify Run?');
+  assert.equal(workflow.connections['Existing Apify Run?'].main[1][0].node, 'Media Source Config');
+  assert.equal(workflow.connections['Daily Media Sync (07:30)'].main[0][0].node, 'Media Source Config');
+  assert.equal(workflow.connections['Media Source Config'].main[0][0].node, 'Start Bulk Media Run');
   assert.equal(workflow.connections['Still Running?'].main[0][0].node, 'Wait Before Checking Again');
   assert.equal(workflow.connections['Wait Before Checking Again'].main[0][0].node, 'Read Apify Run Status');
   assert.equal(workflow.connections['Still Running?'].main[1][0].node, 'Read Run Output');
+});
+
+test('manual recovery keeps the same receipt and has no path to the launch POST', () => {
+  const config = nodes['Manual Recovery Config'].parameters.assignments.assignments[0];
+  const branch = nodes['Existing Apify Run?'].parameters.conditions.conditions[0];
+  const expression = branch.leftValue.match(/^=\{\{\s*(.*?)\s*\}\}$/)[1];
+  assert.equal(config.value, '');
+  assert.equal(runInNewContext(expression, { $json: { existingRunId: '  ' } }), false);
+  assert.equal(runInNewContext(expression, { $json: { existingRunId: runId } }), true);
+
+  const pending = [workflow.connections['Existing Apify Run?'].main[0][0].node];
+  const reachable = new Set();
+  while (pending.length) {
+    const name = pending.pop();
+    if (reachable.has(name)) continue;
+    reachable.add(name);
+    for (const edge of (workflow.connections[name]?.main ?? []).flat()) {
+      pending.push(edge.node);
+    }
+  }
+  assert.ok(reachable.has('Prepare Asset Manifest Row'));
+  assert.ok([...reachable].every(name => nodes[name].parameters.method !== 'POST'));
+  const [receipt] = executeCode('Keep Apify Run ID', { existingRunId: ` ${runId} ` });
+  assert.equal(receipt.json.runId, runId);
+  assert.throws(() => executeCode('Keep Apify Run ID', { existingRunId: 'not/a/run' }), /valid Apify run ID/);
 });
 
 test('all Apify requests use Header Auth without embedding an instance credential', () => {
@@ -76,14 +104,15 @@ test('polling retains the ID through pending and terminal states', () => {
   const outputs = { 'Keep Apify Run ID': receipt.json };
   assert.equal(receipt.json.pollUntil, 601_000);
   assert.throws(() => executeCode('Keep Apify Run ID', {}), /history before retrying/);
-  const [pending] = executeCode('Check Apify Run Status', { data: { id: runId, status: 'RUNNING' } }, outputs);
+  const [pending] = executeCode('Check Apify Run Status', { data: { id: runId, actId, status: 'RUNNING' } }, outputs);
   assert.equal(pending.json.runId, runId);
   assert.equal(pending.json.shouldPoll, true);
-  const [complete] = executeCode('Check Apify Run Status', { data: { id: runId, status: 'SUCCEEDED' } }, outputs, 650_000);
+  const [complete] = executeCode('Check Apify Run Status', { data: { id: runId, actId, status: 'SUCCEEDED' } }, outputs, 650_000);
   assert.equal(complete.json.shouldPoll, false);
-  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: runId, status: 'RUNNING' } }, outputs, 601_000), /Stopped waiting.*exampleRunId/);
-  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: runId, status: 'ABORTED' } }, outputs), /ABORTED.*exampleRunId/);
-  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: 'other', status: 'SUCCEEDED' } }, outputs), /expected run/);
+  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: runId, actId, status: 'RUNNING' } }, outputs, 601_000), /Stopped waiting.*exampleRunId/);
+  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: runId, actId, status: 'ABORTED' } }, outputs), /ABORTED.*exampleRunId/);
+  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: 'other', actId, status: 'SUCCEEDED' } }, outputs), /expected run/);
+  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: runId, actId: 'anotherActor', status: 'SUCCEEDED' } }, outputs), /StructMint Bulk Media/);
 });
 
 test('the ZIP comes from OUTPUT while partial batches retain every downloaded file', () => {
