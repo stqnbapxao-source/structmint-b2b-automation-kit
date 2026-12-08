@@ -1,0 +1,132 @@
+app:
+  name: Merge a catalog CSV to Excel
+  description: Merge catalog rows by SKU and save an Excel workbook in the Apify run.
+  mode: workflow
+  icon: 📊
+  icon_background: '#E0EAFF'
+  use_icon_as_answer_icon: false
+kind: app
+version: '0.5.0'
+dependencies:
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: structmint/structmint_automation:0.2.0@1a34e4381a8e9d589df2131dcfd5e3f713d36427598cb6c6fca3d17fb0f0c5a8
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      enabled: false
+    opening_statement: ''
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+  graph:
+    edges:
+    - id: start-source-merge-target
+      source: start
+      sourceHandle: source
+      target: merge
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data: {isInIteration: false, isInLoop: false, sourceType: start, targetType: tool}
+    - id: merge-source-result-target
+      source: merge
+      sourceHandle: source
+      target: result
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data: {isInIteration: false, isInLoop: false, sourceType: tool, targetType: end}
+    nodes:
+    - id: start
+      type: custom
+      height: 90
+      width: 244
+      position: {x: 30, y: 230}
+      positionAbsolute: {x: 30, y: 230}
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Catalog CSV
+        desc: Paste CSV text with a header and a sku column.
+        selected: false
+        type: start
+        variables:
+        - variable: catalog_csv
+          label: Catalog CSV
+          type: paragraph
+          required: true
+          max_length: 20000
+          options: []
+    - id: merge
+      type: custom
+      height: 126
+      width: 244
+      position: {x: 334, y: 230}
+      positionAbsolute: {x: 334, y: 230}
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Merge by SKU
+        desc: One Apify run saves OUTPUT.xlsx with a $0.01 charge cap.
+        selected: false
+        type: tool
+        provider_id: structmint/structmint_automation/structmint_automation
+        provider_name: structmint/structmint_automation/structmint_automation
+        provider_type: builtin
+        plugin_id: structmint/structmint_automation
+        plugin_unique_identifier: structmint/structmint_automation:0.2.0@1a34e4381a8e9d589df2131dcfd5e3f713d36427598cb6c6fca3d17fb0f0c5a8
+        tool_name: dataset_dedupe_export
+        tool_label: Dataset Merge, Dedupe & Export
+        tool_node_version: '2'
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 0
+        tool_parameters:
+          csv_text: {type: variable, value: [start, catalog_csv]}
+          dedupe_keys: {type: constant, value: sku}
+        tool_configurations:
+          mode: {type: constant, value: generic}
+          survivorship: {type: constant, value: most-complete}
+          export_format: {type: constant, value: xlsx}
+          max_spend_usd: {type: constant, value: 0.01}
+        output_schema:
+          type: object
+          properties:
+            items: {type: array, items: {type: object}}
+            item_count: {type: integer}
+            actor_slug: {type: string}
+            max_spend_usd: {type: number}
+    - id: result
+      type: custom
+      height: 108
+      width: 244
+      position: {x: 638, y: 230}
+      positionAbsolute: {x: 638, y: 230}
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Dataset result
+        desc: Download OUTPUT.xlsx from the matching Apify run.
+        selected: false
+        type: end
+        outputs:
+        - variable: dataset_rows
+          value_selector: [merge, item_count]
+          value_type: number
+        - variable: items
+          value_selector: [merge, items]
+          value_type: array[object]
+    viewport: {x: 0, y: 0, zoom: 0.8}

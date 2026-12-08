@@ -4,13 +4,15 @@ Use the [StructMint Automation plugin](https://marketplace.dify.ai/plugin/struct
 
 ## Run the two-row sample
 
-Add **Dataset Merge, Dedupe & Export** as a [Tool node](https://docs.dify.ai/en/cloud/use-dify/nodes/tools). Paste the CSV into **Inline CSV Text** or connect that field to a text input node. Leave the other data sources empty for this example.
+[Download the Dify app package](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/catalog-dedupe-to-excel.ifpkg) or use the [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/catalog-dedupe-to-excel.yml) on a Dify installation with YAML import. Both reference StructMint Automation 0.2.0. After importing the private Workflow, select your Apify credential in **Merge by SKU** and paste the sample into **Catalog CSV** when you run it. Automatic retry is disabled so you can check Apify after a timeout before starting another run. [Dify app import](https://docs.dify.ai/en/cloud/use-dify/workspace/export-import-apps).
 
 ```csv
 sku,name,weight_g
 00105,Cotton Tee,
 00105,Cotton Tee,220
 ```
+
+If you are adding this to an existing Workflow, add **Dataset Merge, Dedupe & Export** as a [Tool node](https://docs.dify.ai/en/cloud/use-dify/nodes/tools). Paste the CSV into **Inline CSV Text** or connect it to a text input node. Use these settings and leave the other data sources empty.
 
 | Tool setting | Value |
 | --- | --- |
