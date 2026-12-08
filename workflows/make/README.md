@@ -1,5 +1,15 @@
 # Make blueprints
 
+## Catalog CSV to Excel
+
+Import the [catalog launcher](./catalog-csv-to-excel-make-blueprint.json) and [workbook lookup](./catalog-csv-to-excel-results-make-blueprint.json) into separate, unscheduled scenarios. Follow the [HTTP credential setup](#launch-and-keep-the-receipt) for each HTTP module. The launcher submits two synthetic catalog rows under a $0.01 Actor cap. It matches `sku` and exports `OUTPUT.xlsx`.
+
+1. Select **Run once** in the launcher. Save `runId` and `runUrl` from **Keep the Apify run receipt**. If **Record ambiguous launch** appears, check the matching input and start time in Apify before you submit again.
+2. In the lookup scenario, paste only the saved ID in **Enter the existing Apify run ID**. **Keep Apify run ID** shows its status. A successful Dataset Merger run with an Excel export reaches **Keep the Excel workbook reference**, which returns `workbookRows` and `workbookRecordUrl`. If the run is still processing, use the same ID again later. If Excel output is missing, inspect the run's input and key-value store.
+3. Download `OUTPUT.xlsx` from **Storage → Key-value store** in the saved run, or add **HTTP → Download a file** (version 4) after the workbook reference. Set URL to `workbookRecordUrl`. Select **API key**, then use a credential that sends the `Authorization` header with value `Bearer <your Apify token>`. Map the downloaded file data and filename into your destination. The lookup and file download read the same run. [Make HTTP modules](https://apps.make.com/http#download-a-file) · [Apify run file API](https://docs.apify.com/api/v2/actor-run-key-value-store-record-get).
+
+The sample workbook has one row with SKU `00105` and weight `220`. For your own data, replace the launcher's JSON body with the output from the [CSV checker](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-csv). Keep Excel output selected. The Dataset may contain fewer rows than the workbook when the run cap limits Dataset writes. Use the workbook to check the exported row count.
+
 ## Bulk Media ZIP delivery
 
 Import the [Bulk Media launcher](./bulk-file-media-downloader-make-blueprint.json) and the [existing-run reader](./bulk-file-media-downloader-results-make-blueprint.json) as separate, unscheduled scenarios. Use **Run once** while testing the included image and PDF. Replace them with one URL per line in `urlsText` when you use your own files. The launcher sets the watch namespace to `make-media-sync` and limits the Actor charge to $0.25 per run. The reader only makes GET requests.

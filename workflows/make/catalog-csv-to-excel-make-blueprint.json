@@ -1,0 +1,119 @@
+{
+  "name": "StructMint Catalog CSV to Excel (Start One Run)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actors/structmint~dataset-lead-dedupe-normalizer/runs?waitForFinish=0&maxTotalChargeUsd=0.01",
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer REPLACE_WITH_APIFY_TOKEN"
+          }
+        ],
+        "bodyType": "raw",
+        "parseResponse": true,
+        "contentType": "application/json",
+        "data": "{\"csvText\":\"sku,name,weight_g\\n00105,Cotton Tee,\\n00105,Cotton Tee,220\",\"mode\":\"generic\",\"dedupeKeys\":[\"sku\"],\"caseSensitive\":true,\"normalizeUrls\":false,\"survivorship\":\"most-complete\",\"exportFormat\":\"xlsx\"}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Start one capped catalog merge"
+        }
+      },
+      "onerror": [
+        {
+          "id": 3,
+          "module": "util:SetVariables",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+            "variables": [
+              {
+                "name": "launchState",
+                "value": "UNKNOWN"
+              },
+              {
+                "name": "actorRunsUrl",
+                "value": "https://console.apify.com/actors/iWnUQnzjymvDBjVAV/runs"
+              },
+              {
+                "name": "recovery",
+                "value": "Check the Actor run history for this launch before submitting another request."
+              }
+            ],
+            "scope": "roundtrip"
+          },
+          "metadata": {
+            "designer": {
+              "x": 300,
+              "y": 240,
+              "name": "Record ambiguous launch"
+            }
+          }
+        },
+        {
+          "id": 4,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": {
+              "x": 620,
+              "y": 240,
+              "name": "Skip resubmitting the launch"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "{{1.data.data.id}}"
+          },
+          {
+            "name": "runStatus",
+            "value": "{{1.data.data.status}}"
+          },
+          {
+            "name": "runUrl",
+            "value": "https://console.apify.com/view/runs/{{1.data.data.id}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Keep the Apify run receipt"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "sequential": true
+    }
+  }
+}

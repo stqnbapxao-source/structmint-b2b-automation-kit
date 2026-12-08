@@ -1,0 +1,212 @@
+{
+  "name": "StructMint Catalog CSV to Excel (Find Existing Workbook)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "PASTE_APIFY_RUN_ID"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Enter the existing Apify run ID"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{encodeURL(1.runId)}}?waitForFinish=0",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 320,
+          "y": 0,
+          "name": "Check the existing run status"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "{{9.data.data.id}}"
+          },
+          {
+            "name": "runStatus",
+            "value": "{{9.data.data.status}}"
+          },
+          {
+            "name": "actId",
+            "value": "{{9.data.data.actId}}"
+          },
+          {
+            "name": "runUrl",
+            "value": "https://console.apify.com/view/runs/{{9.data.data.id}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 640,
+          "y": 0,
+          "name": "Keep Apify run ID"
+        }
+      },
+      "filter": {
+        "name": "Response matches the requested run",
+        "conditions": [
+          [
+            {
+              "a": "{{9.data.data.id}}",
+              "b": "{{1.runId}}",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{4.runId}}/key-value-store/records/OUTPUT",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 960,
+          "y": 0,
+          "name": "Read catalog export summary"
+        },
+        "notes": "Review data.uniqueCount and data.exportedFiles. A missing OUTPUT record can be checked in the saved run."
+      },
+      "filter": {
+        "name": "Matching Dataset Merger run succeeded",
+        "conditions": [
+          [
+            {
+              "a": "{{4.actId}}",
+              "b": "iWnUQnzjymvDBjVAV",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{4.runStatus}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "{{4.runId}}"
+          },
+          {
+            "name": "runUrl",
+            "value": "{{4.runUrl}}"
+          },
+          {
+            "name": "workbookRows",
+            "value": "{{5.data.data.uniqueCount}}"
+          },
+          {
+            "name": "workbookRecordUrl",
+            "value": "https://api.apify.com/v2/actor-runs/{{4.runId}}/key-value-store/records/OUTPUT.xlsx"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1280,
+          "y": 0,
+          "name": "Keep the Excel workbook reference"
+        }
+      },
+      "filter": {
+        "name": "Catalog export produced OUTPUT.xlsx",
+        "conditions": [
+          [
+            {
+              "a": "{{5.data.status}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{contains(ifempty(5.data.data.exportedFiles; emptyarray); \"OUTPUT.xlsx\")}}",
+              "b": "{{true}}",
+              "o": "boolean:equal"
+            }
+          ]
+        ]
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": true,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}
