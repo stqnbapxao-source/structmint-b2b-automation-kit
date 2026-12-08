@@ -69,10 +69,14 @@ function readShopifyRows(csv) {
 /**
  * Build input for one Bulk Media run from current and legacy Shopify image columns.
  * @param {string} csv CSV text with its header row.
- * @returns {{input: object, count: number, duplicates: number, invalid: number}} Actor input and URL counts.
- * @throws {Error} If the export has no supported image columns, contains no usable URLs or exceeds the Actor file limit.
+ * @param {number|null} [batchLimit=null] Limit on unique image URLs selected in export order, or null for the whole catalog.
+ * @returns {{input: object, count: number, deferred: number, duplicates: number, invalid: number}} Actor input and URL counts.
+ * @throws {Error} If the export has no usable image URLs, or the selected batch size is outside the Actor's limit.
  */
-export function prepareShopifyBulkInput(csv) {
+export function prepareShopifyBulkInput(csv, batchLimit = null) {
+  if (batchLimit !== null && (!Number.isInteger(batchLimit) || batchLimit < 1 || batchLimit > MAX_FILES)) {
+    throw new Error('Choose a batch size from 1 to 50,000 image URLs.');
+  }
   const { rows, columns } = readShopifyRows(csv);
   const urls = new Set();
   let invalid = 0;
@@ -96,20 +100,24 @@ export function prepareShopifyBulkInput(csv) {
     }
   }
   if (!urls.size) throw new Error('No HTTP or HTTPS image URLs found in the supported columns.');
-  if (urls.size > MAX_FILES) throw new Error('Bulk Media accepts up to 50,000 files per run. Split the CSV into smaller batches.');
+  if (batchLimit === null && urls.size > MAX_FILES) {
+    throw new Error('Bulk Media accepts up to 50,000 files per run. Choose a smaller batch or split the CSV.');
+  }
 
+  const selected = [...urls].slice(0, batchLimit ?? urls.size);
   return {
     input: {
-      urlsText: [...urls].join('\n'),
+      urlsText: selected.join('\n'),
       extractFromWebpages: false,
       optimizeImages: true,
       imageFormat: 'webp',
       maxWidth: 1200,
       createZipArchive: true,
       storeInKvs: true,
-      maxFiles: urls.size,
+      maxFiles: selected.length,
     },
-    count: urls.size,
+    count: selected.length,
+    deferred: urls.size - selected.length,
     duplicates,
     invalid,
   };
@@ -221,10 +229,12 @@ export function setupShopifyBulkInput(page) {
         csv = await readSource();
       }
       if (generation !== started) return;
-      const prepared = prepareShopifyBulkInput(csv);
+      const limit = form.elements.batchSize.value;
+      const prepared = prepareShopifyBulkInput(csv, limit === '' ? null : Number(limit));
       count = prepared.count;
       output.value = JSON.stringify(prepared.input, null, 2);
-      status.textContent = `${count.toLocaleString('en-US')} unique image URLs. Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries.`;
+      const deferred = prepared.deferred ? ` ${prepared.deferred.toLocaleString('en-US')} other unique URLs are outside this batch.` : '';
+      status.textContent = `${count.toLocaleString('en-US')} unique image URLs in this batch.${deferred} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.`;
       result.hidden = false;
     } catch (error) {
       if (generation === started) status.textContent = error instanceof Error ? error.message : 'Could not read the CSV.';

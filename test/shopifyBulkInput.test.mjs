@@ -7,6 +7,7 @@ test('the Shopify sample preserves both image URLs and prepares one WebP ZIP run
   const sample = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8');
   const prepared = prepareShopifyBulkInput(sample);
   assert.equal(prepared.count, 2);
+  assert.equal(prepared.deferred, 0);
   assert.equal(prepared.duplicates, 1);
   assert.equal(prepared.invalid, 0);
   assert.equal(prepared.input.maxFiles, 2);
@@ -17,6 +18,23 @@ test('the Shopify sample preserves both image URLs and prepares one WebP ZIP run
   assert.deepEqual(prepared.input.urlsText.split('\n').map(url => url.split('/').at(-1)), [
     'structmint-hub-screenshot.png', 'pdf-structured-tables-watch.png',
   ]);
+});
+
+test('selects the first distinct image URLs for a trial without including other URLs in the Actor input', () => {
+  const imageUrls = Array.from({ length: 11 }, (_, index) => `https://cdn.shopify.com/photo-${index + 1}.jpg`);
+  const rows = [imageUrls[0], 'file:///invalid.jpg', ...imageUrls].map(url => `product,00105,${url}`);
+  const csv = `Handle,SKU,Image Src\n${rows.join('\n')}`;
+  const five = prepareShopifyBulkInput(csv, 5);
+  assert.equal(five.count, 5);
+  assert.equal(five.deferred, 6);
+  assert.equal(five.duplicates, 1);
+  assert.equal(five.invalid, 1);
+  assert.equal(five.input.maxFiles, 5);
+  assert.deepEqual(five.input.urlsText.split('\n'), imageUrls.slice(0, 5));
+  const ten = prepareShopifyBulkInput(csv, 10);
+  assert.equal(ten.deferred, 1);
+  assert.equal(ten.input.maxFiles, 10);
+  assert.throws(() => prepareShopifyBulkInput(csv, 0), /batch size/);
 });
 
 test('reads Shopify product and variant image columns with quoted, multiline and BOM fields', () => {

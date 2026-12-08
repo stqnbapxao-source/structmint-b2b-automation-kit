@@ -120,7 +120,7 @@
       color: var(--ink);
       font: 13px/1.45 ui-monospace, monospace;
     }
-    .shopify-csv-panel input { max-width: 100%; margin-bottom: 14px; }
+    .shopify-csv-panel input, .shopify-csv-panel select { max-width: 100%; margin-bottom: 14px; }
     .shopify-csv-panel .cta-row { margin-top: 10px; }
     .shopify-csv-panel button { cursor: pointer; }
     .shopify-csv-panel details { margin-top: 18px; }
@@ -371,6 +371,12 @@
           <input id="shopify-csv-file" name="productCsv" type="file" accept=".csv,text/csv">
           <label for="shopify-csv-pasted">Or paste CSV with its header row</label>
           <textarea id="shopify-csv-pasted" name="pastedCsv" rows="4" spellcheck="false"></textarea>
+          <label for="shopify-csv-batch-size">Images to prepare for this run</label>
+          <select id="shopify-csv-batch-size" name="batchSize">
+            <option value="">All unique image URLs</option>
+            <option value="5">First 5 unique image URLs</option>
+            <option value="10">First 10 unique image URLs</option>
+          </select>
           <div class="cta-row">
             <button type="submit" class="btn primary">Prepare Bulk Media input</button>
             <button id="shopify-csv-sample" type="button" class="btn">Try the sample CSV</button>
@@ -381,7 +387,7 @@
         <div id="shopify-csv-result" hidden>
           <label for="shopify-csv-json">Bulk Media input JSON</label>
           <textarea id="shopify-csv-json" rows="7" readonly spellcheck="false"></textarea>
-          <p>Paste this into the Actor’s <strong>JSON</strong> input and check <strong>Maximum cost per run</strong>.</p>
+          <p>Paste this into the Actor’s <strong>JSON</strong> input. Set your USD budget in <strong>Maximum cost per run</strong> in Apify before starting. The JSON limits the file count.</p>
           <div class="cta-row">
             <button id="shopify-csv-copy" type="button" class="btn">Copy Bulk Media JSON</button>
             <button id="shopify-csv-estimate" type="button" class="btn">Use file counts in estimate</button>
@@ -403,13 +409,13 @@
             <div class="cta-row">
               <button type="submit" class="btn">Download product-to-ZIP CSV</button>
             </div>
-            <p>When opening the map in Excel, import the SKU column as text to keep leading zeros.</p>
+            <p>Rows for images outside the run have an empty ZIP path. In Excel, import the SKU column as text to keep leading zeros.</p>
           </form>
           <p id="shopify-map-status" role="status"></p>
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=3';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=4';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script">
