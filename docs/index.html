@@ -853,6 +853,7 @@
         </form>
         <p id="shopify-csv-status" role="status"></p>
         <div id="shopify-csv-result" hidden>
+          <p id="shopify-csv-budget-warning" class="estimate-error" role="status" hidden></p>
           <label for="shopify-csv-json">Bulk Media input JSON</label>
           <textarea id="shopify-csv-json" rows="7" readonly spellcheck="false"></textarea>
           <p>Replace the Actor’s entire <strong>JSON</strong> input with this configuration. The JSON includes the file count and Actor event cap. Set the same amount in <strong>Run options → Maximum cost per run</strong>. If the cap is reached, review the <code>budget_skipped</code> files before preparing the next batch.</p>
@@ -883,16 +884,11 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=12';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=13';
         setupShopifyBulkInput(document);
       </script>
-      <script id="bulk-media-cost-script">
-        const bulkMediaPrices = {
-          free:   { start: 50, download: 1800, optimize: 1500, store: 2500, upload: 5000 },
-          bronze: { start: 50, download: 1800, optimize: 1400, store: 2400, upload: 4600 },
-          silver: { start: 50, download: 1600, optimize: 1300, store: 2300, upload: 4300 },
-          gold:   { start: 50, download: 1400, optimize: 1200, store: 2200, upload: 4000 },
-        };
+      <script id="bulk-media-cost-script" type="module">
+        import { bulkMediaPrices } from './bulk-media-prices.mjs';
         const bulkMediaCostForm = document.querySelector('#bulk-media-cost-form');
         const bulkMediaCostTotal = document.querySelector('#bulk-media-cost-total');
         const bulkMediaCostError = document.querySelector('#bulk-media-cost-error');

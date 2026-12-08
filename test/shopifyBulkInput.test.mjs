@@ -105,6 +105,36 @@ test('a failed or superseded sample load leaves the customer form ready to use',
   assert.equal(submit.disabled, false);
 });
 
+test('warns about the selected ZIP workload without raising the cap or slicing the requested input', async () => {
+  const { dispatch, elements, nodes } = setupShopifyForm();
+  elements.pastedCsv.value = 'Image Src\n' + Array.from({ length: 100 },
+    (_, index) => `https://example.test/photo-${index}.jpg`).join('\n');
+  elements.batchSize.value = '';
+  elements.eventCapUsd.value = '0.25';
+  elements.archiveMode.value = 'webp';
+  const warning = nodes.get('#shopify-csv-budget-warning');
+  const output = nodes.get('#shopify-csv-json');
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.equal(warning.hidden, false);
+  assert.match(warning.textContent, /converting all 100 selected files would cost at least \$0\.33255/);
+  assert.match(warning.textContent, /Your \$0\.25 cap/);
+  assert.equal(JSON.parse(output.value).maxTotalChargeUsd, 0.25);
+  assert.equal(JSON.parse(output.value).maxFiles, 100);
+
+  elements.archiveMode.value = 'original';
+  dispatch('#shopify-csv-form', 'input');
+  assert.equal(warning.hidden, true);
+  assert.equal(warning.textContent, '');
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.equal(warning.hidden, true);
+  assert.equal(JSON.parse(output.value).optimizeImages, false);
+
+  elements.eventCapUsd.value = '0.18';
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.equal(warning.hidden, false);
+  assert.match(warning.textContent, /downloading all 100 selected files would cost at least \$0\.18255/);
+});
+
 test('the Shopify sample preserves both image URLs and prepares one WebP ZIP run', () => {
   const sample = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8');
   const prepared = prepareShopifyBulkInput(sample);
