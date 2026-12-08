@@ -314,6 +314,59 @@
       </ul>
     </section>
 
+    <section id="dedupe-cost" aria-labelledby="dedupe-cost-title">
+      <h2 id="dedupe-cost-title">Estimate a catalog merge</h2>
+      <div class="estimate-panel">
+        <p class="estimate-notes" id="dedupe-cost-notes">Enter the number of unique rows you expect after merging. Use your input row count as an upper estimate if you are unsure how many rows are duplicates.</p>
+        <form id="dedupe-cost-form" aria-describedby="dedupe-cost-notes" hidden>
+          <div class="estimate-fields">
+            <label>Expected output rows
+              <input type="number" name="rows" min="0" max="50000" step="1" value="1000" required>
+            </label>
+          </div>
+        </form>
+        <noscript><p class="estimate-notes">The table estimates the charge for 1,000 output rows.</p></noscript>
+        <p class="estimate-error" id="dedupe-cost-error" role="status" hidden>Enter a whole number from 0 to 50,000.</p>
+        <table class="estimate-table" aria-label="Estimated Dataset Merger Actor charges in USD">
+          <thead><tr><th scope="col">Apify tier</th><th scope="col">Per 1,000 rows</th><th scope="col">Estimated charge</th></tr></thead>
+          <tbody aria-live="polite">
+            <tr><th scope="row">Free or Bronze</th><td>$0.30</td><td data-row-rate-micros="300">$0.30005</td></tr>
+            <tr><th scope="row">Silver</th><td>$0.25</td><td data-row-rate-micros="250">$0.25005</td></tr>
+            <tr><th scope="row">Gold, Platinum or Diamond</th><td>$0.20</td><td data-row-rate-micros="200">$0.20005</td></tr>
+          </tbody>
+        </table>
+        <p class="estimate-notes">Includes one $0.00005 start event at up to 1 GB of memory. Higher memory can add start events. At this memory setting, the n8n sample cap of $0.01 covers up to 33 dataset rows on Free or Bronze. For a larger batch, check your tier and set <strong>Maximum cost per run</strong> in Apify or the workflow's USD cap. <a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/pricing">Check current Apify pricing</a>.</p>
+        <div class="cta-row">
+          <a class="btn primary" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV">Merge your own files</a>
+          <a class="btn" href="#own-run-files">Find the Excel workbook</a>
+        </div>
+      </div>
+      <script id="dedupe-cost-script">
+        const dedupeCostForm = document.querySelector('#dedupe-cost-form');
+        const dedupeCostError = document.querySelector('#dedupe-cost-error');
+        const dedupeCostCells = document.querySelectorAll('#dedupe-cost [data-row-rate-micros]');
+
+        /**
+         * Updates each tier's estimate using the number of expected dataset rows.
+         * @returns {void}
+         */
+        function renderDedupeCost() {
+          const rows = dedupeCostForm.elements.rows.valueAsNumber;
+          const valid = dedupeCostForm.checkValidity() && Number.isSafeInteger(rows);
+          dedupeCostError.hidden = valid;
+          for (const cell of dedupeCostCells) {
+            const micros = 50 + rows * Number(cell.dataset.rowRateMicros);
+            cell.textContent = valid ? '$' + (micros / 1_000_000).toFixed(5) : '—';
+          }
+        }
+
+        dedupeCostForm.addEventListener('input', renderDedupeCost);
+        dedupeCostForm.addEventListener('submit', (event) => event.preventDefault());
+        dedupeCostForm.hidden = false;
+        renderDedupeCost();
+      </script>
+    </section>
+
     <section id="bulk-media-cost" aria-labelledby="bulk-media-cost-title">
       <h2 id="bulk-media-cost-title">Bulk image batch cost</h2>
       <div class="estimate-panel">
@@ -642,6 +695,7 @@
           <div class="card-links">
             <a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Try the SKU sample &rarr;</a>
             <a href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV">Merge your own files &rarr;</a>
+            <a href="#dedupe-cost">Estimate a batch</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/17-catalog-csv-to-excel-dedupe.json">Get the Excel workbook in n8n &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/4">Benchmark Issue #4</a>
           </div>
