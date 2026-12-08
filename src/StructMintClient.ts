@@ -30,6 +30,22 @@ export interface StructMintRunOptions {
 	memoryMbytes?: number;
 }
 
+const ACTIVE_RUN_STATUSES = new Set(["READY", "RUNNING", "ABORTING", "TIMING-OUT"]);
+
+/**
+ * Adds an explicitly supplied spending cap to an Apify launch request.
+ * @param params Query parameters for the launch.
+ * @param cap Maximum Actor charge in USD, or undefined to use Apify's defaults.
+ * @throws {RangeError} If the caller supplied an invalid cap.
+ */
+function setChargeCap(params: URLSearchParams, cap: number | undefined): void {
+	if (cap === undefined) return;
+	if (!Number.isFinite(cap) || cap <= 0) {
+		throw new RangeError("maxTotalChargeUsd must be a finite number greater than zero.");
+	}
+	params.set("maxTotalChargeUsd", String(cap));
+}
+
 /**
  * Zero-dependency typed client invoking all 17 StructMint Actors via Apify REST API v2.
  */
@@ -64,9 +80,7 @@ export class StructMintClient {
 		options?: Pick<StructMintRunOptions, "maxTotalChargeUsd" | "memoryMbytes">,
 	): Promise<TOutput[]> {
 		const params = new URLSearchParams();
-		if (options?.maxTotalChargeUsd !== undefined && Number.isFinite(options.maxTotalChargeUsd) && options.maxTotalChargeUsd > 0) {
-			params.set("maxTotalChargeUsd", String(options.maxTotalChargeUsd));
-		}
+		setChargeCap(params, options?.maxTotalChargeUsd);
 		if (options?.memoryMbytes !== undefined && Number.isInteger(options.memoryMbytes) && options.memoryMbytes >= 128) {
 			params.set("memory", String(options.memoryMbytes));
 		}
@@ -95,7 +109,7 @@ export class StructMintClient {
 	 * @param input JSON input matching the Actor's schema.
 	 * @param options Optional spend guard, wait timeout (1..60s), and memory override.
 	 * @returns Run ID, final status, dataset items, and parsed `OUTPUT` key-value JSON when available.
-	 * @throws {Error} when the run fails to launch or finishes non-SUCCEEDED.
+	 * @throws {Error} when the launch or status check fails, or when the run has not succeeded within the wait window.
 	 */
 	public async runWithOutput<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(
 		slug: StructMintActorSlug,
@@ -104,9 +118,7 @@ export class StructMintClient {
 	): Promise<{ runId: string; status: string; items: TItem[]; output: TOutput | null }> {
 		const waitSecs = Math.min(60, Math.max(1, Math.round(options?.waitForFinishSecs ?? 60)));
 		const params = new URLSearchParams({ waitForFinish: String(waitSecs) });
-		if (options?.maxTotalChargeUsd !== undefined && Number.isFinite(options.maxTotalChargeUsd) && options.maxTotalChargeUsd > 0) {
-			params.set("maxTotalChargeUsd", String(options.maxTotalChargeUsd));
-		}
+		setChargeCap(params, options?.maxTotalChargeUsd);
 		if (options?.memoryMbytes !== undefined && Number.isInteger(options.memoryMbytes) && options.memoryMbytes >= 128) {
 			params.set("memory", String(options.memoryMbytes));
 		}
@@ -136,15 +148,22 @@ export class StructMintClient {
 		const runId = run.id;
 
 		let polls = 0;
-		while ((run.status === "READY" || run.status === "RUNNING") && polls < 4) {
+		while (ACTIVE_RUN_STATUSES.has(run.status ?? "") && polls < 4) {
 			polls++;
-			const pollRes = await fetch(
-				`${this.baseUrl}/v2/actor-runs/${encodeURIComponent(runId)}?waitForFinish=60`,
-				{ headers: { Authorization: `Bearer ${this.apiToken}` } },
-			);
-			if (!pollRes.ok) break;
-			const pollJson = (await pollRes.json()) as { data?: typeof run };
-			if (pollJson.data) run = pollJson.data;
+			try {
+				const pollRes = await fetch(
+					`${this.baseUrl}/v2/actor-runs/${encodeURIComponent(runId)}?waitForFinish=60`,
+					{ headers: { Authorization: `Bearer ${this.apiToken}` } },
+				);
+				if (!pollRes.ok) throw new Error(`HTTP ${pollRes.status}`);
+				const pollJson = (await pollRes.json()) as { data?: typeof run };
+				if (pollJson.data) run = pollJson.data;
+			} catch (cause) {
+				throw new Error(`StructMint [${slug}] could not read the status of run ${runId}. Check that run in Apify Console before starting another.`, { cause });
+			}
+		}
+		if (ACTIVE_RUN_STATUSES.has(run.status ?? "")) {
+			throw new Error(`StructMint [${slug}] run ${runId} is still ${run.status}. Check that run in Apify Console before starting another.`);
 		}
 		if (run.status !== "SUCCEEDED") {
 			throw new Error(`StructMint [${slug}] run ${runId} finished with status ${run.status ?? "UNKNOWN"}.`);
@@ -170,6 +189,31 @@ export class StructMintClient {
 		}
 
 		return { runId, status: run.status, items, output };
+	}
+
+	/**
+	 * Reads a file such as OUTPUT.xlsx or ARCHIVE.zip from an existing Actor run.
+	 * @param runId ID of the existing Apify run.
+	 * @param recordKey Exact key in that run's default key-value store.
+	 * @returns A response whose body can be streamed or read as an ArrayBuffer.
+	 * @throws {TypeError} If the run ID or record key is invalid.
+	 * @throws {Error} If Apify cannot return the file.
+	 */
+	public async getRunFile(runId: string, recordKey: string): Promise<Response> {
+		if (!/^[A-Za-z0-9_-]+$/.test(runId) || !recordKey.trim() || /^\.{1,2}$/.test(recordKey)) {
+			throw new TypeError("An Apify run ID and a valid record key are required.");
+		}
+		const path = `/v2/actor-runs/${encodeURIComponent(runId)}/key-value-store/records/${encodeURIComponent(recordKey)}`;
+		try {
+			const response = await fetch(`${this.baseUrl}${path}`, {
+				headers: { Authorization: `Bearer ${this.apiToken}` },
+			});
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			return response;
+		} catch (cause) {
+			const detail = cause instanceof Error ? cause.message : "request failed";
+			throw new Error(`Could not download ${recordKey} from Apify run ${runId}: ${detail}.`, { cause });
+		}
 	}
 
 	/**

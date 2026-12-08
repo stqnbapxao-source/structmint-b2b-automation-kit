@@ -254,6 +254,40 @@ Import any `.json` file inside [`workflows/n8n/`](./workflows/n8n/) via **n8n ->
 
 ## Quickstart 3 — Compiled TypeScript SDK (`@structmint/b2b-automation-kit`)
 
+The SDK is available from the GitHub repository.
+
+```bash
+npm install https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz
+```
+
+Set `APIFY_API_TOKEN` in your environment. Save the following as `dedupe.mjs` and run `node dedupe.mjs` to merge two catalog rows and save the Excel output. The sample sets a maximum Actor charge of $0.01.
+
+```js
+import { writeFile } from "node:fs/promises";
+import { StructMintClient } from "@structmint/b2b-automation-kit";
+
+const client = new StructMintClient(process.env.APIFY_API_TOKEN);
+const { runId } = await client.runWithOutput(
+  "dataset-lead-dedupe-normalizer",
+  {
+    mode: "generic",
+    dedupeKeys: ["sku"],
+    exportFormat: "xlsx",
+    records: [
+      { sku: "00105", name: "Cotton Tee" },
+      { sku: "00105", weight_g: 220 },
+    ],
+  },
+  { maxTotalChargeUsd: 0.01 },
+);
+const workbook = await client.getRunFile(runId, "OUTPUT.xlsx");
+await writeFile("OUTPUT.xlsx", new Uint8Array(await workbook.arrayBuffer()));
+```
+
+For a run you already started, use its run ID with `getRunFile(runId, "OUTPUT.xlsx")` or `getRunFile(runId, "ARCHIVE.zip")` once the file is ready. If local waiting ends before the Actor finishes, check the existing run in Apify Console before sending a new launch request.
+
+Use `watchRemoteJobs` for job monitoring.
+
 ```ts
 import { StructMintClient } from "@structmint/b2b-automation-kit";
 

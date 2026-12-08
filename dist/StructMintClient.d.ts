@@ -40,7 +40,7 @@ export declare class StructMintClient {
      * @param input JSON input matching the Actor's schema.
      * @param options Optional spend guard, wait timeout (1..60s), and memory override.
      * @returns Run ID, final status, dataset items, and parsed `OUTPUT` key-value JSON when available.
-     * @throws {Error} when the run fails to launch or finishes non-SUCCEEDED.
+     * @throws {Error} when the launch or status check fails, or when the run has not succeeded within the wait window.
      */
     runWithOutput<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(slug: StructMintActorSlug, input: Record<string, unknown>, options?: StructMintRunOptions): Promise<{
         runId: string;
@@ -48,6 +48,15 @@ export declare class StructMintClient {
         items: TItem[];
         output: TOutput | null;
     }>;
+    /**
+     * Reads a file such as OUTPUT.xlsx or ARCHIVE.zip from an existing Actor run.
+     * @param runId ID of the existing Apify run.
+     * @param recordKey Exact key in that run's default key-value store.
+     * @returns A response whose body can be streamed or read as an ArrayBuffer.
+     * @throws {TypeError} If the run ID or record key is invalid.
+     * @throws {Error} If Apify cannot return the file.
+     */
+    getRunFile(runId: string, recordKey: string): Promise<Response>;
     /**
      * Aggregates live remote jobs from Jobicy, Remote OK & We Work Remotely with USD salary bounds,
      * geo eligibility buckets, and optional server-side `onlyNew` Watch Mode (`$0.00005` start + `$0.90–$1.20 / 1k`).
