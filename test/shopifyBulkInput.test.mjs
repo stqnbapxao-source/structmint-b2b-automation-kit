@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { prepareShopifyBulkInput } from '../docs/shopify-bulk-input.mjs';
+import { buildShopifyArchiveMap, prepareShopifyBulkInput } from '../docs/shopify-bulk-input.mjs';
 
 test('the Shopify sample preserves both image URLs and prepares one WebP ZIP run', () => {
   const sample = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8');
@@ -36,4 +36,31 @@ test('rejects incomplete quotes, missing image columns and exports without usabl
   assert.throws(() => prepareShopifyBulkInput('Image Src\n"https://cdn.shopify.com/unclosed'), /quoted field/);
   assert.throws(() => prepareShopifyBulkInput('Product name,Price\nTee,10'), /Product image URL/);
   assert.throws(() => prepareShopifyBulkInput('Variant Image\nfile:///image.png'), /No HTTP or HTTPS/);
+});
+
+test('maps shared and content-deduplicated images to their actual ZIP entry for every Shopify reference', () => {
+  const shared = 'https://cdn.shopify.com/shared.jpg';
+  const duplicate = 'https://cdn.shopify.com/other-name.jpg';
+  const failed = 'https://cdn.shopify.com/missing.jpg';
+  const csv = `URL handle,Variant SKU,Product image URL,Variant image URL\nfirst,00105,${shared},${duplicate}\nsecond,00106,${shared},${failed}\n`;
+  const dataset = [
+    { sourceUrl: shared, status: 'downloaded', zipEntryPath: 'listing/shared-2.webp' },
+    { sourceUrl: duplicate, status: 'deduplicated', duplicateOfUrl: shared },
+    { sourceUrl: failed, status: 'failed', filename: 'missing.webp' },
+  ];
+  const mapped = buildShopifyArchiveMap(csv, dataset);
+  assert.equal(mapped.matched, 3);
+  assert.equal(mapped.unmatched, 1);
+  assert.match(mapped.csv, /"first","00105","variant image url","[^"]+","listing\/shared-2\.webp","deduplicated"/);
+  assert.match(mapped.csv, /"second","00106","product image url","[^"]+","listing\/shared-2\.webp","downloaded"/);
+  assert.match(mapped.csv, /"[^"]*missing\.jpg","","failed"/);
+});
+
+test('preserves missing references and neutralizes formula-like CSV values', () => {
+  const csv = 'Handle,SKU,Image Src\n"=1+1",00105,https://cdn.shopify.com/missing.jpg\n';
+  const mapped = buildShopifyArchiveMap(csv, []);
+  assert.equal(mapped.matched, 0);
+  assert.equal(mapped.unmatched, 1);
+  assert.match(mapped.csv, /"'=1\+1","00105","image src","[^"]+","","not_in_dataset"/);
+  assert.throws(() => buildShopifyArchiveMap(csv, { items: [] }), /JSON array/);
 });

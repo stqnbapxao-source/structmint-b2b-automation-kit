@@ -53,16 +53,27 @@ function readCsvRows(source) {
 }
 
 /**
+ * Locate the product and variant image columns in a Shopify export.
+ * @param {string} csv The exported CSV text.
+ * @returns {{headers: string[], rows: string[][], columns: number[]}} Image columns and source rows.
+ * @throws {Error} If the CSV syntax or its image headers are invalid.
+ */
+function readShopifyRows(csv) {
+  const [header = [], ...rows] = readCsvRows(csv).filter(row => row.some(cell => cell.trim()));
+  const headers = header.map(cell => cell.trim().toLowerCase());
+  const columns = headers.flatMap((cell, index) => IMAGE_HEADERS.has(cell) ? [index] : []);
+  if (!columns.length) throw new Error('Include the Product image URL, Variant image URL, Image Src or Variant Image column.');
+  return { headers, rows, columns };
+}
+
+/**
  * Build input for one Bulk Media run from current and legacy Shopify image columns.
  * @param {string} csv CSV text with its header row.
  * @returns {{input: object, count: number, duplicates: number, invalid: number}} Actor input and URL counts.
  * @throws {Error} If the export has no supported image columns, contains no usable URLs or exceeds the Actor file limit.
  */
 export function prepareShopifyBulkInput(csv) {
-  const [header = [], ...rows] = readCsvRows(csv).filter(row => row.some(cell => cell.trim()));
-  const columns = header.flatMap((cell, index) => IMAGE_HEADERS.has(cell.trim().toLowerCase()) ? [index] : []);
-  if (!columns.length) throw new Error('Include the Product image URL, Variant image URL, Image Src or Variant Image column.');
-
+  const { rows, columns } = readShopifyRows(csv);
   const urls = new Set();
   let invalid = 0;
   let duplicates = 0;
@@ -105,6 +116,56 @@ export function prepareShopifyBulkInput(csv) {
 }
 
 /**
+ * Format a value for a CSV that may be opened in a spreadsheet.
+ * @param {string} value Original cell text.
+ * @returns {string} Quoted CSV cell with formula prefixes neutralized.
+ */
+function quoteArchiveMapCell(value) {
+  const safe = /^\s*[=+@-]|^[\t\r\n]/.test(value) ? `'${value}` : value;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+/**
+ * Join Shopify image references to paths reported by Bulk Media for the same run.
+ * @param {string} csv Shopify product export used to prepare the run.
+ * @param {unknown} dataset Parsed JSON array from Bulk Media's default dataset.
+ * @returns {{csv: string, matched: number, unmatched: number}} Downloadable CSV and reference counts.
+ * @throws {Error} If the Shopify headers or dataset shape are unexpected.
+ */
+export function buildShopifyArchiveMap(csv, dataset) {
+  const { headers, rows, columns } = readShopifyRows(csv);
+  if (!Array.isArray(dataset) || dataset.some(row => typeof row?.sourceUrl !== 'string' || typeof row?.status !== 'string')) {
+    throw new Error('Use the JSON array exported from the Bulk Media run dataset.');
+  }
+  const handle = headers.findIndex(key => key === 'url handle' || key === 'handle');
+  const sku = headers.findIndex(key => key === 'sku' || key === 'variant sku');
+  if (handle === -1 && sku === -1) throw new Error('Include a Shopify handle or SKU column in your original CSV.');
+
+  const byUrl = new Map();
+  for (const record of dataset) {
+    if (record.status === 'downloaded' || !byUrl.has(record.sourceUrl)) byUrl.set(record.sourceUrl, record);
+  }
+
+  const output = [['Handle', 'SKU', 'Image column', 'Source URL', 'ZIP entry', 'Status']];
+  let matched = 0;
+  let unmatched = 0;
+  for (const row of rows) {
+    for (const column of columns) {
+      const sourceUrl = (row[column] ?? '').trim();
+      if (!sourceUrl) continue;
+      const record = byUrl.get(sourceUrl);
+      const file = record?.status === 'deduplicated' ? byUrl.get(record.duplicateOfUrl) : record;
+      const zipEntry = file?.status === 'downloaded' && typeof file.zipEntryPath === 'string' ? file.zipEntryPath : '';
+      if (zipEntry) matched++;
+      else unmatched++;
+      output.push([row[handle] ?? '', row[sku] ?? '', headers[column], sourceUrl, zipEntry, record?.status ?? 'not_in_dataset']);
+    }
+  }
+  if (matched + unmatched === 0) throw new Error('No image references found in the original Shopify CSV.');
+  return { csv: output.map(row => row.map(quoteArchiveMapCell).join(',')).join('\r\n') + '\r\n', matched, unmatched };
+}
+
+/**
  * Bind the local CSV form to its JSON preview, Copy button and existing cost estimator.
  * @param {Document} page Public kit document.
  * @returns {void}
@@ -118,8 +179,17 @@ export function setupShopifyBulkInput(page) {
   const estimate = page.querySelector('#shopify-csv-estimate');
   const sample = page.querySelector('#shopify-csv-sample');
   const sampleFile = page.querySelector('#shopify-csv-sample-file');
+  const mappingForm = page.querySelector('#shopify-archive-map-form');
+  const mappingStatus = page.querySelector('#shopify-map-status');
   let generation = 0;
+  let mappingGeneration = 0;
   let count = 0;
+
+  /** Read the Shopify export selected above. @returns {Promise<string>} CSV text. */
+  async function readSource() {
+    const file = form.elements.productCsv.files[0];
+    return file ? file.text() : form.elements.pastedCsv.value;
+  }
 
   /** Clear derived data when the CSV changes. @returns {void} */
   function clearOutput() {
@@ -128,6 +198,7 @@ export function setupShopifyBulkInput(page) {
     output.value = '';
     result.hidden = true;
     status.textContent = '';
+    mappingStatus.textContent = '';
   }
 
   /**
@@ -140,7 +211,6 @@ export function setupShopifyBulkInput(page) {
     clearOutput();
     const started = generation;
     try {
-      const file = form.elements.productCsv.files[0];
       let csv;
       if (event.currentTarget === sample) {
         status.textContent = 'Loading the public sample CSV…';
@@ -148,7 +218,7 @@ export function setupShopifyBulkInput(page) {
         if (!response.ok) throw new Error('Could not load the public sample. Open View the sample CSV and paste its contents.');
         csv = await response.text();
       } else {
-        csv = file ? await file.text() : form.elements.pastedCsv.value;
+        csv = await readSource();
       }
       if (generation !== started) return;
       const prepared = prepareShopifyBulkInput(csv);
@@ -183,10 +253,41 @@ export function setupShopifyBulkInput(page) {
     page.querySelector('#bulk-media-cost-title').scrollIntoView();
   }
 
+  /**
+   * Download a product-to-ZIP map using two local inputs.
+   * @param {SubmitEvent} event Mapping form submission.
+   * @returns {Promise<void>} Settles when the download or validation message is ready.
+   */
+  async function downloadArchiveMap(event) {
+    event.preventDefault();
+    const started = generation;
+    const request = ++mappingGeneration;
+    try {
+      const datasetFile = mappingForm.elements.bulkDataset.files[0];
+      const [csv, json] = await Promise.all([readSource(), datasetFile.text()]);
+      if (generation !== started || mappingGeneration !== request) return;
+      const mapped = buildShopifyArchiveMap(csv, JSON.parse(json));
+      const fileUrl = URL.createObjectURL(new Blob([mapped.csv], { type: 'text/csv;charset=utf-8' }));
+      const link = page.createElement('a');
+      link.href = fileUrl;
+      link.download = 'shopify-image-zip-map.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+      mappingStatus.textContent = `${mapped.matched} references linked to ZIP entries. ${mapped.unmatched} have no ZIP entry for this run.`;
+    } catch (error) {
+      if (generation === started && mappingGeneration === request) {
+        mappingStatus.textContent = error instanceof Error ? error.message : 'Could not read the dataset JSON.';
+      }
+    }
+  }
+
   form.addEventListener('input', clearOutput);
   form.addEventListener('submit', prepare);
   sample.addEventListener('click', prepare);
   copy.addEventListener('click', copyInput);
   estimate.addEventListener('click', applyCounts);
+  mappingForm.addEventListener('input', () => { mappingGeneration++; mappingStatus.textContent = ''; });
+  mappingForm.addEventListener('submit', downloadArchiveMap);
+  mappingForm.hidden = false;
   form.hidden = false;
 }

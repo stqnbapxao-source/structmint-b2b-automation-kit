@@ -123,6 +123,8 @@
     .shopify-csv-panel input { max-width: 100%; margin-bottom: 14px; }
     .shopify-csv-panel .cta-row { margin-top: 10px; }
     .shopify-csv-panel button { cursor: pointer; }
+    .shopify-csv-panel details { margin-top: 18px; }
+    .shopify-csv-panel summary { cursor: pointer; font-weight: 600; }
     h2 { font-size: 22px; margin: 40px 0 14px; letter-spacing: -0.01em; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
     .card {
@@ -384,9 +386,22 @@
           </div>
         </div>
         <noscript><p>Copy the image URL column into Bulk Media with one URL per line.</p></noscript>
+        <details>
+          <summary>Match ZIP files to Shopify products</summary>
+          <form id="shopify-archive-map-form" hidden>
+            <p>Select or paste the original Shopify CSV above. In the completed Bulk Media run, export the dataset as JSON and choose it here. Both inputs stay in this browser.</p>
+            <label for="shopify-map-dataset">Bulk Media dataset JSON</label>
+            <input id="shopify-map-dataset" name="bulkDataset" type="file" accept=".json,application/json" required>
+            <div class="cta-row">
+              <button type="submit" class="btn">Download product-to-ZIP CSV</button>
+            </div>
+            <p>When opening the map in Excel, import the SKU column as text to keep leading zeros.</p>
+          </form>
+          <p id="shopify-map-status" role="status"></p>
+        </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=2';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=3';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script">
