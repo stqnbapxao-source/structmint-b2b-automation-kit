@@ -1101,6 +1101,9 @@
             <label id="audio-run-urls-label" for="audio-run-urls">Public audio or video URLs, one per duration in the same order</label>
             <textarea id="audio-run-urls" name="mediaUrls" rows="3" spellcheck="false"></textarea>
             <p class="estimate-notes" id="audio-run-source-notes"></p>
+            <label for="audio-watch-namespace">Watch namespace <span>(optional)</span></label>
+            <input id="audio-watch-namespace" name="watchNamespace" type="text" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="audio-watch-namespace-note">
+            <p class="estimate-notes" id="audio-watch-namespace-note">Enter a unique name for this podcast to remember completed episodes. Use the same name in n8n or Make with the same Apify account.</p>
             <label id="audio-run-provider" hidden>BYOK provider
               <select name="provider">
                 <option value="groq">Groq</option>
@@ -1260,7 +1263,7 @@
             audioRunStatus.textContent = audioCostError.textContent;
             return;
           }
-          const { mediaUrls, audioSource, engine, provider, memoryGb, includeRag, runInput } = audioCostForm.elements;
+          const { mediaUrls, audioSource, engine, provider, memoryGb, includeRag, watchNamespace, runInput } = audioCostForm.elements;
           try {
             const urls = readAudioSourceUrls(mediaUrls.value);
             const feedMode = audioSource.value === 'feed';
@@ -1269,6 +1272,10 @@
             const source = feedMode
               ? { rssFeedUrls: urls, maxEpisodesPerFeed: estimate.fileCount }
               : { mediaUrls: urls, maxEpisodesPerFeed: 1 };
+            const namespace = watchNamespace.value.trim();
+            if (namespace && !/^[a-zA-Z0-9._](?:[a-zA-Z0-9._-]{0,62}[a-zA-Z0-9._])?$/.test(namespace)) {
+              throw new Error('Use up to 64 letters, digits, periods, underscores, or internal hyphens for the watch namespace.');
+            }
             const byok = engine.value === 'byok';
             runInput.value = JSON.stringify({
               ...source,
@@ -1280,12 +1287,14 @@
               includeMarkdown: true,
               saveFilesToKvs: true,
               includeRagChunks: includeRag.checked,
-              watchMode: false,
+              ...(namespace ? { watchMode: true, onlyNew: true, watchNamespace: namespace } : { watchMode: false }),
             }, null, 2);
             const capUsd = (Math.ceil(estimate.total / 10000) / 100).toFixed(2);
             const byokHint = byok ? ' Enter your provider key in Apify and check the provider’s separate price.' : '';
             audioRunOptions.textContent = `Paste into the Actor’s JSON input. In Run options, select ${memoryGb.value} GB and set Maximum cost per run to $${capUsd} for the durations shown.${byokHint}`;
-            audioRunStatus.textContent = 'Input ready for one run.';
+            audioRunStatus.textContent = namespace
+              ? 'Input ready with Watch history. Keep this namespace for later runs of the same podcast.'
+              : 'Input ready for one run.';
             audioRunResult.hidden = false;
           } catch (error) {
             audioRunStatus.textContent = error instanceof Error ? error.message : 'Could not prepare Audio input.';

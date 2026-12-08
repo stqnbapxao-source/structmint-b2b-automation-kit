@@ -390,6 +390,8 @@ To try the first Dataset row, open [Audio & Podcast Transcriber](https://apify.c
 
 Set a run charge limit after checking the episode duration with the [audio cost estimator](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost). For a podcast feed, enter the duration of its newest episode and choose **One podcast RSS or Atom feed** under **Prepare Actor input for this batch**. The generated input limits the first run to one episode. Open the run's Output to check the transcript and captions.
 
+If you plan to keep watching that feed after the trial, enter a unique **Watch namespace** before preparing the first input. Then copy the same value to `watchNamespace` in n8n or Make and use the same Apify account. This preserves the history of successfully transcribed episodes. Review the first run's receipt before starting another run.
+
 To transcribe older episodes, open the feed's Dataset and copy the exact `enclosureAudioUrl` values for those episodes. The Actor selects the newest `maxEpisodesPerFeed` entries before checking Watch history, so repeating a run with a small feed limit won't advance through old episodes. In [the n8n podcast template](./workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json), enter the file URLs one per line in **Manual Recovery Config → manualEpisodeUrls**. Leave the existing run ID blank. Use the same watch namespace for the same feed and make sure no other run is active in that namespace. Set the duration and charge cap for the batch in **Podcast Feed Config**. The manual run uses the specified URLs, and the schedule uses the feed.
 
 ### Featured Live Workflows (`Audio/Podcast Whisper`, `Bulk Media S3/R2/WebP`, `PDF Tables Watch` & `Remote Jobs Watch`)

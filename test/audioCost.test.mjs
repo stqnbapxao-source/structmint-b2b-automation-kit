@@ -14,7 +14,7 @@ assert.ok(script, 'The published Audio estimator imports its formatter');
  * @returns {object} Displayed charges and the prepared Audio input if requested.
  * @throws {Error} If the estimator cannot render with the supplied controls.
  */
-function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', urls, provider = 'groq', nextDurations, audioSource = 'files' }) {
+function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', urls, provider = 'groq', nextDurations, audioSource = 'files', watchNamespace = '' }) {
   const rows = ['start', 'minute', 'rag'].map(event => ({ dataset: { event }, cells: [null, {}, {}, {}] }));
   const listeners = {};
   const form = {
@@ -24,6 +24,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
       memoryGb: { value: memoryGb }, includeRag: { checked: includeRag },
       maxDurationMinutes: { value: maxDurationMinutes },
       mediaUrls: { value: urls ?? '' }, audioSource: { value: audioSource }, provider: { value: provider }, runInput: { value: '' },
+      watchNamespace: { value: watchNamespace },
     },
     addEventListener: (type, handler) => { listeners[type] = handler; },
   };
@@ -138,6 +139,28 @@ test('prepares the run using the same duration ceiling, model, RAG selection and
   assert.equal(byok.input.byokProvider, 'deepgram');
   assert.equal(Object.hasOwn(byok.input, 'byokApiKey'), false);
   assert.match(byok.runOptions, /\$0\.01.*Enter your provider key in Apify/);
+});
+
+test('makes a trial reusable in the same watch history only when a namespace is supplied', () => {
+  const options = { durations: '0:12', urls: 'https://example.com/show.xml', audioSource: 'feed' };
+  const oneTime = estimate(options);
+  const recurring = estimate({ ...options, watchNamespace: '  Example.Show_001  ' });
+  assert.equal(oneTime.input.watchMode, false);
+  assert.equal(oneTime.input.watchNamespace, undefined);
+  assert.equal(recurring.total, oneTime.total);
+  assert.equal(recurring.input.watchMode, true);
+  assert.equal(recurring.input.onlyNew, true);
+  assert.equal(recurring.input.watchNamespace, 'Example.Show_001');
+  assert.deepEqual(recurring.input.rssFeedUrls, [options.urls]);
+  assert.match(recurring.runStatus, /Keep this namespace/);
+  assert.equal(estimate({ ...options, watchNamespace: 'x' }).input.watchNamespace, 'x');
+  assert.equal(estimate({ ...options, watchNamespace: 'x'.repeat(64) }).input.watchNamespace.length, 64);
+  for (const watchNamespace of ['my show', 'x'.repeat(65), 'bad/name', '-']) {
+    const rejected = estimate({ ...options, watchNamespace });
+    assert.equal(rejected.input, null);
+    assert.equal(rejected.runHidden, true);
+    assert.match(rejected.runStatus, /watch namespace/);
+  }
 });
 
 test('rejects mismatched or duplicate file URLs and clears prepared input when the quote changes', () => {
