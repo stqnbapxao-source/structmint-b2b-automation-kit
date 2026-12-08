@@ -99,3 +99,22 @@ test('inline CSV passes unchanged and rejects a second source before launch', ()
   const sample = JSON.parse(evaluate(expression, { ...fields, csvText: ' \r\n', dedupeColumn: 'sku' }));
   assert.equal(sample.records.length, 2);
 });
+
+test('accepts multiple exact headers for pasted or URL catalogs and keeps the original sample', () => {
+  const expression = nodes.get('Start Dedupe Run').parameters.jsonBody;
+  const config = Object.fromEntries(nodes.get('Workbook Config').parameters.assignments.assignments.map(field => [field.name, field.value]));
+  const csvText = 'sku,Image Src,"Style, Code"\n00105,https://example.test/front.jpg,A';
+  const additionalDedupeColumns = ' Image Src \r\n\r\nStyle, Code\r\nsku';
+  const inline = JSON.parse(evaluate(expression, { ...config, csvText, additionalDedupeColumns }));
+  assert.deepEqual(inline, { mode: 'generic', dedupeKeys: ['sku', 'Image Src', 'Style, Code'], exportFormat: 'xlsx', csvText });
+
+  const publicCsvUrl = 'https://example.test/catalog.csv';
+  const fetched = JSON.parse(evaluate(expression, { ...config, publicCsvUrl, additionalDedupeColumns }));
+  assert.deepEqual(fetched.dedupeKeys, inline.dedupeKeys);
+  assert.deepEqual(fetched.sourceUrls, [publicCsvUrl]);
+  assert.equal(fetched.records, undefined);
+  assert.throws(() => evaluate(expression, { ...config, additionalDedupeColumns }), /Provide a catalog CSV/);
+  const extraHeaders = Array.from({ length: 20 }, (_, index) => `field ${index}`).join('\n');
+  assert.throws(() => evaluate(expression, { ...config, csvText, additionalDedupeColumns: extraHeaders }), /up to 20/);
+  assert.deepEqual(JSON.parse(evaluate(expression, config)).dedupeKeys, ['sku']);
+});
