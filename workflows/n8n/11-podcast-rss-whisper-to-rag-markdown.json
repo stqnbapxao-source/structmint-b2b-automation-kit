@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Podcast RSS transcription to RAG chunks\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Audio Run**, **Read Apify Run Status**, **Read Audio Run Output** and **Read Dataset Rows**.\n2. Run **Try Sample Feed Manually** and check the output. To use your own feed, set its URL, a unique watch namespace, episode count and USD cap in **Podcast Feed Config**. Enable the six-hour schedule only once per feed.\n3. Connect a downstream store to **Expand Vector-Ready RAG Chunks** when your test returns the rows you expect.\n\nThe default `$0.50` cap covers Actor events for the run. At 2 GB, one exact 60-minute episode with built-in Whisper base and RAG costs about `$0.34010` on Free or `$0.33910` on Bronze. A three-episode backlog can exceed the cap. The first run captures the newest episodes, up to your limit. Later runs skip completed episodes in the same watch namespace. An Actor-start fee can still apply when no episodes are new. [Live pricing](https://apify.com/structmint/audio-podcast-transcriber/pricing)",
+        "content": "## Podcast RSS transcription to RAG chunks\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Audio Run**, **Read Apify Run Status**, **Read Audio Run Output** and **Read Dataset Rows**.\n2. Run **Try Sample Feed Manually** and check the output. To use your own feed, set its URL, a unique watch namespace, episode count, maximum minutes per file and USD cap in **Podcast Feed Config**. Enable the six-hour schedule only once per feed.\n3. Connect a downstream store to **Expand Vector-Ready RAG Chunks** when your test returns the rows you expect.\n\nThe default `$0.50` cap covers Actor events for the run. At 2 GB, one exact 60-minute episode with built-in Whisper base and RAG costs about `$0.34010` on Free or `$0.33910` on Bronze. A three-episode backlog can exceed the cap. The first run captures the newest episodes, up to your limit. Later runs skip completed episodes in the same watch namespace. An Actor-start fee can still apply when no episodes are new. [Live pricing](https://apify.com/structmint/audio-podcast-transcriber/pricing)",
         "height": 580,
         "width": 560
       },
@@ -19,7 +19,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## Schedule and feed\nUse the manual button first. Import leaves the schedule inactive. Keep the same watch namespace for the same feed, and change it when moving from the sample feed to a different feed.",
+        "content": "## Schedule and feed\nUse the manual button first. Import leaves the schedule inactive. Keep the same watch namespace for the same feed, and change it when moving from the sample feed to a different feed.\nMatch maxDurationMinutes and the USD cap to the [audio batch estimate](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost). The default duration limit is 60 minutes per file.",
         "height": 280,
         "width": 420
       },
@@ -51,7 +51,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## See what completed\n**Read Audio Run Output** shows how many episodes were processed or skipped and whether the charge limit was reached. **Expand Vector-Ready RAG Chunks** emits rows for transcribed episodes only and keeps each row linked to its Apify run. For recovery, upsert each row using its stable `chunkId` within that Apify run. Map it to your vector store's ID format if required.",
+        "content": "## See what completed\n**Read Audio Run Output** shows how many episodes were processed or skipped and whether the charge limit was reached. **Expand Vector-Ready RAG Chunks** emits rows for transcribed episodes only and keeps each row linked to its Apify run. For recovery, upsert each row using its stable `chunkId` within that Apify run. Map it to your vector store's ID format if required.\nA run with no new episodes still returns no chunks. When an error or charge limit leaves no chunks, the workflow shows the Apify run link for review.",
         "height": 280,
         "width": 760
       },
@@ -172,6 +172,12 @@
               "type": "number"
             },
             {
+              "id": "audio-duration-limit",
+              "name": "maxDurationMinutes",
+              "value": 60,
+              "type": "number"
+            },
+            {
               "id": "audio-run-cap",
               "name": "maxTotalChargeUsd",
               "value": 0.5,
@@ -195,7 +201,7 @@
         "url": "={{ (() => { const cap = $json.maxTotalChargeUsd; if (!Number.isFinite(cap) || cap <= 0) throw new Error('Podcast Feed Config requires a positive USD cap.'); return 'https://api.apify.com/v2/actors/structmint~audio-podcast-transcriber/runs?waitForFinish=0&maxTotalChargeUsd=' + cap; })() }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ rssFeedUrls: [$json.rssFeedUrl], maxEpisodesPerFeed: $json.maxEpisodesPerFeed, modelSize: 'base', includeSrt: true, includeVtt: true, includeMarkdown: true, includeRagChunks: true, ragMaxTokens: 300, saveFilesToKvs: true, watchMode: true, onlyNew: true, watchNamespace: $json.watchNamespace, vadFilter: true }) }}",
+        "jsonBody": "={{ (() => {\n  const maxDurationMinutes = $json.maxDurationMinutes ?? 60;\n  if (!Number.isInteger(maxDurationMinutes) || maxDurationMinutes < 1 || maxDurationMinutes > 180) {\n    throw new Error('Set maxDurationMinutes in Podcast Feed Config to a whole number from 1 to 180.');\n  }\n  return JSON.stringify({ maxDurationMinutes, rssFeedUrls: [$json.rssFeedUrl], maxEpisodesPerFeed: $json.maxEpisodesPerFeed, modelSize: 'base', includeSrt: true, includeVtt: true, includeMarkdown: true, includeRagChunks: true, ragMaxTokens: 300, saveFilesToKvs: true, watchMode: true, onlyNew: true, watchNamespace: $json.watchNamespace, vadFilter: true });\n})() }}",
         "options": {
           "timeout": 30000
         },
@@ -348,7 +354,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst summary = $('Read Audio Run Output').first().json;\nconst episodes = $input.first().json.body;\nif (!Array.isArray(episodes) || typeof summary?.status !== 'string') {\n  throw new Error('Apify returned an unexpected Audio output. Review ' + runUrl);\n}\nif (summary.status === 'NO_INPUT_URLS') {\n  throw new Error('Apify found no input audio. Review OUTPUT at ' + runUrl);\n}\nconst output = [];\nfor (const [episodeIndex, ep] of episodes.entries()) {\n  if (ep.status !== 'transcribed') continue;\n  const chunks = Array.isArray(ep.ragChunks) ? ep.ragChunks : [];\n  for (const [chunkPosition, chunk] of chunks.entries()) {\n    output.push({\n      json: {\n        runId,\n        runUrl,\n        chunkId: [runId, episodeIndex, chunkPosition].join(':'),\n        chargeLimitReached: summary.chargeLimitReached === true,\n        episodeTitle: ep.title || 'Untitled Episode',\n        showTitle: ep.showTitle || '',\n        episodeGuid: ep.episodeGuid || null,\n        publishedAt: ep.publishedAt || null,\n        sourceUrl: ep.sourceUrl,\n        detectedLanguage: ep.detectedLanguage,\n        durationSec: ep.durationSec,\n        wordCount: ep.wordCount,\n        chunkIndex: chunk.chunkIndex,\n        startSec: chunk.startSec,\n        endSec: chunk.endSec,\n        estimatedTokens: chunk.estimatedTokens,\n        text: chunk.text,\n        srtUrl: ep.kvsArtifacts?.srtUrl || null,\n        vttUrl: ep.kvsArtifacts?.vttUrl || null,\n        markdownUrl: ep.kvsArtifacts?.markdownUrl || null\n      }\n    });\n  }\n}\nreturn output;"
+        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst summary = $('Read Audio Run Output').first().json;\nconst episodes = $input.first().json.body;\nif (!Array.isArray(episodes) || typeof summary?.status !== 'string') {\n  throw new Error('Apify returned an unexpected Audio output. Review ' + runUrl);\n}\nif (summary.status === 'NO_INPUT_URLS') {\n  throw new Error('Apify found no input audio. Review OUTPUT at ' + runUrl);\n}\nconst output = [];\nfor (const [episodeIndex, ep] of episodes.entries()) {\n  if (ep.status !== 'transcribed') continue;\n  const chunks = Array.isArray(ep.ragChunks) ? ep.ragChunks : [];\n  for (const [chunkPosition, chunk] of chunks.entries()) {\n    output.push({\n      json: {\n        runId,\n        runUrl,\n        chunkId: [runId, episodeIndex, chunkPosition].join(':'),\n        chargeLimitReached: summary.chargeLimitReached === true,\n        episodeTitle: ep.title || 'Untitled Episode',\n        showTitle: ep.showTitle || '',\n        episodeGuid: ep.episodeGuid || null,\n        publishedAt: ep.publishedAt || null,\n        sourceUrl: ep.sourceUrl,\n        detectedLanguage: ep.detectedLanguage,\n        durationSec: ep.durationSec,\n        wordCount: ep.wordCount,\n        chunkIndex: chunk.chunkIndex,\n        startSec: chunk.startSec,\n        endSec: chunk.endSec,\n        estimatedTokens: chunk.estimatedTokens,\n        text: chunk.text,\n        srtUrl: ep.kvsArtifacts?.srtUrl || null,\n        vttUrl: ep.kvsArtifacts?.vttUrl || null,\n        markdownUrl: ep.kvsArtifacts?.markdownUrl || null\n      }\n    });\n  }\n}\nif (output.length === 0) {\n  if (summary.chargeLimitReached === true) {\n    throw new Error('The Audio run reached its charge limit before returning any RAG chunks. Review OUTPUT at ' + runUrl);\n  }\n  if (summary.itemsFailed > 0 || summary.errors?.length > 0) {\n    throw new Error('The Audio run reported errors and returned no RAG chunks. Review OUTPUT at ' + runUrl);\n  }\n  if (summary.itemsTranscribed > 0) {\n    throw new Error('The Audio run transcribed audio but returned no RAG chunks. Check the run input and dataset at ' + runUrl);\n  }\n}\nreturn output;"
       },
       "id": "expand-rag-chunks",
       "name": "Expand Vector-Ready RAG Chunks",

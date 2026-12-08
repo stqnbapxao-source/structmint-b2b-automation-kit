@@ -40,9 +40,23 @@ test('imports inactive, uses Header Auth and sends one asynchronous launch with 
   assert.throws(() => runInNewContext(url.slice(3, -2), { $json: { maxTotalChargeUsd: 0 } }), /positive USD cap/);
   const input = JSON.parse(runInNewContext(jsonBody.slice(3, -2), { $json: values }));
   assert.equal(input.maxEpisodesPerFeed, 1);
+  assert.equal(input.maxDurationMinutes, 60);
   assert.equal(input.watchNamespace, values.watchNamespace);
   assert.equal(input.onlyNew, true);
   assert.ok(input.includeRagChunks);
+});
+
+test('forwards the configured per-episode limit and rejects invalid values before launch', () => {
+  const config = nodes.get('Podcast Feed Config').parameters.assignments.assignments;
+  assert.equal(config.find(entry => entry.name === 'maxDurationMinutes').value, 60);
+  const expression = nodes.get('Start Audio Run').parameters.jsonBody.slice(3, -2);
+  for (const maxDurationMinutes of [61, 180]) {
+    const result = JSON.parse(runInNewContext(expression, { $json: { maxDurationMinutes } }));
+    assert.equal(result.maxDurationMinutes, maxDurationMinutes);
+  }
+  for (const maxDurationMinutes of [0, 10.5, 181, '60']) {
+    assert.throws(() => runInNewContext(expression, { $json: { maxDurationMinutes } }), /whole number from 1 to 180/);
+  }
 });
 
 test('manual recovery uses the existing Audio run without entering the launch branch', () => {
@@ -94,9 +108,9 @@ test('retains the same receipt through pending, success, terminal failure and a 
   }), /StructMint Audio/);
 });
 
-test('keeps successful chunks and the partial-run flag while skipped episodes yield no output', () => {
-  const expand = episodes => runCode('Expand Vector-Ready RAG Chunks', {
-    $: name => ({ first: () => ({ json: name === 'Keep Apify Run ID' ? { runId, runUrl } : { status: 'SUCCEEDED', chargeLimitReached: true } }) }),
+test('keeps successful chunks and the partial-run flag while ordinary skipped episodes yield no output', () => {
+  const expand = (episodes, summary = {}) => runCode('Expand Vector-Ready RAG Chunks', {
+    $: name => ({ first: () => ({ json: name === 'Keep Apify Run ID' ? { runId, runUrl } : { status: 'SUCCEEDED', ...summary } }) }),
     $input: { first: () => ({ json: { body: episodes } }) },
   });
   assert.deepEqual(expand([]), []);
@@ -105,7 +119,7 @@ test('keeps successful chunks and the partial-run flag while skipped episodes yi
     status: 'transcribed', title: 'Episode',
     ragChunks: [{ chunkIndex: 0, startSec: 2, endSec: 5, text: 'Transcript' }],
     kvsArtifacts: { vttUrl: 'https://example.test/episode.vtt' },
-  }]);
+  }], { chargeLimitReached: true });
   assert.equal(result.json.runId, runId);
   assert.equal(result.json.runUrl, runUrl);
   assert.equal(result.json.chunkId, `${runId}:0:0`);
@@ -120,4 +134,16 @@ test('keeps successful chunks and the partial-run flag while skipped episodes yi
   const ids = expand(twoEpisodes).map(row => row.json.chunkId);
   assert.deepEqual(ids, [`${runId}:0:0`, `${runId}:1:0`, `${runId}:1:1`]);
   assert.deepEqual(expand(twoEpisodes).map(row => row.json.chunkId), ids);
+});
+
+test('surfaces an empty failed or budget-limited run with the original Apify receipt', () => {
+  const expand = summary => runCode('Expand Vector-Ready RAG Chunks', {
+    $: name => ({ first: () => ({ json: name === 'Keep Apify Run ID' ? { runId, runUrl } : { status: 'SUCCEEDED', ...summary } }) }),
+    $input: { first: () => ({ json: { body: [] } }) },
+  });
+  assert.throws(() => expand({ chargeLimitReached: true }), /charge limit.*PodSampleExistingRun/);
+  assert.throws(() => expand({ itemsFailed: 1 }), /reported errors.*PodSampleExistingRun/);
+  assert.throws(() => expand({ errors: [{ code: 'RSS_UNAVAILABLE' }] }), /reported errors.*PodSampleExistingRun/);
+  assert.throws(() => expand({ itemsTranscribed: 1 }), /transcribed audio but returned no RAG chunks.*PodSampleExistingRun/);
+  assert.deepEqual(expand({ itemsSkippedWatch: 3 }), []);
 });
