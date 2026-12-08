@@ -23,6 +23,27 @@ function runCode(name, context) {
 }
 
 /**
+ * Render the exported launch body as a scheduled or manually triggered invocation.
+ * @param {object} config Podcast Feed Config values.
+ * @param {object|undefined} manual Optional Manual Recovery Config values.
+ * @returns {object} Parsed Actor input JSON.
+ * @throws {Error} If the launch inputs are invalid.
+ */
+function buildLaunchInput(config, manual) {
+  const expression = nodes.get('Start Audio Run').parameters.jsonBody.slice(3, -2);
+  return JSON.parse(runInNewContext(expression, {
+    $json: config,
+    $: name => {
+      assert.equal(name, 'Manual Recovery Config');
+      return { isExecuted: manual !== undefined, first: () => {
+        assert.notEqual(manual, undefined);
+        return { json: manual };
+      } };
+    },
+  }));
+}
+
+/**
  * Replay an Audio Dataset through both output nodes.
  * @param {object[]} episodes Rows returned by the Audio Dataset endpoint.
  * @param {object} [summary] Actor OUTPUT fields.
@@ -58,14 +79,14 @@ test('imports inactive, uses Header Auth and sends one asynchronous launch with 
   const launches = requests.filter(node => node.parameters.method === 'POST');
   assert.equal(launches.length, 1);
   assert.equal(launches[0].retryOnFail, false);
-  const { url, jsonBody } = launches[0].parameters;
+  const { url } = launches[0].parameters;
   const values = { rssFeedUrl: 'https://example.test/feed.xml', maxEpisodesPerFeed: 1, maxTotalChargeUsd: 0.5, watchNamespace: 'example-feed' };
   const launchUrl = new URL(runInNewContext(url.slice(3, -2), { $json: values }));
   assert.match(launchUrl.pathname, /audio-podcast-transcriber\/runs$/);
   assert.equal(launchUrl.searchParams.get('waitForFinish'), '0');
   assert.equal(launchUrl.searchParams.get('maxTotalChargeUsd'), '0.5');
   assert.throws(() => runInNewContext(url.slice(3, -2), { $json: { maxTotalChargeUsd: 0 } }), /positive USD cap/);
-  const input = JSON.parse(runInNewContext(jsonBody.slice(3, -2), { $json: values }));
+  const input = buildLaunchInput(values);
   assert.equal(input.maxEpisodesPerFeed, 1);
   assert.equal(input.maxDurationMinutes, 60);
   assert.equal(input.watchNamespace, values.watchNamespace);
@@ -76,13 +97,12 @@ test('imports inactive, uses Header Auth and sends one asynchronous launch with 
 test('forwards the configured per-episode limit and rejects invalid values before launch', () => {
   const config = nodes.get('Podcast Feed Config').parameters.assignments.assignments;
   assert.equal(config.find(entry => entry.name === 'maxDurationMinutes').value, 60);
-  const expression = nodes.get('Start Audio Run').parameters.jsonBody.slice(3, -2);
   for (const maxDurationMinutes of [61, 180]) {
-    const result = JSON.parse(runInNewContext(expression, { $json: { maxDurationMinutes } }));
+    const result = buildLaunchInput({ maxDurationMinutes });
     assert.equal(result.maxDurationMinutes, maxDurationMinutes);
   }
   for (const maxDurationMinutes of [0, 10.5, 181, '60']) {
-    assert.throws(() => runInNewContext(expression, { $json: { maxDurationMinutes } }), /whole number from 1 to 180/);
+    assert.throws(() => buildLaunchInput({ maxDurationMinutes }), /whole number from 1 to 180/);
   }
 });
 
@@ -112,6 +132,32 @@ test('manual recovery uses the existing Audio run without entering the launch br
     $input: { first: () => ({ json: { existingRunId: ` ${runId} ` } }) },
   });
   assert.equal(receipt.json.runId, runId);
+});
+
+test('manually transcribes exact episode files within the existing watch history while the schedule stays on RSS', () => {
+  const config = { rssFeedUrl: 'https://example.test/feed.xml', maxEpisodesPerFeed: 3, maxDurationMinutes: 90,
+    watchNamespace: 'show-watch' };
+  const recent = 'https://example.test/latest.mp3';
+  const older = 'https://example.test/old.mp3?version=001';
+  const manual = buildLaunchInput(config, { manualEpisodeUrls: `\n  ${recent}\r\n${older}\n${older}\n` });
+  assert.deepEqual(manual.mediaUrls, [recent, older]);
+  assert.equal(manual.rssFeedUrls, undefined);
+  assert.equal(manual.maxEpisodesPerFeed, 1);
+  assert.equal(manual.watchMode, true);
+  assert.equal(manual.onlyNew, true);
+  assert.equal(manual.watchNamespace, config.watchNamespace);
+  assert.equal(manual.maxDurationMinutes, 90);
+  const normal = buildLaunchInput(config, { manualEpisodeUrls: '   ' });
+  assert.deepEqual(normal, buildLaunchInput(config));
+  assert.deepEqual(normal.rssFeedUrls, [config.rssFeedUrl]);
+  assert.equal(normal.mediaUrls, undefined);
+  assert.equal(normal.maxEpisodesPerFeed, 3);
+  for (const manualEpisodeUrls of ['/relative.mp3', 'https://name:password@example.test/episode.mp3',
+    Array.from({ length: 51 }, (_, i) => `https://example.test/${i}.mp3`).join('\n')]) {
+    assert.throws(() => buildLaunchInput(config, { manualEpisodeUrls }), /up to 50 public HTTP/);
+  }
+  const recovery = nodes.get('Existing Apify Run?').parameters.conditions.conditions[0].leftValue.slice(3, -2);
+  assert.equal(runInNewContext(recovery, { $json: { existingRunId: runId, manualEpisodeUrls: older } }), true);
 });
 
 test('retains the same receipt through pending, success, terminal failure and a wait timeout', () => {

@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Podcast RSS transcription to RAG chunks\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Audio Run**, **Read Apify Run Status**, **Read Audio Run Output** and **Read Dataset Rows**.\n2. Run **Try Sample Feed Manually** and check the output. To use your own feed, set its URL, a unique watch namespace, episode count, maximum minutes per file and USD cap in **Podcast Feed Config**. Enable the six-hour schedule only once per feed.\n3. Connect a downstream store to **Expand Vector-Ready RAG Chunks** when your test returns the rows you expect.\n\nThe default `$0.50` cap covers Actor events for the run. At 2 GB, one exact 60-minute episode with built-in Whisper base and RAG costs about `$0.34010` on Free or `$0.33910` on Bronze. A three-episode backlog can exceed the cap. The first run captures the newest episodes, up to your limit. Later runs skip completed episodes in the same watch namespace. An Actor-start fee can still apply when no episodes are new. [Live pricing](https://apify.com/structmint/audio-podcast-transcriber/pricing)",
+        "content": "## Podcast RSS transcription to RAG chunks\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Audio Run**, **Read Apify Run Status**, **Read Audio Run Output** and **Read Dataset Rows**.\n2. Run **Try Sample Feed Manually** and check the output. To use your own feed, set its URL, a unique watch namespace, episode count, maximum minutes per file and USD cap in **Podcast Feed Config**. Enable the six-hour schedule only once per feed.\n3. Connect a downstream store to **Expand Vector-Ready RAG Chunks** when your test returns the rows you expect.\n\nThe default `$0.50` cap covers Actor events for the run. At 2 GB, one exact 60-minute episode with built-in Whisper base and RAG costs about `$0.34010` on Free or `$0.33910` on Bronze. A three-episode backlog can exceed the cap. The first run captures the newest episodes, up to your limit. The feed limit selects the newest entries before Watch skips completed episodes. Repeating a small feed run will not advance through older entries. An Actor-start fee can still apply when no episodes are new. [Live pricing](https://apify.com/structmint/audio-podcast-transcriber/pricing)",
         "height": 580,
         "width": 560
       },
@@ -19,7 +19,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## Schedule and feed\nUse the manual button first. Import leaves the schedule inactive. Keep the same watch namespace for the same feed, and change it when moving from the sample feed to a different feed.\nMatch maxDurationMinutes and the USD cap to the [audio batch estimate](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost). The default duration limit is 60 minutes per file.",
+        "content": "## Schedule and feed\nUse the manual button first. Import leaves the schedule inactive. Keep the same watch namespace for the same feed, and change it when moving from the sample feed to a different feed.\nMatch maxDurationMinutes and the USD cap to the [audio batch estimate](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost). The default duration limit is 60 minutes per file.\n\nTo process older episodes, put exact file URLs in **Manual Recovery Config → manualEpisodeUrls**, one per line, and leave the existing run ID blank. Keep the same namespace for the same feed and let any active run finish before testing the manual batch. The scheduled path reads the feed.",
         "height": 280,
         "width": 420
       },
@@ -102,6 +102,12 @@
             {
               "id": "existing-run-id",
               "name": "existingRunId",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "manual-episode-urls",
+              "name": "manualEpisodeUrls",
               "value": "",
               "type": "string"
             }
@@ -201,7 +207,7 @@
         "url": "={{ (() => { const cap = $json.maxTotalChargeUsd; if (!Number.isFinite(cap) || cap <= 0) throw new Error('Podcast Feed Config requires a positive USD cap.'); return 'https://api.apify.com/v2/actors/structmint~audio-podcast-transcriber/runs?waitForFinish=0&maxTotalChargeUsd=' + cap; })() }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ (() => {\n  const maxDurationMinutes = $json.maxDurationMinutes ?? 60;\n  if (!Number.isInteger(maxDurationMinutes) || maxDurationMinutes < 1 || maxDurationMinutes > 180) {\n    throw new Error('Set maxDurationMinutes in Podcast Feed Config to a whole number from 1 to 180.');\n  }\n  return JSON.stringify({ maxDurationMinutes, rssFeedUrls: [$json.rssFeedUrl], maxEpisodesPerFeed: $json.maxEpisodesPerFeed, modelSize: 'base', includeSrt: true, includeVtt: true, includeMarkdown: true, includeRagChunks: true, ragMaxTokens: 300, saveFilesToKvs: true, watchMode: true, onlyNew: true, watchNamespace: $json.watchNamespace, vadFilter: true });\n})() }}",
+        "jsonBody": "={{ (() => {\n  const maxDurationMinutes = $json.maxDurationMinutes ?? 60;\n  if (!Number.isInteger(maxDurationMinutes) || maxDurationMinutes < 1 || maxDurationMinutes > 180) {\n    throw new Error('Set maxDurationMinutes in Podcast Feed Config to a whole number from 1 to 180.');\n  }\n  const manual = $('Manual Recovery Config');\n  const urls = manual.isExecuted ? manual.first().json.manualEpisodeUrls ?? '' : '';\n  const episodeUrls = [...new Set(urls.split(/\\r?\\n/).map(url => url.trim()).filter(Boolean))];\n  if (episodeUrls.length > 50 || episodeUrls.some(url => !/^https?:\\/\\/[^/\\s?#@]+(?:[/?#][^\\s]*)?$/i.test(url))) {\n    throw new Error('Enter up to 50 public HTTP or HTTPS episode file URLs, one per line and without credentials.');\n  }\n  const source = episodeUrls.length\n    ? { mediaUrls: episodeUrls, maxEpisodesPerFeed: 1 }\n    : { rssFeedUrls: [$json.rssFeedUrl], maxEpisodesPerFeed: $json.maxEpisodesPerFeed };\n  return JSON.stringify({ maxDurationMinutes, ...source, modelSize: 'base', includeSrt: true, includeVtt: true, includeMarkdown: true, includeRagChunks: true, ragMaxTokens: 300, saveFilesToKvs: true, watchMode: true, onlyNew: true, watchNamespace: $json.watchNamespace, vadFilter: true });\n})() }}",
         "options": {
           "timeout": 30000
         },
