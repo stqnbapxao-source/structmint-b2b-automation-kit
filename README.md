@@ -402,6 +402,23 @@ Set a run charge limit after checking the episode duration with the [audio cost 
 - **Other Make Blueprints:** [`remote-jobs-watch-only-new-make-blueprint.json`](./workflows/make/remote-jobs-watch-only-new-make-blueprint.json) · [`sitemap-diff-security-audit-make-blueprint.json`](./workflows/make/sitemap-diff-security-audit-make-blueprint.json).
 - **n8n:** [`07-eu-ted-procurement-and-lei-vendor-audit.json`](./workflows/n8n/07-eu-ted-procurement-and-lei-vendor-audit.json) — **EU TED (`CC BY 4.0`) + GLEIF LEI (`CC0`) + Local ISO-17442 MOD-97 Checksum + Historical Entity Graph Lookup**.
 
+### Check cell order in rotated PDF tables
+
+Use the [three-page synthetic PDF](./samples/rotated-table-reordered-text.pdf) and compare the extracted cells with the [expected rows](./samples/rotated-table-expected-rows.csv). Page 1 is upright. Pages 2 and 3 rotate the same table Form XObject by 90° and 270° while writing the cells and the words within each cell in reverse order. All three pages have a page rotation of zero. The visual rows should stay `001`, `007`, `019`, with the matching service and rate on each row.
+
+To try it with [PDF Table Watch](https://apify.com/structmint/pdf-structured-tables-watch), open the Actor's JSON input and use the following. Set **Maximum cost per run** to `$0.01` before starting.
+
+```json
+{
+  "pdfUrls": ["https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/rotated-table-reordered-text.pdf"],
+  "tableStrategy": "auto",
+  "watchMode": false,
+  "includeRagChunks": false
+}
+```
+
+Open the Dataset item and check the `pageNumber`, `headers`, and `rows` in each `tables` entry. Compare the strings in order so leading zeros and values attached to the wrong row can be checked. The local StructMint extractor matched all 27 data cells and all three header rows in this independent synthetic check.
+
 ### Match a PDF table row to a Google Sheets reference
 
 Use the [synthetic fee schedule](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/borderless-fees-before.pdf) to test against the reference `003`. The PDF actor accepts public document URLs. Keep private payment records in your approved document-processing workflow and use a synthetic file for this example.
