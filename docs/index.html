@@ -162,7 +162,7 @@
 
     <section id="apify-samples" aria-labelledby="apify-samples-title">
       <h2 id="apify-samples-title">Try StructMint on Apify</h2>
-      <p>Each example comes with sample input. Sign in to Apify and review the Actor pricing before running it.</p>
+      <p>Each example comes with sample input. Sign in to Apify to load it and review the price and run limit before starting.</p>
       <div class="cta-row">
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
@@ -351,11 +351,11 @@
           <div>
             <h3>Audio &amp; Podcast RSS Transcriber (Whisper + BYOK)</h3>
             <p>Transcribe MP3/MP4/WAV/OGG audio and monitor Podcast RSS feeds incrementally into text, free SRT/VTT/Markdown files, and optional token-bounded RAG chunks.</p>
-            <div class="metric"><strong>Verified 59.1-min LibriVox run:</strong> 8,678 words, 691 segments, 755 MB peak RAM via 5-min WAV streaming. <strong>Cost guide:</strong> $0.0055/min ($0.33/hr) local Whisper INT8 or $0.0025/min ($0.15/hr) BYOK (Groq/OpenAI/Deepgram); free SRT/VTT/MD.</div>
+            <div class="metric"><strong>Verified 59.1-min LibriVox run:</strong> 8,678 words, 691 segments, 755 MB peak RAM via 5-min WAV streaming. <strong>Audio sample estimate:</strong> $0.00560 on Free or Bronze at 2 GB with built-in Whisper. The clip uses no provider key. Each transcribed file rounds up to a full minute. For your own files, budget for Actor start, transcription, any optional RAG pack, and provider fees if you bring a key. <a href="https://apify.com/structmint/audio-podcast-transcriber/pricing">Audio pricing</a>.</div>
           </div>
           <div class="card-links">
             <a href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Try the audio sample &rarr;</a>
-            <a href="https://apify.com/structmint/audio-podcast-transcriber">Run on Apify &rarr;</a>
+            <a href="https://console.apify.com/actors/Dc3moxoOnHkdwRRAI?addFromActorId=Dc3moxoOnHkdwRRAI">Use your own audio &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/3">Benchmark Issue #3</a>
           </div>
         </article>
@@ -429,11 +429,11 @@
           <div>
             <h3>Dataset Merger, Deduplicator &amp; CSV / Excel Exporter</h3>
             <p>Merge multiple Apify Datasets, JSON, JSONL, or CSV files with custom or fuzzy B2B keys, normalize domains/fields, and export clean <code>OUTPUT.csv</code> and native <code>OUTPUT.xlsx</code>.</p>
-            <div class="metric"><strong>Verified 10,000-row run:</strong> 10,000 raw &rarr; 6,000 clean rows + <code>OUTPUT.csv</code> (613 KB) + native <code>OUTPUT.xlsx</code> (177 KB) in 2.82s at 18 MB RAM. <strong>Cost guide:</strong> ~$1.80 (Bronze) / ~$1.20 (Gold) per 6,000 clean output rows.</div>
+            <div class="metric"><strong>Verified 10,000-row run:</strong> 10,000 raw &rarr; 6,000 clean rows + <code>OUTPUT.csv</code> (613 KB) + native <code>OUTPUT.xlsx</code> (177 KB) in 2.82s at 18 MB RAM. <strong>SKU sample estimate:</strong> $0.00035 on Free or Bronze at 512 MB for one cleaned output row and Actor start. For your own files, only cleaned output rows incur the row fee. CSV and Excel are included. <a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/pricing">Dataset Merger pricing</a>.</div>
           </div>
           <div class="card-links">
             <a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Try the SKU sample &rarr;</a>
-            <a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer">Run on Apify &rarr;</a>
+            <a href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV">Merge your own files &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/4">Benchmark Issue #4</a>
           </div>
         </article>
