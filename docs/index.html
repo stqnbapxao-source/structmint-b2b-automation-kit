@@ -207,7 +207,7 @@
 
     <section id="apify-samples" aria-labelledby="apify-samples-title">
       <h2 id="apify-samples-title">Try StructMint on Apify</h2>
-      <p>Each example comes with sample input. Sign in to Apify to load it and review the price and run limit before starting. <a href="#sample-outputs">Preview sample results.</a> <a href="#request-a-sample">Request a sample run.</a> <a href="#own-run-files">Find files from your run.</a></p>
+      <p>Each example comes with sample input. Sign in to Apify to load it and review the price and run limit before starting. If you reuse a saved task, check that it contains only the sources you want to process. <a href="#sample-outputs">Preview sample results.</a> <a href="#request-a-sample">Request a sample run.</a> <a href="#own-run-files">Find files from your run.</a></p>
       <div class="cta-row">
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
@@ -526,7 +526,7 @@
           <a class="btn primary" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV">Merge your own files</a>
           <a class="btn" href="#own-run-files">Find the Excel workbook</a>
         </div>
-        <p class="estimate-notes">If the Apify form shows sample rows in <strong>Inline JSON Records</strong>, clear them before adding your own source. Set <strong>Deduplication Key Fields</strong> to columns from your data, such as <code>sku</code> for a catalog.</p>
+        <p class="estimate-notes"><strong>Try the sample catalog</strong> uses two synthetic rows when the source fields are empty. Choose <strong>Output Export Format</strong> with both CSV and Excel to download both files. For your own data, add a CSV, URL, or Dataset and set <strong>Deduplication Key Fields</strong> to your columns, such as <code>sku</code>.</p>
         <div class="csv-panel" id="catalog-csv">
           <h3>Prepare a CSV for Excel</h3>
           <p class="estimate-notes">Check your CSV and choose the columns that should match. This page reads your file locally. You send it to Apify when you paste the resulting JSON there.</p>
@@ -661,7 +661,7 @@
           <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Try the one-image WebP sample</a>
           <a class="btn" href="#shopify-csv">Use a Shopify product CSV</a>
         </div>
-        <p class="estimate-notes">When using a Dataset, clear any sample URL in the Apify form and select your Dataset. Set <strong>Maximum Files to Process</strong> to the number of files you want in this run.</p>
+        <p class="estimate-notes"><strong>Try one sample image</strong> saves a WebP in <code>ARCHIVE.zip</code> when the source fields are empty. To process your own batch, paste file URLs or choose <strong>Source Apify Dataset</strong> and set <strong>Maximum Files to Process</strong> to your intended batch size.</p>
       </div>
       <div class="csv-panel" id="shopify-csv">
         <h3>Shopify CSV to image ZIP</h3>
@@ -948,7 +948,7 @@
             <summary>Prepare Actor input for these files</summary>
             <label for="audio-run-urls">Public audio or video URLs, one per duration in the same order</label>
             <textarea id="audio-run-urls" name="mediaUrls" rows="3" spellcheck="false"></textarea>
-            <p class="estimate-notes">Use file URLs here. For an RSS feed or Dataset, open the Actor form, clear any sample URL from <strong>Audio / Video URLs</strong>, and set the episode or item limit for your first run.</p>
+            <p class="estimate-notes">Use file URLs here. With default settings and empty source fields, <strong>Try one 12-second audio sample</strong> uses built-in Whisper. For your own content, use file URLs, <strong>Podcast RSS / Atom</strong>, or <strong>Source Apify Dataset</strong>. Set the episode or Dataset item limit for your first run.</p>
             <label id="audio-run-provider" hidden>BYOK provider
               <select name="provider">
                 <option value="groq">Groq</option>
