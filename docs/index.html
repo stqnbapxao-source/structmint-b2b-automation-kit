@@ -552,7 +552,7 @@
           </select>
           <details>
             <summary>Continue after earlier ZIP runs</summary>
-            <p>Keep each ZIP with its Apify run’s <strong>Output</strong> export in <strong>All fields → JSON</strong>. Select the exports for ZIPs you have kept in the chosen mode. When backing up originals, only entries confirmed as unconverted count toward coverage.</p>
+            <p>Keep each ZIP with its Apify run’s <strong>Output</strong> export in <strong>All fields → JSON</strong>. Select the exports for ZIPs you have kept in the chosen mode. Original backups count unconverted files. WebP coverage uses the recorded file type or the ZIP filename in older exports. Review files such as SVGs before retrying.</p>
             <label for="shopify-csv-previous">Previous run Output JSON files <span>(optional)</span></label>
             <input id="shopify-csv-previous" name="previousDataset" type="file" accept=".json,application/json" multiple>
           </details>
@@ -594,7 +594,7 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=7';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=8';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script">

@@ -47,6 +47,21 @@ function archiveFileForUrl(byUrl, sourceUrl) {
 }
 
 /**
+ * Match the intended archive format using the output file's MIME type or a legacy ZIP path.
+ * @param {object} file Downloaded Bulk Media record with a ZIP path.
+ * @param {'webp'|'original'|null} archiveMode Requested archive mode, or null for any file.
+ * @returns {boolean} Whether this file covers the requested mode.
+ */
+function matchesArchiveMode(file, archiveMode) {
+  if (archiveMode === 'original') return file.imageOptimized === false;
+  if (archiveMode === null) return true;
+  if (file.metadata?.shopifyArchiveMode === 'original') return false;
+  const mimeType = typeof file.mimeType === 'string' ? file.mimeType.split(';')[0].trim().toLowerCase() : '';
+  if (mimeType && mimeType !== 'application/octet-stream' && mimeType !== 'binary/octet-stream') return mimeType === 'image/webp';
+  return /\.webp$/i.test(file.zipEntryPath);
+}
+
+/**
  * Index one legacy dataset or multiple named exports, resolving duplicates within each ZIP.
  * @param {unknown} source A dataset array, or an object containing named archive exports.
  * @param {'webp'|'original'|null} archiveMode Expected archive mode, or null to match any archived file.
@@ -61,14 +76,12 @@ function indexArchiveExports(source, archiveMode = null) {
     const byUrl = indexArchiveDataset(archive.rows);
     for (const [url, record] of byUrl) {
       const file = archiveFileForUrl(byUrl, url);
-      const matchingMode = archiveMode === 'original' ? file?.imageOptimized === false
-        : archiveMode === 'webp' ? file?.metadata?.shopifyArchiveMode !== 'original'
-        : true;
-      const zipEntry = matchingMode && file ? file.zipEntryPath : '';
+      const zipEntry = file && matchesArchiveMode(file, archiveMode) ? file.zipEntryPath : '';
+      const status = file && !zipEntry ? 'different_archive_mode' : record.status;
       const existing = entries.get(url);
-      if (!existing || (!existing.zipEntry && zipEntry)) {
+      if (!existing || (!existing.zipEntry && (zipEntry || status === 'different_archive_mode'))) {
         entries.set(url, {
-          status: file && !matchingMode ? 'different_archive_mode' : record.status,
+          status,
           zipEntry,
           archive: named && zipEntry ? `${index + 1}. ${archive.name}` : '',
         });
@@ -84,7 +97,7 @@ function indexArchiveExports(source, archiveMode = null) {
  * @param {number|null} [batchLimit=null] Limit on unique image URLs selected in export order, or null for the whole catalog.
  * @param {unknown} [previousDataset=null] One prior dataset or {archives: [{name, rows}]} for ZIPs the user has kept.
  * @param {'webp'|'original'} [archiveMode='webp'] Convert to WebP or archive the downloaded file as served.
- * @returns {{input: object|null, count: number, deferred: number, completed: number, duplicates: number, invalid: number}} Actor input and URL counts. Input is null when all images already have a ZIP entry.
+ * @returns {{input: object|null, count: number, deferred: number, completed: number, otherFormat: number, duplicates: number, invalid: number}} Actor input and URL counts. Input is null when all images already have a matching ZIP entry.
  * @throws {Error} If the CSV or dataset is invalid, the datasets do not share an image URL, or the batch exceeds the Actor's limit.
  */
 export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset = null, archiveMode = 'webp') {
@@ -146,6 +159,7 @@ export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset 
     count: selected.length,
     deferred: remaining.length - selected.length,
     completed: catalog.length - remaining.length,
+    otherFormat: remaining.filter(url => previous.get(url)?.status === 'different_archive_mode').length,
     duplicates,
     invalid,
   };
@@ -289,8 +303,11 @@ export function setupShopifyBulkInput(page) {
       output.value = JSON.stringify(prepared.input, null, 2);
       const deferred = prepared.deferred ? ` ${prepared.deferred.toLocaleString('en-US')} other unique URLs are outside this batch.` : '';
       const completed = previousDataset ? ` Skipped ${prepared.completed.toLocaleString('en-US')} unique images covered by the selected ZIP exports.` : '';
+      const otherFormat = prepared.otherFormat
+        ? ` Review the archived format for ${prepared.otherFormat.toLocaleString('en-US')} URLs before starting another run.`
+        : '';
       const imageLabel = count === 1 ? 'unique image URL' : 'unique image URLs';
-      status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.`;
+      status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred}${otherFormat} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.`;
       result.hidden = false;
     } catch (error) {
       if (generation === started) status.textContent = error instanceof Error ? error.message : 'Could not read the CSV.';

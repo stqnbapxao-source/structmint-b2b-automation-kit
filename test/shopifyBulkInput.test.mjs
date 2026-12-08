@@ -63,6 +63,37 @@ test('resumes and maps the selected archive mode without crossing known original
   assert.match(backupMap.csv, /old-export\.jpg","","different_archive_mode"/);
 });
 
+test('keeps pass-through files pending in WebP batches and maps them as originals', () => {
+  const svg = 'https://cdn.shopify.com/logo.svg';
+  const duplicate = 'https://cdn.shopify.com/alternate-logo.svg';
+  const legacy = 'https://cdn.shopify.com/old-image.png';
+  const csv = `Handle,Image Src\ntee,${svg}\ntee,${duplicate}\ntee,${legacy}\n`;
+  const receipt = [
+    { sourceUrl: svg, status: 'downloaded', zipEntryPath: 'supplier-mark.webp', mimeType: 'image/svg+xml', imageOptimized: false },
+    { sourceUrl: duplicate, status: 'deduplicated', duplicateOfUrl: svg },
+    { sourceUrl: legacy, status: 'downloaded', zipEntryPath: 'old-image.WEBP' },
+  ];
+  const webp = prepareShopifyBulkInput(csv, null, receipt, 'webp');
+  assert.equal(webp.completed, 1);
+  assert.equal(webp.otherFormat, 2);
+  assert.deepEqual(webp.input.urlsText.split('\n'), [svg, duplicate]);
+  const map = buildShopifyArchiveMap(csv, receipt, 'webp');
+  assert.equal(map.matched, 1);
+  assert.match(map.csv, /alternate-logo\.svg","","different_archive_mode"/);
+
+  const originals = buildShopifyArchiveMap(csv, receipt, 'original');
+  assert.equal(originals.matched, 2);
+  const later = [
+    { sourceUrl: svg, status: 'downloaded', zipEntryPath: 'new-mark.webp', mimeType: 'image/webp', imageOptimized: true },
+  ];
+  const resumed = prepareShopifyBulkInput(csv, null, {
+    archives: [{ name: 'first.json', rows: receipt }, { name: 'second.json', rows: later }],
+  }, 'webp');
+  assert.equal(resumed.completed, 2);
+  assert.equal(resumed.otherFormat, 1);
+  assert.equal(resumed.input.urlsText, duplicate);
+});
+
 test('selects the first distinct image URLs for a trial without including other URLs in the Actor input', () => {
   const imageUrls = Array.from({ length: 11 }, (_, index) => `https://cdn.shopify.com/photo-${index + 1}.jpg`);
   const rows = [imageUrls[0], 'file:///invalid.jpg', ...imageUrls].map(url => `product,00105,${url}`);
