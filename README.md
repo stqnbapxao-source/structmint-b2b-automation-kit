@@ -71,6 +71,36 @@ In a Shopify product export, look for `URL handle` and `Product image URL`. Olde
 
 When you only need the image files, copy the image URL column, omit the header and empty cells, and paste one public URL per line into Bulk Media. Choose WebP and ZIP, then set your file limit and review the maximum run charge. [Open Bulk Media input](https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL)
 
+### Send one file to S3, R2 or Backblaze B2
+
+Open [Bulk Media input](https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL) and paste this example in JSON mode. Replace `s3Bucket` with your existing bucket and choose a fresh test prefix. Set the region and endpoint for your provider, then enter `accessKeyId` and `secretAccessKey` in the Actor's secret fields using a key with write access to that bucket.
+
+```json
+{
+  "urlsText": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png",
+  "extractFromWebpages": false,
+  "maxFiles": 1,
+  "optimizeImages": true,
+  "imageFormat": "webp",
+  "maxWidth": 1200,
+  "storeInKvs": false,
+  "createZipArchive": false,
+  "uploadToS3": true,
+  "s3Bucket": "replace-with-your-bucket",
+  "s3Prefix": "structmint-test",
+  "s3Region": "us-east-1",
+  "s3Acl": ""
+}
+```
+
+| Provider | `s3Region` | `s3Endpoint` |
+| :--- | :--- | :--- |
+| [AWS S3](https://docs.aws.amazon.com/general/latest/gr/s3.html) | Your bucket's region, such as `us-east-1` | Omit this field |
+| [Cloudflare R2](https://developers.cloudflare.com/r2/api/s3/api/) | `auto` | Your bucket's S3 API endpoint, typically `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` |
+| [Backblaze B2](https://www.backblaze.com/apidocs/introduction-to-the-s3-compatible-api) | Your bucket's region, such as `us-west-004` | Your bucket's S3 endpoint, such as `https://s3.us-west-004.backblazeb2.com` |
+
+Set the maximum Actor charge to **$0.02** in Run options for this one-file trial. In Output, check for `status: downloaded` and use `cloudKey` to locate the WebP in your bucket. Before scaling up, estimate Actor charges for the planned batch size and check your storage provider's charges. For recurring watch runs, set a unique `watchNamespace` to keep the catalog's watch state separate. [Bulk Media cost calculator](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-media-cost)
+
 ---
 
 ## Store availability — Flagship Media, Audio, Document & B2B Automation Actors
