@@ -45,6 +45,8 @@ Connect Bulk Media, Dataset Merger, or Audio after an upstream Apify Actor using
 
 Download the [sample Excel, CSV, WebP ZIP, and Whisper captions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sample-outputs) produced from the public demo inputs.
 
+[Prepare your own CSV for Excel](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-csv) in the browser. The tool counts the input rows for the charge estimate, lets you choose the matching column and produces JSON for Dataset Merger.
+
 ### Turn a catalog CSV into a WebP ZIP
 
 Use the [three-row sample CSV](./samples/catalog-product-images.csv) to test a catalog that has two distinct photos for the same SKU and one duplicate row. If you already have a plain list of unique image URLs, paste it directly into [Bulk Media](https://apify.com/structmint/bulk-file-media-downloader) to run one Actor.

@@ -107,9 +107,9 @@
     .sample-json-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .sample-json-actions button { cursor: pointer; }
     .sample-json-actions button[hidden] { display: none; }
-    .shopify-csv-panel { margin-top: 22px; }
-    .shopify-csv-panel label { display: block; margin-bottom: 6px; font-weight: 600; }
-    .shopify-csv-panel textarea {
+    .csv-panel { margin-top: 22px; }
+    .csv-panel label { display: block; margin-bottom: 6px; font-weight: 600; }
+    .csv-panel textarea {
       display: block;
       width: 100%;
       box-sizing: border-box;
@@ -120,11 +120,11 @@
       color: var(--ink);
       font: 13px/1.45 ui-monospace, monospace;
     }
-    .shopify-csv-panel input, .shopify-csv-panel select { max-width: 100%; margin-bottom: 14px; }
-    .shopify-csv-panel .cta-row { margin-top: 10px; }
-    .shopify-csv-panel button { cursor: pointer; }
-    .shopify-csv-panel details { margin-top: 18px; }
-    .shopify-csv-panel summary { cursor: pointer; font-weight: 600; }
+    .csv-panel input, .csv-panel select { max-width: 100%; margin-bottom: 14px; }
+    .csv-panel .cta-row { margin-top: 10px; }
+    .csv-panel button { cursor: pointer; }
+    .csv-panel details { margin-top: 18px; }
+    .csv-panel summary { cursor: pointer; font-weight: 600; }
     h2 { font-size: 22px; margin: 40px 0 14px; letter-spacing: -0.01em; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
     .card {
@@ -404,6 +404,31 @@
           <a class="btn primary" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV">Merge your own files</a>
           <a class="btn" href="#own-run-files">Find the Excel workbook</a>
         </div>
+        <div class="csv-panel" id="catalog-csv">
+          <h3>Prepare a CSV for Excel</h3>
+          <p class="estimate-notes">Check your CSV and choose a column such as SKU. This page reads your file locally. You send it to Apify when you paste the resulting JSON there.</p>
+          <form id="catalog-csv-form" hidden>
+            <label for="catalog-csv-file">Choose a CSV file</label>
+            <input id="catalog-csv-file" name="csvFile" type="file" accept=".csv,text/csv">
+            <label for="catalog-csv-text">Or paste CSV with its header row</label>
+            <textarea id="catalog-csv-text" name="csvText" rows="4" spellcheck="false"></textarea>
+            <div class="cta-row"><button class="btn" type="submit">Read CSV columns</button></div>
+          </form>
+          <p id="catalog-csv-status" role="status"></p>
+          <div id="catalog-csv-fields" hidden>
+            <label for="catalog-csv-key">Column to match</label>
+            <select id="catalog-csv-key" aria-describedby="catalog-csv-match-note"></select>
+            <p class="estimate-notes" id="catalog-csv-match-note">Matching ignores surrounding spaces and keeps differences in letter case.</p>
+          </div>
+          <div id="catalog-csv-actions" hidden>
+            <label for="catalog-csv-json">Dataset Merger input JSON</label>
+            <textarea id="catalog-csv-json" rows="7" readonly spellcheck="false"></textarea>
+            <div class="cta-row">
+              <button class="btn" id="catalog-csv-copy" type="button">Copy workbook JSON</button>
+              <a class="btn primary" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV" target="_blank" rel="noopener">Open Dataset Merger input</a>
+            </div>
+          </div>
+        </div>
       </div>
       <script id="dedupe-cost-script">
         const dedupeCostForm = document.querySelector('#dedupe-cost-form');
@@ -428,6 +453,10 @@
         dedupeCostForm.addEventListener('submit', (event) => event.preventDefault());
         dedupeCostForm.hidden = false;
         renderDedupeCost();
+      </script>
+      <script type="module">
+        import { mountCatalogCsvInput } from './catalog-csv-input.mjs';
+        mountCatalogCsvInput(document);
       </script>
     </section>
 
@@ -495,7 +524,7 @@
           <a class="btn" href="#shopify-csv">Use a Shopify product CSV</a>
         </div>
       </div>
-      <div class="shopify-csv-panel" id="shopify-csv">
+      <div class="csv-panel" id="shopify-csv">
         <h3>Shopify CSV to image ZIP</h3>
         <p>Prepare Bulk Media input from the product and variant image columns. Back up the files served by those URLs or convert the images to WebP. Your CSV stays in this browser.</p>
         <p>The three-row sample produces two WebP images in one ZIP. Estimated Free-tier Actor charge at 1 GB with Apify storage is <strong>$0.00915</strong>. <a href="./sample-outputs/catalog-webp-preview.zip" download>Download the sample ZIP</a>.</p>
@@ -968,6 +997,7 @@
             <a href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV">Merge your own files &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#turn-a-catalog-csv-into-a-webp-zip">Check a Dataset before using it in Bulk Media &rarr;</a>
             <a href="#dedupe-cost">Estimate a batch</a>
+            <a href="#catalog-csv">Prepare your own CSV &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/17-catalog-csv-to-excel-dedupe.json">Get the Excel workbook in n8n &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/4">Benchmark Issue #4</a>
           </div>
