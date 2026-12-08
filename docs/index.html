@@ -125,6 +125,9 @@
     .csv-panel button { cursor: pointer; }
     .csv-panel details { margin-top: 18px; }
     .csv-panel summary { cursor: pointer; font-weight: 600; }
+    #catalog-csv-key-options { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+    #catalog-csv-key-options label { display: inline-flex; align-items: center; gap: 6px; }
+    #catalog-csv-key-options input { margin: 0; }
     h2 { font-size: 22px; margin: 40px 0 14px; letter-spacing: -0.01em; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
     .card {
@@ -406,7 +409,7 @@
         </div>
         <div class="csv-panel" id="catalog-csv">
           <h3>Prepare a CSV for Excel</h3>
-          <p class="estimate-notes">Check your CSV and choose a column such as SKU. This page reads your file locally. You send it to Apify when you paste the resulting JSON there.</p>
+          <p class="estimate-notes">Check your CSV and choose the columns that should match. This page reads your file locally. You send it to Apify when you paste the resulting JSON there.</p>
           <form id="catalog-csv-form" hidden>
             <label for="catalog-csv-file">Choose a CSV file</label>
             <input id="catalog-csv-file" name="csvFile" type="file" accept=".csv,text/csv">
@@ -416,9 +419,11 @@
           </form>
           <p id="catalog-csv-status" role="status"></p>
           <div id="catalog-csv-fields" hidden>
-            <label for="catalog-csv-key">Column to match</label>
-            <select id="catalog-csv-key" aria-describedby="catalog-csv-match-note"></select>
-            <p class="estimate-notes" id="catalog-csv-match-note">Matching ignores surrounding spaces and keeps differences in letter case.</p>
+            <fieldset aria-describedby="catalog-csv-match-note">
+              <legend>Columns to match together</legend>
+              <div id="catalog-csv-key-options"></div>
+              <p class="estimate-notes" id="catalog-csv-match-note">Select SKU and Image Src to keep distinct photos for the same SKU. Matching ignores surrounding spaces and keeps differences in letter case.</p>
+            </fieldset>
           </div>
           <div id="catalog-csv-actions" hidden>
             <label for="catalog-csv-json">Dataset Merger input JSON</label>

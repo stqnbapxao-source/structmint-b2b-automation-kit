@@ -2,12 +2,13 @@ import { readCsvRows } from './csv-rows.mjs';
 
 const MAX_INPUT_ROWS = 50_000;
 const MAX_INPUT_BYTES = 9 * 1024 * 1024;
+const MAX_MATCH_COLUMNS = 20;
 const encoder = new TextEncoder();
 
 /**
  * Check the CSV format and expose column names and a conservative charge row count.
  * @param {string} csv CSV text in the form accepted by Dataset Merger.
- * @returns {{csv: string, columns: string[], rowCount: number}} CSV and dimensions.
+ * @returns {{csv: string, columns: string[], rows: string[][], rowCount: number}} CSV, parsed rows and dimensions.
  * @throws {Error} If the input exceeds the Actor's limits or has ambiguous columns.
  */
 export function inspectCatalogCsv(csv) {
@@ -24,23 +25,60 @@ export function inspectCatalogCsv(csv) {
   if (rows.some(row => row.slice(columns.length).some(value => value.trim()))) {
     throw new Error('Some rows have values beyond the header. Check the column count and quoted fields.');
   }
-  return { csv, columns, rowCount: rows.length };
+  return { csv, columns, rows, rowCount: rows.length };
 }
 
 /**
- * Serialize a Dataset Merger run using one exact-match column and Excel output.
+ * Validate the selected headers against the Actor's supported key inputs.
+ * @param {string[]} columns Headers in the CSV.
+ * @param {string|string[]} selection One or more selected headers.
+ * @returns {string[]} Columns to pass to Dataset Merger.
+ * @throws {Error} If a chosen column is absent or exceeds the Actor's limit.
+ */
+function matchColumns(columns, selection) {
+  const keys = typeof selection === 'string' ? [selection] : selection;
+  if (!keys.length || keys.some(key => !columns.includes(key))) throw new Error('Choose matching columns from the CSV.');
+  if (keys.length > MAX_MATCH_COLUMNS) throw new Error('Choose up to 20 matching columns.');
+  return keys;
+}
+
+/**
+ * Preview exact matches on the chosen CSV values before starting a run.
+ * @param {{columns: string[], rows: string[][]}} catalog Previously checked CSV.
+ * @param {string|string[]} selection Column or columns that must match together.
+ * @returns {{outputRows: number, partialKeyRows: number, blankKeyRows: number}} Estimated result count and blank-key flags.
+ * @throws {Error} If the key selection is unsupported.
+ */
+export function previewCatalogMatches(catalog, selection) {
+  const indexes = matchColumns(catalog.columns, selection).map(key => catalog.columns.indexOf(key));
+  const distinct = new Set();
+  let partialKeyRows = 0;
+  let blankKeyRows = 0;
+  for (const row of catalog.rows) {
+    const parts = indexes.map(index => row[index]?.trim() ?? '');
+    if (parts.every(part => part === '')) {
+      blankKeyRows++;
+      continue;
+    }
+    if (parts.includes('')) partialKeyRows++;
+    distinct.add(JSON.stringify(parts));
+  }
+  return { outputRows: distinct.size + blankKeyRows, partialKeyRows, blankKeyRows };
+}
+
+/**
+ * Serialize a Dataset Merger run using exact-match columns and Excel output.
  * @param {{csv: string, columns: string[]}} catalog Previously checked CSV.
- * @param {string} column Column to use as the match key.
+ * @param {string|string[]} selection Column or columns to use as the match key.
  * @returns {string} Actor input to paste into Apify Console.
  * @throws {Error} If the column is absent or the serialized JSON is too large.
  */
-export function catalogWorkbookJson(catalog, column) {
-  if (!catalog.columns.includes(column)) throw new Error('Choose a matching column from the CSV.');
+export function catalogWorkbookJson(catalog, selection) {
   const body = JSON.stringify({
     records: [],
     csvText: catalog.csv,
     mode: 'generic',
-    dedupeKeys: [column],
+    dedupeKeys: matchColumns(catalog.columns, selection),
     caseSensitive: true,
     normalizeUrls: false,
     exportFormat: 'xlsx',
@@ -59,13 +97,13 @@ export function catalogWorkbookJson(catalog, column) {
 export function mountCatalogCsvInput(page) {
   const form = page.querySelector('#catalog-csv-form');
   const fields = page.querySelector('#catalog-csv-fields');
-  const key = page.querySelector('#catalog-csv-key');
+  const keys = page.querySelector('#catalog-csv-key-options');
   const json = page.querySelector('#catalog-csv-json');
   const actions = page.querySelector('#catalog-csv-actions');
   const status = page.querySelector('#catalog-csv-status');
   const copy = page.querySelector('#catalog-csv-copy');
   const estimateRows = page.querySelector('#dedupe-cost-form input[name="rows"]');
-  if (!form || !fields || !key || !json || !actions || !status || !copy || !estimateRows) return;
+  if (!form || !fields || !keys || !json || !actions || !status || !copy || !estimateRows) return;
 
   let catalog;
   let revision = 0;
@@ -78,6 +116,16 @@ export function mountCatalogCsvInput(page) {
     actions.hidden = true;
     json.value = '';
     status.textContent = '';
+  }
+
+  /**
+   * Feed the checked CSV row count into the existing cost table.
+   * @param {number} rows Expected output rows for the estimate.
+   * @returns {void}
+   */
+  function updateEstimate(rows) {
+    estimateRows.value = rows;
+    estimateRows.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   form.elements.csvFile.addEventListener('change', clearPreview);
@@ -96,30 +144,45 @@ export function mountCatalogCsvInput(page) {
       if (current !== revision) return;
       if (!csv) throw new Error('Choose a CSV file or paste CSV text.');
       catalog = inspectCatalogCsv(csv);
-      key.replaceChildren(new Option('Choose a column', ''), ...catalog.columns.map(column => new Option(column, column)));
+      const choices = page.createDocumentFragment();
+      for (const column of catalog.columns) {
+        const label = page.createElement('label');
+        const checkbox = page.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = column;
+        label.append(checkbox, ' ', column);
+        choices.append(label);
+      }
+      keys.replaceChildren(choices);
       const rows = catalog.rowCount.toLocaleString('en-US');
-      estimateRows.value = catalog.rowCount;
-      estimateRows.dispatchEvent(new Event('input', { bubbles: true }));
+      updateEstimate(catalog.rowCount);
       fields.hidden = false;
       status.textContent = `${rows} input rows. The table estimates the charge if all rows are kept.`;
-      key.focus();
+      keys.querySelector('input').focus();
     } catch (error) {
       if (current === revision) status.textContent = error.message;
     }
   });
 
-  key.addEventListener('change', () => {
+  keys.addEventListener('change', () => {
     json.value = '';
     actions.hidden = true;
     if (!catalog) return;
-    if (!key.value) {
-      status.textContent = 'Choose a column to prepare workbook input.';
+    updateEstimate(catalog.rowCount);
+    const selection = Array.from(keys.querySelectorAll('input:checked'), checkbox => checkbox.value);
+    if (!selection.length) {
+      status.textContent = 'Choose the columns that should match together.';
       return;
     }
     try {
-      json.value = catalogWorkbookJson(catalog, key.value);
+      json.value = catalogWorkbookJson(catalog, selection);
+      const { outputRows, partialKeyRows, blankKeyRows } = previewCatalogMatches(catalog, selection);
+      updateEstimate(outputRows);
       actions.hidden = false;
-      status.textContent = `Workbook input ready. The estimate above uses all ${catalog.rowCount.toLocaleString('en-US')} input rows.`;
+      const notes = [`The preview keeps ${outputRows.toLocaleString('en-US')} of ${catalog.rowCount.toLocaleString('en-US')} rows.`];
+      if (partialKeyRows) notes.push(`Rows with a partly blank key can still merge (${partialKeyRows.toLocaleString('en-US')}).`);
+      if (blankKeyRows) notes.push(`Rows with an entirely blank key stay separate (${blankKeyRows.toLocaleString('en-US')}).`);
+      status.textContent = notes.join(' ');
     } catch (error) {
       status.textContent = error.message;
     }
