@@ -551,11 +551,46 @@
             <input type="text" id="sheets-incoming-key" readonly>
           </label>
         </div>
-        <p class="estimate-notes"><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#keep-the-same-google-sheets-row-across-syncs">Use the key in a test tab and run an upsert preview</a>.</p>
+        <p class="estimate-notes"><a href="#sheets-key-audit">Check the existing Sheet for repeated keys</a> before running an upsert preview.</p>
+      </div>
+      <div class="estimate-panel" id="sheets-key-audit">
+        <h3>Check a Sheet for repeated or blank keys</h3>
+        <p id="sheets-key-audit-notes" class="estimate-notes">Export the destination tab as CSV with headers in row 1. Check the column used to match rows. The CSV stays in this browser.</p>
+        <form id="sheets-key-audit-form" aria-describedby="sheets-key-audit-notes" hidden>
+          <div class="estimate-fields">
+            <label>Google Sheets CSV
+              <input type="file" name="csvFile" accept=".csv,text/csv">
+            </label>
+            <label>Key column
+              <input type="text" name="keyColumn" value="sku" autocomplete="off" required>
+            </label>
+            <label>Compare keys as
+              <select name="keyMode">
+                <option value="exact">Exact text</option>
+                <option value="url">URL without tracking parameters</option>
+              </select>
+            </label>
+            <label>Or paste comma-separated CSV
+              <textarea name="pastedCsv" rows="4" spellcheck="false"></textarea>
+            </label>
+          </div>
+          <div class="sample-json-actions">
+            <button type="submit" class="btn primary">Check key column</button>
+          </div>
+          <p id="sheets-key-audit-status" role="status"></p>
+          <div id="sheets-key-audit-result" hidden>
+            <label class="estimate-fields">Rows to review
+              <textarea name="auditResult" rows="5" readonly></textarea>
+            </label>
+          </div>
+        </form>
+        <p class="estimate-notes"><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#keep-the-same-google-sheets-row-across-syncs">Resolve the flagged rows and run an upsert preview</a>.</p>
       </div>
       <script type="module">
         import { mountSheetsUrlKeyComparison } from './sheets-url-key.mjs';
+        import { mountSheetKeyAudit } from './sheets-key-audit.mjs';
         mountSheetsUrlKeyComparison(document);
+        mountSheetKeyAudit(document.querySelector('#sheets-key-audit-form'));
         const nativeSheetsPreview = document.querySelector('#native-sheets-preview');
 
         /** Open the Sheets integration details when a shared link points to them. @returns {void} */

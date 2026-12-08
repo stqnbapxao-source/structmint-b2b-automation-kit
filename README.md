@@ -476,6 +476,8 @@ For example, use the string `00105` in the `sku` column as `primaryKeyColumn` in
 
 In a test tab, run one row with a text SKU of `00105`, change a non-key value, and run it again. Check for `rowsUpdated: 1` and `rowsInserted: 0` in the second `OUTPUT`. If the tab already contains numeric `105` for this SKU, check the original source and restore the verified text key before switching a live sync. Also check for blank or repeated keys.
 
+To check the whole destination tab, export it as CSV and use the [Sheet key checker](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sheets-key-audit). It reports the original row numbers for blank keys and each group of repeated keys. With exact matching, the Service Account upsert targets the first existing row with that key. Review the other rows before enabling live writes.
+
 If a URL is your only identifier, generate a separate `stableUrlKey` for incoming records and existing Sheet rows. [Compare two sample URLs in your browser](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sheets-url-key) before choosing the key. New and existing rows must use the same rule. This JavaScript example removes common tracking fields and preserves the other query pairs, including resource IDs and repeated parameters. Use the original `url` column for the link.
 
 ```js
