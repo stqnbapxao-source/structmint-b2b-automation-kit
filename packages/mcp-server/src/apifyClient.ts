@@ -4,6 +4,7 @@ import type {
 	PreparedActorCall,
 	StructMintMcpActorSlug,
 } from "./types.js";
+import { SERVER_VERSION } from "./version.js";
 
 /**
  * Raised when neither `APIFY_TOKEN` nor `APIFY_API_TOKEN` is configured.
@@ -93,7 +94,7 @@ export class ApifyActorRunner {
 		);
 		this.fetchImpl = options.fetchImpl ?? fetch;
 		this.env = options.env ?? process.env;
-		this.serverVersion = options.serverVersion ?? "1.1.1";
+		this.serverVersion = options.serverVersion ?? SERVER_VERSION;
 	}
 
 	/**

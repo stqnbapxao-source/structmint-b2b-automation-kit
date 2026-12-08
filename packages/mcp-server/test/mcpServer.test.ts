@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { ApifyActorRunner } from "../src/apifyClient.js";
 import {
 	SERVER_NAME,
-	SERVER_VERSION,
 	StructMintMcpServer,
 } from "../src/server.js";
 import {
@@ -18,6 +18,9 @@ import type { FetchLike } from "../src/types.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DIST_ENTRYPOINT = path.resolve(__dirname, "../../dist/index.js");
+const EXPECTED_PACKAGE_VERSION = JSON.parse(
+	readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"),
+).version;
 
 const EXPECTED_TOOLS = [
 	{ name: "structmint_bulk_media_download", slug: "bulk-file-media-downloader", cap: 0.25 },
@@ -156,7 +159,7 @@ test("stdio JSON-RPC: initialize, tools/list, and tools/call work cleanly WITHOU
 			capabilities: { tools?: Record<string, unknown> };
 		};
 		assert.equal(initResult.serverInfo.name, SERVER_NAME);
-		assert.equal(initResult.serverInfo.version, SERVER_VERSION);
+		assert.equal(initResult.serverInfo.version, EXPECTED_PACKAGE_VERSION);
 		assert.ok(initResult.capabilities.tools);
 
 		harness.sendNotification("notifications/initialized");

@@ -14,11 +14,12 @@ import {
 	ToolInputValidationError,
 	getActorStoreUrl,
 } from "./tools.js";
+import { SERVER_VERSION } from "./version.js";
 
 /** Package name reported during MCP `initialize`. */
 export const SERVER_NAME = "structmint-mcp-server";
 /** Package version reported during MCP `initialize`. */
-export const SERVER_VERSION = "1.1.1";
+export { SERVER_VERSION };
 
 const MAX_RESPONSE_CHARS = 400_000;
 
