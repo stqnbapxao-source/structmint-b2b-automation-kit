@@ -1,0 +1,388 @@
+{
+  "name": "17 - Catalog CSV to Deduplicated Excel Workbook",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Merge a catalog to Excel\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Dedupe Run**, **Read Apify Run Status**, and **Download Excel Workbook**.\n2. Run **Try the Catalog Sample** once. The default input has two rows with SKU `00105`; the workbook has one merged row with that SKU stored as text. Set **Public CSV URL** and **Deduplication column** for your own catalog. The default Actor cap is `$0.01`; check the expected row count and [pricing](https://apify.com/structmint/dataset-lead-dedupe-normalizer/pricing) before using a larger cap.\n3. Open **Return Workbook and Run ID → Binary** for `OUTPUT.xlsx`. To recover a previous attempt, enter its **Existing Apify run ID** in the configuration. That path only reads the run already submitted. If the start request returned no ID, [check Apify run history](https://console.apify.com/actors/structmint~dataset-lead-dedupe-normalizer/runs) before retrying.\n\nThe workflow has a manual trigger and no schedule. If it stops waiting, the same run ID can still be checked or opened in Apify.",
+        "height": 480,
+        "width": 560
+      },
+      "id": "sticky-overview-11",
+      "name": "Sticky Note — Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -610,
+        -300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "manual-podcast-test",
+      "name": "Try the Catalog Sample",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "existing-run-id",
+              "name": "existingRunId",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "public-csv-url",
+              "name": "publicCsvUrl",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "dedupe-column",
+              "name": "dedupeColumn",
+              "value": "sku",
+              "type": "string"
+            },
+            {
+              "id": "dedupe-charge-limit",
+              "name": "maxTotalChargeUsd",
+              "value": 0.01,
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "set-podcast-config",
+      "name": "Workbook Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        30,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "use-existing-run",
+              "leftValue": "={{ $json.existingRunId.trim().length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "existing-run-check",
+      "name": "Existing Apify Run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        280,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ (() => { const cap = $json.maxTotalChargeUsd; if (!Number.isFinite(cap) || cap <= 0) throw new Error('Workbook Config requires a positive USD cap.'); return 'https://api.apify.com/v2/actors/structmint~dataset-lead-dedupe-normalizer/runs?waitForFinish=0&maxTotalChargeUsd=' + cap; })() }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => {\n  const column = $json.dedupeColumn.trim();\n  const url = $json.publicCsvUrl.trim();\n  if (!column) throw new Error('Enter the name of the deduplication column.');\n  if (url && !/^https?:\\/\\//i.test(url)) throw new Error('Enter a public HTTP or HTTPS CSV URL.');\n  const source = url ? { sourceUrls: [url] } : { records: [\n    { sku: '00105', name: 'Cotton Tee', category: 'Apparel' },\n    { sku: '00105', name: '  cotton tee ', weight_g: 220 },\n  ] };\n  return JSON.stringify({ ...source, mode: 'generic', dedupeKeys: [column], exportFormat: 'xlsx' });\n})() }}",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "start-dedupe-run",
+      "name": "Start Dedupe Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        530,
+        440
+      ],
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $input.first().json;\nconst runId = source.data?.id ?? source.existingRunId?.trim();\nif (typeof runId !== 'string' || !/^[A-Za-z0-9]+$/.test(runId)) {\n  throw new Error('Enter a valid Apify run ID, or check Apify run history before retrying a launch without a receipt.');\n}\nreturn [{ json: {\n  runId,\n  runUrl: 'https://console.apify.com/view/runs/' + runId,\n  pollUntil: Date.now() + 10 * 60 * 1000\n} }];"
+      },
+      "id": "keep-run-receipt",
+      "name": "Keep Apify Run ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId }}",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "get-run-status",
+      "name": "Read Apify Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1030,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { runId, runUrl, pollUntil } = $('Keep Apify Run ID').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== runId) {\n  throw new Error('Apify did not return the expected run. Check ' + runUrl);\n}\n\nif (run.actId !== 'iWnUQnzjymvDBjVAV') {\n  throw new Error('Use a run from StructMint Dataset Merger: ' + runUrl);\n}\nif (run.status === 'SUCCEEDED') {\n  return [{ json: { runId, runUrl, shouldPoll: false } }];\n}\n\nif (['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)) {\n  if (Date.now() < pollUntil) {\n    return [{ json: { runId, runUrl, shouldPoll: true } }];\n  }\n  throw new Error('Stopped waiting for Apify (' + run.status + '). Check results at ' + runUrl + ' before starting another run.');\n}\n\nthrow new Error('Apify returned ' + (run.status || 'an unknown status') + '. Review ' + runUrl + ' before starting another run.');"
+      },
+      "id": "check-run-status",
+      "name": "Check Apify Run Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "run-pending",
+              "leftValue": "={{ $json.shouldPoll }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "poll-again",
+      "name": "Still Running?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1530,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 10,
+        "unit": "seconds"
+      },
+      "id": "wait-before-poll",
+      "name": "Wait Before Checking Again",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1770,
+        440
+      ],
+      "webhookId": "47782549-b28e-4372-b2db-c4faa3cfa1ee"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId + '/key-value-store/records/OUTPUT.xlsx' }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "workbook"
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "get-excel-workbook",
+      "name": "Download Excel Workbook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1770,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst item = $input.first();\nif (!item.binary?.workbook) {\n  throw new Error('The Excel file is missing. Check the output of ' + runUrl);\n}\nreturn [{ json: { runId, runUrl, fileName: 'OUTPUT.xlsx' }, binary: item.binary }];"
+      },
+      "id": "return-workbook-receipt",
+      "name": "Return Workbook and Run ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Try the Catalog Sample": {
+      "main": [
+        [
+          {
+            "node": "Workbook Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workbook Config": {
+      "main": [
+        [
+          {
+            "node": "Existing Apify Run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing Apify Run?": {
+      "main": [
+        [
+          {
+            "node": "Keep Apify Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Start Dedupe Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Dedupe Run": {
+      "main": [
+        [
+          {
+            "node": "Keep Apify Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Apify Run ID": {
+      "main": [
+        [
+          {
+            "node": "Read Apify Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Apify Run Status": {
+      "main": [
+        [
+          {
+            "node": "Check Apify Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Apify Run Status": {
+      "main": [
+        [
+          {
+            "node": "Still Running?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still Running?": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Checking Again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download Excel Workbook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Checking Again": {
+      "main": [
+        [
+          {
+            "node": "Read Apify Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Excel Workbook": {
+      "main": [
+        [
+          {
+            "node": "Return Workbook and Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

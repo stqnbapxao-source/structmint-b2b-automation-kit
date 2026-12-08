@@ -246,7 +246,7 @@ Choose the MCP preset matching your workflow and replace `YOUR_APIFY_TOKEN`:
 
 ## Quickstart 2 — Ready-to-Import `n8n` & `Make` Workflows
 
-Import any `.json` file inside [`workflows/n8n/`](./workflows/n8n/) via **n8n -> Import from File** (`APIFY_API_TOKEN` environment variable required; every HTTP node sets `?maxTotalChargeUsd` spend protection), or import the Make blueprint inside [`workflows/make/`](./workflows/make/):
+Import a `.json` file from [`workflows/n8n/`](./workflows/n8n/) with **Import from File**, or import a blueprint from [`workflows/make/`](./workflows/make/). Follow the template's credential instructions and review its run cap before starting.
 
 ### Ready & Live Today (`n8n`)
 0. [`00-ats-hiring-and-disclosed-salary-tracker.json`](./workflows/n8n/00-ats-hiring-and-disclosed-salary-tracker.json) — **Ashby Salary Tiers + Lever Hiring Velocity + Greenhouse Departments** (`$0` Actor start).
@@ -256,6 +256,7 @@ Import any `.json` file inside [`workflows/n8n/`](./workflows/n8n/) via **n8n ->
 6. [`06-sec-form-d-to-ats-hiring-radar.json`](./workflows/n8n/06-sec-form-d-to-ats-hiring-radar.json) — **SEC Form D Offerings -> Verified Ashby & Lever Hiring Signals**.
 
 ### Featured Live Workflows (`Audio/Podcast Whisper`, `Bulk Media S3/R2/WebP`, `PDF Tables Watch` & `Remote Jobs Watch`)
+- **n8n (Catalog CSV to Excel):** [`17-catalog-csv-to-excel-dedupe.json`](./workflows/n8n/17-catalog-csv-to-excel-dedupe.json) — connect a Header Auth credential, try the two-row SKU sample, and download `OUTPUT.xlsx` from the last node's Binary tab. You can also supply an existing Apify run ID to recover its workbook without starting another run.
 - **n8n (Featured — Google Sheets Upsert Sync):** [`13-google-sheets-dataset-upsert-sync.json`](./workflows/n8n/13-google-sheets-dataset-upsert-sync.json) — **6-Hour Dataset -> Google Sheets Upsert** with Service Account RS256 OAuth2, nested JSON flattening & automatic 429 retry backoff.
 - **n8n (Featured — Scanned PDF & Receipt OCR):** [`14-scanned-pdf-ocr-markdown-extract.json`](./workflows/n8n/14-scanned-pdf-ocr-markdown-extract.json) — **Hybrid RapidOCR ONNX + Digital PDF Text Layer** (`$0.0025/OCR page`, `$0.0005/text page`, auto `90°/180°/270°` orientation recovery; [HF Open OCR Benchmark](https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark)).
 - **n8n (Featured — AI Image Upscaler 2x/4x):** [`15-ai-image-upscaler-2x-4x-batch.json`](./workflows/n8n/15-ai-image-upscaler-2x-4x-batch.json) — **Real-ESRGAN ONNX Batch Upscaler** with RGBA alpha preservation & WebP/ZIP export (`$0.008/image`).
