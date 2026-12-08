@@ -22,7 +22,7 @@ const requests = {
 };
 
 /**
- * Add clipboard actions to the existing GitHub issue links.
+ * Copy a request template and show its matching GitHub issue link.
  * @param {HTMLElement} section Section containing the issue links and fallback textarea.
  * @param {Clipboard|undefined} clipboard Clipboard available in the browser.
  * @returns {void}
@@ -31,23 +31,30 @@ export function setupSampleRequestChoices(section, clipboard = navigator.clipboa
   const status = section.querySelector('#sample-request-status');
   const fallback = section.querySelector('#sample-request-fallback');
   const output = section.querySelector('#sample-request-text');
+  const continuation = section.querySelector('#sample-request-continue');
 
   for (const button of section.querySelectorAll('[data-sample-request]')) {
     const fields = requests[button.dataset.sampleRequest];
-    if (!Array.isArray(fields)) continue;
+    const issue = button.closest('li')?.querySelector('a[href]');
+    if (!Array.isArray(fields) || !issue) continue;
     button.hidden = false;
     button.addEventListener('click', async () => {
       const template = fields.join('\n');
       try {
         await clipboard.writeText(template);
         fallback.hidden = true;
-        status.textContent = 'Template copied. Fill in the fields and paste it into a GitHub comment.';
+        status.textContent = 'Template copied. Paste it into a GitHub comment and fill in the fields.';
       } catch {
         output.value = template;
         fallback.hidden = false;
+        status.textContent = 'Template selected. Copy it, then paste it into a GitHub comment and fill in the fields.';
+      }
+      continuation.href = issue.href;
+      continuation.textContent = `Open the GitHub issue for ${issue.textContent.trim()}`;
+      continuation.hidden = false;
+      if (!fallback.hidden) {
         output.focus();
         output.select();
-        status.textContent = 'Template selected. Use your device’s Copy command.';
       }
     });
   }

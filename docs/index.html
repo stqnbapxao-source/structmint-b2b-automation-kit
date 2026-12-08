@@ -456,7 +456,7 @@
       </script>
       <h3 id="request-a-sample">Request a free sample run</h3>
       <div id="sample-request-choices">
-        <p>Comment in the matching GitHub issue with a small public or synthetic sample, your batch size, and the result you need. Use the request template to fill in all three fields. Remove personal information and credentials before posting.</p>
+        <p>Choose a sample type and copy its request template. Sign in to GitHub to post the request with a small public or synthetic sample, your batch size, and the result you need. Remove personal information and credentials before posting.</p>
         <ul class="sample-outputs" aria-labelledby="request-a-sample">
           <li id="request-bulk-sample">
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/2">Product images</a> &middot; Send 5–10 public image URLs or a small catalog CSV.
@@ -480,9 +480,10 @@
           <label for="sample-request-text">Request template</label>
           <textarea id="sample-request-text" rows="4" readonly></textarea>
         </div>
+        <a id="sample-request-continue" hidden>Continue on GitHub</a>
       </div>
       <script type="module">
-        import { setupSampleRequestChoices } from './sample-request.mjs';
+        import { setupSampleRequestChoices } from './sample-request.mjs?v=2';
         setupSampleRequestChoices(document.querySelector('#sample-request-choices'));
       </script>
       <h3 id="own-run-files">Download files from your run</h3>

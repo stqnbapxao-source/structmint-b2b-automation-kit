@@ -13,23 +13,30 @@ const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'
 function mount(clipboard) {
   const status = { textContent: '' };
   const fallback = { hidden: true };
+  const continuation = { hidden: true, href: '', textContent: '' };
   const output = {
     value: '',
     focus() { this.focused = true; },
     select() { this.selected = true; },
   };
+  const issues = Object.fromEntries(
+    [...html.matchAll(/<a href="(https:\/\/github\.com\/[^\"]+\/issues\/\d+)">([^<]+)<\/a>[^\n]*\n\s*<button[^>]+data-sample-request="([^"]+)"/g)]
+      .map(([, href, textContent, type]) => [type, { href, textContent }]),
+  );
   const buttons = Object.fromEntries(['bulk', 'dedupe', 'audio', 'pdf'].map(id => [id, {
     hidden: true, dataset: { sampleRequest: id },
+    closest() { return { querySelector: () => issues[id] }; },
     addEventListener(_event, callback) { this.click = callback; },
   }]));
   const controls = {
     '#sample-request-status': status, '#sample-request-fallback': fallback, '#sample-request-text': output,
+    '#sample-request-continue': continuation,
   };
   setupSampleRequestChoices({
     querySelector: selector => controls[selector],
     querySelectorAll: () => Object.values(buttons),
   }, clipboard);
-  return { status, fallback, output, buttons };
+  return { status, fallback, output, buttons, continuation };
 }
 
 test('keeps each request template paired with the existing Actor issue', () => {
@@ -43,10 +50,13 @@ test('keeps each request template paired with the existing Actor issue', () => {
 
 test('copies the selected request with a sample, batch size and expected result', async () => {
   const texts = [];
-  const { buttons, status, fallback } = mount({ writeText: async text => texts.push(text) });
-  for (const key of ['bulk', 'dedupe', 'audio', 'pdf']) {
+  const { buttons, status, fallback, continuation } = mount({ writeText: async text => texts.push(text) });
+  assert.equal(continuation.hidden, true);
+  for (const [key, number] of [['bulk', 2], ['dedupe', 4], ['audio', 3], ['pdf', 1]]) {
     assert.equal(buttons[key].hidden, false);
     await buttons[key].click();
+    assert.equal(continuation.hidden, false);
+    assert.match(continuation.href, new RegExp(`/issues/${number}$`));
   }
   assert.equal(new Set(texts).size, 4);
   for (const text of texts) {
@@ -63,7 +73,7 @@ test('copies the selected request with a sample, batch size and expected result'
 });
 
 test('selects the same request template when clipboard access fails', async () => {
-  const { buttons, status, fallback, output } = mount({
+  const { buttons, status, fallback, output, continuation } = mount({
     writeText: async () => { throw new Error('clipboard denied'); },
   });
   await buttons.audio.click();
@@ -72,4 +82,7 @@ test('selects the same request template when clipboard access fails', async () =
   assert.equal(output.selected, true);
   assert.match(output.value, /audio or RSS URL/);
   assert.match(status.textContent, /Template selected/);
+  assert.equal(continuation.hidden, false);
+  assert.match(continuation.href, /\/issues\/3$/);
+  assert.match(continuation.textContent, /Podcast or audio transcription/);
 });
