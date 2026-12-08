@@ -196,6 +196,14 @@
             "value": "{{4.reportDiff.baselineMode}}"
           },
           {
+            "name": "rowKeyColumnsUsed",
+            "value": "{{4.reportDiff.rowKeyColumnsUsed}}"
+          },
+          {
+            "name": "cellChanges",
+            "value": "{{4.reportDiff.cellChanges}}"
+          },
+          {
             "name": "changeKey",
             "value": "{{4.documentId}}:{{4.extractedAt}}"
           },

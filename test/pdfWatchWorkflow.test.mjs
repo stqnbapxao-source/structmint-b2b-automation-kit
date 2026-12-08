@@ -248,6 +248,16 @@ test('Make only forwards verified table changes from both the direct run and the
   assert.equal(recoveredOutput.mapper.variables.find(v => v.name === 'changeKey').value, '{{4.documentId}}:{{4.extractedAt}}');
 });
 
+test('both Make outputs pass through cell details, composite keys and baseline mode from the same PDF', () => {
+  for (const [blueprint, iterator] of [[makeBlueprint, 2], [makeRecovery, 4]]) {
+    const output = blueprint.flow.at(-1);
+    const variables = Object.fromEntries(output.mapper.variables.map(({ name, value }) => [name, value]));
+    for (const field of ['cellChanges', 'rowKeyColumnsUsed', 'baselineMode']) {
+      assert.equal(variables[field], `{{${iterator}.reportDiff.${field}}}`);
+    }
+  }
+});
+
 test('filters baselines, byte-only changes, incomplete extractions and gated diffs', () => {
   const comparable = { hasPreviousBaseline: true, diffGated: false, tablesChanged: 1 };
   const records = [
