@@ -19,11 +19,16 @@ const requests = {
     'Full batch: [pages per PDF and PDFs per month]',
     'Expected result: [page or table name, row key, and which fields to extract or compare]',
   ],
+  sheets: [
+    'Synthetic sample: [two rows and the key column, for example a text SKU such as 00105]',
+    'Full batch: [approximate rows, append or upsert, and whether you retried a run]',
+    'Expected result: [which rows should insert or update, and what happened instead]',
+  ],
 };
 
 /**
- * Copy a request template and show its matching GitHub issue link.
- * @param {HTMLElement} section Section containing the issue links and fallback textarea.
+ * Copy a request template and show the existing discussion for the selected product.
+ * @param {HTMLElement} section Section containing the discussion links and fallback textarea.
  * @param {Clipboard|undefined} clipboard Clipboard available in the browser.
  * @returns {void}
  */
@@ -35,22 +40,22 @@ export function setupSampleRequestChoices(section, clipboard = navigator.clipboa
 
   for (const button of section.querySelectorAll('[data-sample-request]')) {
     const fields = requests[button.dataset.sampleRequest];
-    const issue = button.closest('li')?.querySelector('a[href]');
-    if (!Array.isArray(fields) || !issue) continue;
+    const discussion = button.closest('li')?.querySelector('a[href]');
+    if (!Array.isArray(fields) || !discussion) continue;
     button.hidden = false;
     button.addEventListener('click', async () => {
       const template = fields.join('\n');
       try {
         await clipboard.writeText(template);
         fallback.hidden = true;
-        status.textContent = 'Template copied. Paste it into a GitHub comment and fill in the fields.';
+        status.textContent = 'Template copied. Open the linked discussion and paste it into a comment.';
       } catch {
         output.value = template;
         fallback.hidden = false;
-        status.textContent = 'Template selected. Copy it, then paste it into a GitHub comment and fill in the fields.';
+        status.textContent = 'Template selected. Copy it, then paste it into a comment on the linked page.';
       }
-      continuation.href = issue.href;
-      continuation.textContent = `Open the GitHub issue for ${issue.textContent.trim()}`;
+      continuation.href = discussion.href;
+      continuation.textContent = `Open the discussion for ${discussion.textContent.trim()}`;
       continuation.hidden = false;
       if (!fallback.hidden) {
         output.focus();

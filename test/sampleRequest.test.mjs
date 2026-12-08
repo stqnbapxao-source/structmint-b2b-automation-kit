@@ -19,13 +19,13 @@ function mount(clipboard) {
     focus() { this.focused = true; },
     select() { this.selected = true; },
   };
-  const issues = Object.fromEntries(
-    [...html.matchAll(/<a href="(https:\/\/github\.com\/[^\"]+\/issues\/\d+)">([^<]+)<\/a>[^\n]*\n\s*<button[^>]+data-sample-request="([^"]+)"/g)]
+  const discussions = Object.fromEntries(
+    [...html.matchAll(/<a href="(https:\/\/[^"]+)">([^<]+)<\/a>[^\n]*\n\s*<button[^>]+data-sample-request="([^"]+)"/g)]
       .map(([, href, textContent, type]) => [type, { href, textContent }]),
   );
-  const buttons = Object.fromEntries(['bulk', 'dedupe', 'audio', 'pdf'].map(id => [id, {
+  const buttons = Object.fromEntries(Object.keys(discussions).map(id => [id, {
     hidden: true, dataset: { sampleRequest: id },
-    closest() { return { querySelector: () => issues[id] }; },
+    closest() { return { querySelector: () => discussions[id] }; },
     addEventListener(_event, callback) { this.click = callback; },
   }]));
   const controls = {
@@ -85,4 +85,24 @@ test('selects the same request template when clipboard access fails', async () =
   assert.equal(continuation.hidden, false);
   assert.match(continuation.href, /\/issues\/3$/);
   assert.match(continuation.textContent, /Podcast or audio transcription/);
+});
+
+test('routes a synthetic Sheets sync case from the key checker to the existing Hashnode discussion', async () => {
+  const { buttons, status, fallback, output, continuation } = mount({
+    writeText: async () => { throw new Error('clipboard denied'); },
+  });
+  assert.match(html, /href="#sheets-support-request"/);
+  assert.equal(buttons.sheets.hidden, false);
+  await buttons.sheets.click();
+  assert.equal(fallback.hidden, false);
+  assert.match(output.value, /^Synthetic sample: \[two rows and the key column/);
+  assert.match(output.value, /00105/);
+  assert.match(output.value, /append or upsert, and whether you retried a run/);
+  assert.match(output.value, /rows should insert or update/);
+  assert.match(status.textContent, /comment on the linked page/);
+  assert.equal(continuation.hidden, false);
+  const href = new URL(continuation.href);
+  assert.equal(href.origin, 'https://hashnode.com');
+  assert.match(href.pathname, /^\/posts\/fixing-unattended-apify-to-google-sheets-.*\/6b176f2a3bd91a85ecfbe1af$/);
+  assert.match(continuation.textContent, /Google Sheets sync/);
 });
