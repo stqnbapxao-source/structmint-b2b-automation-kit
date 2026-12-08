@@ -35,13 +35,23 @@ We benchmark our Actors openly against nasty public edge cases submitted by deve
 
 ## Native Apify `Add integration` (`LIMITED_PERMISSIONS`) & Transparent Batch Cost Guide
 
-Wire all 3 flagship StructMint post-processing Actors directly after any upstream Apify scraper via **Integrations → Add integration** with **zero glue code and zero manual token pasting**. Each Actor declares Apify's native **Dataset Resource Picker** (`resourceType: "dataset"`, `resourcePermissions: ["READ"]`) under `LIMITED_PERMISSIONS` plus automatic `payload.resource.defaultDatasetId` webhook fallback:
+Connect Bulk Media, Dataset Merger, or Audio after an upstream Apify Actor using **Integrations → Add integration**. Use the **Dataset Resource Picker** field in the table to give the target Actor read-only access to the incoming dataset under `LIMITED_PERMISSIONS`.
 
 | Flagship Post-Processing Actor | Native `Add integration` Input (`READ`-Only) | Transparent Per-Batch Cost Guide |
 |---|---|---|
 | **[Bulk File & Image Downloader](https://apify.com/structmint/bulk-file-media-downloader)** (`bulk-file-media-downloader`) | `sourceDatasetId` (`{{resource.defaultDatasetId}}`) + `urlFieldPaths` | **`~$0.33 / 100 WebP images to S3/R2`** (`$0` on failed or SHA-256 unchanged files) |
-| **[Dataset Deduplicator & CSV/Excel Exporter](https://apify.com/structmint/dataset-lead-dedupe-normalizer)** (`dataset-lead-dedupe-normalizer`) | `sourceDatasetId` / `sourceDatasetIds` (`{{resource.defaultDatasetId}}`) | **`$1.80 / 6,000 clean deduped rows`** (`$0.30 / 1k` rows; `OUTPUT.csv` + native `.xlsx`) |
+| **[Dataset Deduplicator & CSV/Excel Exporter](https://apify.com/structmint/dataset-lead-dedupe-normalizer)** (`dataset-lead-dedupe-normalizer`) | `sourceDatasetIds: ["{{resource.defaultDatasetId}}"]` | **`$1.80 / 6,000 clean deduped rows`** (`$0.30 / 1k` rows with `OUTPUT.csv` and native `.xlsx`) |
 | **[Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber)** (`audio-podcast-transcriber`) | `sourceDatasetId` (`{{resource.defaultDatasetId}}`) + optional `audioUrlField` (auto-detects `audioUrl`, `enclosureUrl`, `mediaUrl`, etc.) | **`$0.33 / 60 min` (`$0.0055/min` Free/Bronze, `$0.0045/min` Gold+) local Whisper `tiny`/`base`** (`$0.02/min` `small` HQ) or **`$0.15 / 60 min` (`$0.0025/min`) BYOK** (`+$0.01/file` optional RAG/KVS pack; `$0` on failed/silent/unchanged) |
+
+### Turn a catalog CSV into a WebP ZIP
+
+Use the [three-row sample CSV](./samples/catalog-product-images.csv) to test a catalog that has two distinct photos for the same SKU and one duplicate row. If you already have a plain list of unique image URLs, paste it directly into [Bulk Media](https://apify.com/structmint/bulk-file-media-downloader) to run one Actor.
+
+1. In [Dataset Merger](https://apify.com/structmint/dataset-lead-dedupe-normalizer), clear any prefilled records and paste the CSV into **Inline CSV Text** (`csvText`). Select **Universal Dataset Mode** and set the key fields to `sku` and `Image Src`. Enable **Case-Sensitive Key Matching**, turn off **Canonicalize URLs When Deduplicating**, and use **Apify Dataset Only (JSON)**. Run once and check for two output rows. The paired key keeps both photos for one SKU and removes the repeated URL for that SKU.
+2. In Bulk Media, clear any prefilled file URLs and choose the resulting dataset under **Source Apify Dataset**. Set **Dataset URL Field Paths** to `Image Src`, or use the exact image column header in your own CSV. Enable image optimization, choose WebP, set the width to `1200`, enable the streaming ZIP, and set **Maximum Files to Process** to `2` for this sample. Check the maximum charge in each Actor's run options before starting it.
+3. In the Bulk Media run, check for two downloaded rows and download `ARCHIVE.zip` from **Key-value store**. The sample processed in this configuration has an estimated Actor charge of **$0.00980 on Free** or **$0.00950 on Bronze** across both Actors. This assumes two output rows, two WebP conversions, one started 10 MiB storage unit, and both run starts.
+
+For a recurring catalog, save the Dataset Merger input as a task. In that task's **Integrations**, add Bulk Media and set **Start when** to **Run succeeded**. Set `sourceDatasetId` to `{{resource.defaultDatasetId}}`, keep `urlFieldPaths` set to your image column header, and set the file limit and maximum charge for the real batch. Finish the manual test before enabling a recurring source. Use one downstream trigger for the catalog. See the [Apify integration guide](https://docs.apify.com/integrations/actors).
 
 ---
 
