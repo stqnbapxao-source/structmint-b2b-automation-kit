@@ -24,7 +24,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
       memoryGb: { value: memoryGb }, includeRag: { checked: includeRag },
       maxDurationMinutes: { value: maxDurationMinutes },
       mediaUrls: { value: urls ?? '' }, audioSource: { value: audioSource }, provider: { value: provider }, runInput: { value: '' },
-      watchNamespace: { value: watchNamespace },
+      watchNamespace: { value: watchNamespace }, makeUrl: { value: '' },
     },
     addEventListener: (type, handler) => { listeners[type] = handler; },
   };
@@ -41,6 +41,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     ['#audio-cost-form', form], ['#audio-cost-total', total], ['#audio-cost-error', error],
     ['#audio-run-status', runStatus], ['#audio-run-result', runResult], ['#audio-run-options', runOptions],
     ['#audio-run-provider', runProvider], ['#audio-run-copy', runCopy],
+    ['#audio-make-copy', runCopy],
     ['#audio-run-urls-label', runUrlsLabel], ['#audio-run-source-notes', runSourceNotes],
   ]);
   runInNewContext(script, {
@@ -59,6 +60,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     valid: error.hidden,
     error: error.textContent,
     input: form.elements.runInput.value ? JSON.parse(form.elements.runInput.value) : null,
+    makeUrl: form.elements.makeUrl.value,
     runHidden: runResult.hidden,
     providerHidden: runProvider.hidden,
     runStatus: runStatus.textContent,
@@ -163,6 +165,22 @@ test('makes a trial reusable in the same watch history only when a namespace is 
   }
 });
 
+test('transfers the quoted memory and cap to a credential-free Make launch URL', () => {
+  const urls = 'https://example.com/show.xml';
+  for (const [memoryGb, memory] of [['1', '1024'], ['2', '2048'], ['4', '4096']]) {
+    const result = estimate({ urls, durations: '59:07', audioSource: 'feed', memoryGb, includeRag: true, watchNamespace: 'show-001' });
+    const request = new URL(result.makeUrl);
+    assert.equal(request.origin, 'https://api.apify.com');
+    assert.equal(request.pathname, '/v2/actors/structmint~audio-podcast-transcriber/runs');
+    assert.deepEqual([...request.searchParams], [['memory', memory], ['maxTotalChargeUsd', '0.35']]);
+    assert.equal(result.input.watchNamespace, 'show-001');
+    assert.equal(result.input.includeRagChunks, true);
+  }
+  const clip = estimate({ urls, durations: '0:12', engine: 'byok' });
+  assert.equal(new URL(clip.makeUrl).searchParams.get('maxTotalChargeUsd'), '0.01');
+  assert.equal(estimate({ urls: 'bad', durations: '0:12' }).makeUrl, '');
+});
+
 test('rejects mismatched or duplicate file URLs and clears prepared input when the quote changes', () => {
   const urls = 'https://example.com/episode.mp3';
   assert.match(estimate({ durations: '0:12\n0:12', urls }).runStatus, /exactly 2/);
@@ -170,6 +188,7 @@ test('rejects mismatched or duplicate file URLs and clears prepared input when t
   assert.match(estimate({ durations: '0:12', urls: 'https://user:password@example.com/file.mp3' }).runStatus, /without credentials/);
   const changed = estimate({ durations: '0:12', urls, nextDurations: '1:12' });
   assert.equal(changed.input, null);
+  assert.equal(changed.makeUrl, '');
   assert.equal(changed.runHidden, true);
 });
 

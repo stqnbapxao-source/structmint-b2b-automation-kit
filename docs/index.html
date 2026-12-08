@@ -1118,7 +1118,14 @@
               <textarea id="audio-run-json" name="runInput" rows="7" readonly spellcheck="false"></textarea>
               <p class="estimate-notes">Replace the Actor’s entire <strong>JSON</strong> input with the copied configuration.</p>
               <p id="audio-run-options"></p>
-              <button class="btn" type="button" id="audio-run-copy">Copy JSON</button>
+              <button class="btn" type="button" id="audio-run-copy" data-copy-field="runInput" data-copy-label="Audio JSON">Copy JSON</button>
+              <div class="estimate-fields">
+                <label for="audio-make-url">Make asynchronous launcher URL
+                  <input id="audio-make-url" name="makeUrl" type="text" readonly spellcheck="false">
+                </label>
+              </div>
+              <p class="estimate-notes">Paste this URL and the JSON above into the launcher's HTTP module. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/make/README.md#start-the-run">Set up the Make launcher</a>.</p>
+              <button class="btn" type="button" id="audio-make-copy" data-copy-field="makeUrl" data-copy-label="Make URL">Copy Make URL</button>
             </div>
           </details>
         </form>
@@ -1156,6 +1163,7 @@
         const audioRunResult = document.querySelector('#audio-run-result');
         const audioRunOptions = document.querySelector('#audio-run-options');
         const audioRunCopy = document.querySelector('#audio-run-copy');
+        const audioMakeCopy = document.querySelector('#audio-make-copy');
         const audioRunUrlsLabel = document.querySelector('#audio-run-urls-label');
         const audioRunSourceNotes = document.querySelector('#audio-run-source-notes');
 
@@ -1176,7 +1184,7 @@
          * @returns {{valid: boolean, fileCount: number, durationLimit: number, total: number}} Rendered estimate data.
          */
         function renderAudioCost() {
-          const { durations, engine, maxDurationMinutes, tier, memoryGb, includeRag, runInput, audioSource } = audioCostForm.elements;
+          const { durations, engine, maxDurationMinutes, tier, memoryGb, includeRag, runInput, makeUrl, audioSource } = audioCostForm.elements;
           const feedMode = audioSource.value === 'feed';
           audioRunUrlsLabel.textContent = feedMode
             ? 'Public RSS or Atom feed URL'
@@ -1188,6 +1196,7 @@
           audioRunResult.hidden = true;
           audioRunStatus.textContent = '';
           runInput.value = '';
+          makeUrl.value = '';
           const minuteCounts = durations.value.split('\n').map(line => line.trim()).filter(Boolean).map(readStartedAudioMinutes);
           const requestedLimit = Number(maxDurationMinutes.value);
           const freeSmall = engine.value === 'hq' && tier.value === 'free';
@@ -1263,7 +1272,7 @@
             audioRunStatus.textContent = audioCostError.textContent;
             return;
           }
-          const { mediaUrls, audioSource, engine, provider, memoryGb, includeRag, watchNamespace, runInput } = audioCostForm.elements;
+          const { mediaUrls, audioSource, engine, provider, memoryGb, includeRag, watchNamespace, runInput, makeUrl } = audioCostForm.elements;
           try {
             const urls = readAudioSourceUrls(mediaUrls.value);
             const feedMode = audioSource.value === 'feed';
@@ -1290,6 +1299,10 @@
               ...(namespace ? { watchMode: true, onlyNew: true, watchNamespace: namespace } : { watchMode: false }),
             }, null, 2);
             const capUsd = (Math.ceil(estimate.total / 10000) / 100).toFixed(2);
+            const makeRequest = new URL('https://api.apify.com/v2/actors/structmint~audio-podcast-transcriber/runs');
+            makeRequest.searchParams.set('memory', String(Number(memoryGb.value) * 1024));
+            makeRequest.searchParams.set('maxTotalChargeUsd', capUsd);
+            makeUrl.value = makeRequest.href;
             const byokHint = byok ? ' Enter your provider key in Apify and check the provider’s separate price.' : '';
             audioRunOptions.textContent = `Paste into the Actor’s JSON input. In Run options, select ${memoryGb.value} GB and set Maximum cost per run to $${capUsd} for the durations shown.${byokHint}`;
             audioRunStatus.textContent = namespace
@@ -1302,24 +1315,27 @@
         }
 
         /**
-         * Copies the generated Audio input or selects it for manual copying.
+         * Copies the generated JSON or Make URL, or selects it for manual copying.
+         * @param {MouseEvent} event Click from a copy button naming its output field.
          * @returns {Promise<void>} Settles after showing the copy status.
          */
-        async function copyAudioRunInput() {
-          const { runInput } = audioCostForm.elements;
+        async function copyAudioRunValue(event) {
+          const { copyField, copyLabel } = event.currentTarget.dataset;
+          const field = audioCostForm.elements[copyField];
           try {
-            await navigator.clipboard.writeText(runInput.value);
-            audioRunStatus.textContent = 'Audio JSON copied.';
+            await navigator.clipboard.writeText(field.value);
+            audioRunStatus.textContent = `${copyLabel} copied.`;
           } catch {
-            runInput.focus();
-            runInput.select();
-            audioRunStatus.textContent = 'Audio JSON selected. Use your device’s Copy command.';
+            field.focus();
+            field.select();
+            audioRunStatus.textContent = `${copyLabel} selected. Use your device’s Copy command.`;
           }
         }
 
         audioCostForm.addEventListener('input', renderAudioCost);
         audioCostForm.addEventListener('submit', prepareAudioRunInput);
-        audioRunCopy.addEventListener('click', copyAudioRunInput);
+        audioRunCopy.addEventListener('click', copyAudioRunValue);
+        audioMakeCopy.addEventListener('click', copyAudioRunValue);
         audioCostForm.hidden = false;
         renderAudioCost();
       </script>
