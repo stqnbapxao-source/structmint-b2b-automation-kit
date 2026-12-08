@@ -9,6 +9,9 @@ const makePath = new URL('../workflows/make/pdf-structured-tables-watch-make-blu
 const makeBlueprint = JSON.parse(readFileSync(makePath, 'utf8'));
 const requestNode = workflow.nodes.find(node => node.id === 'apify-pdf-tables-watch');
 const digestNode = workflow.nodes.find(node => node.id === 'format-pdf-change-digest');
+const statusNode = workflow.nodes.find(node => node.id === 'check-run-status');
+const unpackNode = workflow.nodes.find(node => node.id === 'unpack-pdf-watch-documents');
+const receipt = { runId: 'PdfWatchSample', runUrl: 'https://console.apify.com/view/runs/PdfWatchSample', pollUntil: Date.now() + 60_000 };
 
 /**
  * Evaluates the JSON expression n8n will send to the Actor.
@@ -31,29 +34,79 @@ function prepareWatchInput(config) {
 function formatDigests(records) {
   return runInNewContext(`(function () {\n${digestNode.parameters.jsCode}\n})()`, {
     $input: { all: () => records.map(json => ({ json })) },
+    $: () => ({ first: () => ({ json: receipt }) }),
   });
 }
 
-test('both triggers use one charged request and the edition pair sets series mode only when needed', () => {
+test('the two launch paths share one capped POST and manual recovery bypasses it', () => {
   const manual = workflow.nodes.find(node => node.type === 'n8n-nodes-base.manualTrigger');
   const daily = workflow.nodes.filter(node => node.type === 'n8n-nodes-base.scheduleTrigger');
   assert.equal(daily.length, 1);
-  assert.equal(workflow.connections[manual.name].main[0][0].node, 'Watch Config');
+  assert.equal(workflow.connections[manual.name].main[0][0].node, 'Manual Recovery Config');
   assert.equal(workflow.connections[daily[0].name].main[0][0].node, 'Watch Config');
-  assert.equal(new URL(requestNode.parameters.url).searchParams.get('maxTotalChargeUsd'), '0.05');
+  assert.equal(workflow.connections['Manual Recovery Config'].main[0][0].node, 'Existing Apify Run?');
+  assert.equal(workflow.connections['Existing Apify Run?'].main[0][0].node, 'Keep Apify Run ID');
+  assert.equal(workflow.connections['Existing Apify Run?'].main[1][0].node, 'Watch Config');
+  assert.equal(workflow.connections['Watch Config'].main[0][0].node, 'Start PDF Watch Run');
+  assert.equal(workflow.connections['Still Running?'].main[0][0].node, 'Wait Before Checking Again');
+  assert.equal(workflow.connections['Wait Before Checking Again'].main[0][0].node, 'Read Apify Run Status');
+  assert.equal(workflow.connections['Still Running?'].main[1][0].node, 'Read PDF Watch Dataset');
+  const requests = workflow.nodes.filter(node => node.type === 'n8n-nodes-base.httpRequest');
+  assert.deepEqual(requests.filter(node => node.parameters.method === 'POST'), [requestNode]);
+  assert.ok(requests.every(node => node.parameters.genericAuthType === 'httpHeaderAuth' && !node.credentials));
+  const launchUrl = new URL(requestNode.parameters.url);
+  assert.match(launchUrl.pathname, /\/runs$/);
+  assert.equal(launchUrl.searchParams.get('maxTotalChargeUsd'), '0.05');
+  assert.equal(launchUrl.searchParams.get('waitForFinish'), '0');
+});
 
+test('the edition pair sets the live series option only when needed', () => {
   const base = { pdfUrl: 'https://example.com/current.pdf', watchStateKey: 'supplier-fees', matchBaselineByWatchKey: false, rowKeyColumns: ['Code'], mergeWrappedContinuationRows: true };
   const standard = prepareWatchInput(base);
   assert.deepEqual(standard.pdfUrls, [base.pdfUrl]);
-  assert.equal(standard.matchBaselineByWatchKey, false);
+  assert.equal(standard.matchBaselineAcrossSeries, false);
+  assert.equal(standard.watchNamespace, base.watchStateKey);
+  assert.equal(standard.watchStateKey, undefined);
   assert.equal(standard.watchMode, true);
 
   const previousPdfUrl = 'https://example.com/previous.pdf';
   const comparison = prepareWatchInput({ ...base, previousPdfUrl });
   assert.deepEqual(comparison.pdfUrls, [previousPdfUrl, base.pdfUrl]);
-  assert.equal(comparison.matchBaselineByWatchKey, true);
+  assert.equal(comparison.matchBaselineAcrossSeries, true);
+  assert.equal(comparison.matchBaselineByWatchKey, undefined);
   assert.deepEqual(comparison.rowKeyColumns, ['Code']);
   assert.equal(comparison.mergeWrappedContinuationRows, true);
+});
+
+test('only the expected Actor and a successful terminal status reach Dataset reads', () => {
+  /** Runs the status node with an Apify response. @param {object} run Apify run. @returns {object} Check output. @throws {Error} For a mismatched or failed run. */
+  function checkRun(run) {
+    return runInNewContext(`(function () {${statusNode.parameters.jsCode}})()`, {
+      $input: { first: () => ({ json: { data: run } }) },
+      $: () => ({ first: () => ({ json: receipt }) }),
+    })[0].json;
+  }
+  const run = { id: receipt.runId, actId: 'DCkQiVeERzDAvz1VC' };
+  assert.equal(checkRun({ ...run, status: 'RUNNING' }).shouldPoll, true);
+  assert.equal(checkRun({ ...run, status: 'SUCCEEDED' }).shouldPoll, false);
+  assert.throws(() => checkRun({ ...run, status: 'FAILED' }), /FAILED.*view\/runs\/PdfWatchSample/);
+  assert.throws(() => checkRun({ ...run, actId: 'anotherActor', status: 'SUCCEEDED' }), /PDF Table Watch/);
+  assert.throws(() => checkRun({ ...run, id: 'anotherRun', status: 'SUCCEEDED' }), /expected run/);
+});
+
+test('empty Dataset results stay silent while malformed responses surface a recovery link', () => {
+  /** Runs the import’s Dataset reader. @param {unknown} body Dataset response body. @returns {object[]} Extracted rows. @throws {Error} If the body is not an array. */
+  function unpack(body) {
+    return runInNewContext(`(function () {${unpackNode.parameters.jsCode}})()`, {
+      $input: { first: () => ({ json: { body } }) },
+      $: () => ({ first: () => ({ json: receipt }) }),
+    });
+  }
+  assert.equal(unpack([]).length, 0);
+  const [document] = unpack([null, { documentId: 'fees' }]);
+  assert.equal(document.json.documentId, 'fees');
+  assert.equal(document.pairedItem.item, 0);
+  assert.throws(() => unpack({}), /Dataset rows.*view\/runs\/PdfWatchSample/);
 });
 
 test('exports an inactive workflow that authenticates with a user-selected Header Auth credential', () => {
@@ -103,6 +156,8 @@ test('preserves all report changes and links each digest to its source item', ()
   assert.equal(results[1].pairedItem.item, 2);
   assert.match(results[0].json.summaryMarkdown, /removed 1/);
   assert.match(results[1].json.summaryMarkdown, /\[001 \/ Fee\]: 10\.00 -> 12\.00/);
+  assert.equal(results[1].json.runUrl, receipt.runUrl);
+  assert.equal(results[1].json.digestId, 'PdfWatchSample:new-fee');
   assert.match(results[2].json.summaryMarkdown, /changed 1/);
   assert.match(results[2].json.summaryMarkdown, /stores hashes/);
   assert.doesNotMatch(results[2].json.summaryMarkdown, /hash-before|hash-after/);
