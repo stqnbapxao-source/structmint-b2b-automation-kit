@@ -373,10 +373,16 @@
           <textarea id="shopify-csv-pasted" name="pastedCsv" rows="4" spellcheck="false"></textarea>
           <label for="shopify-csv-batch-size">Images to prepare for this run</label>
           <select id="shopify-csv-batch-size" name="batchSize">
-            <option value="">All unique image URLs</option>
+            <option value="">All eligible image URLs</option>
             <option value="5">First 5 unique image URLs</option>
             <option value="10">First 10 unique image URLs</option>
           </select>
+          <details>
+            <summary>Continue after a previous ZIP run</summary>
+            <p>Keep your previous ZIP. Export its Apify run’s <strong>Output</strong> as <strong>All fields → JSON</strong>. Adding that JSON below skips images covered by the ZIP. Images with failed downloads can be included again.</p>
+            <label for="shopify-csv-previous">Previous run Output JSON <span>(optional)</span></label>
+            <input id="shopify-csv-previous" name="previousDataset" type="file" accept=".json,application/json">
+          </details>
           <div class="cta-row">
             <button type="submit" class="btn primary">Prepare Bulk Media input</button>
             <button id="shopify-csv-sample" type="button" class="btn">Try the sample CSV</button>
@@ -415,7 +421,7 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=4';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=5';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script">

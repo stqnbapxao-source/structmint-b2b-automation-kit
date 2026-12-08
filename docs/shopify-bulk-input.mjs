@@ -67,13 +67,43 @@ function readShopifyRows(csv) {
 }
 
 /**
+ * Index an exported Bulk Media dataset by its original image URLs.
+ * @param {unknown} dataset Parsed run dataset JSON.
+ * @returns {Map<string, object>} Run records keyed by URL, preferring downloaded records.
+ * @throws {Error} If the input is not a Bulk Media dataset array.
+ */
+function indexArchiveDataset(dataset) {
+  if (!Array.isArray(dataset) || dataset.some(row => typeof row?.sourceUrl !== 'string' || typeof row?.status !== 'string')) {
+    throw new Error('Use the JSON array exported from the Bulk Media run dataset.');
+  }
+  const byUrl = new Map();
+  for (const record of dataset) {
+    if (record.status === 'downloaded' || !byUrl.has(record.sourceUrl)) byUrl.set(record.sourceUrl, record);
+  }
+  return byUrl;
+}
+
+/**
+ * Find an image's ZIP entry, following the original URL for a duplicate.
+ * @param {Map<string, object>} byUrl Run records keyed by source URL.
+ * @param {string} sourceUrl Image URL from the CSV.
+ * @returns {string} ZIP path, or an empty string when the run did not deliver this image.
+ */
+function archiveEntryForUrl(byUrl, sourceUrl) {
+  const record = byUrl.get(sourceUrl);
+  const file = record?.status === 'deduplicated' ? byUrl.get(record.duplicateOfUrl) : record;
+  return file?.status === 'downloaded' && typeof file.zipEntryPath === 'string' ? file.zipEntryPath : '';
+}
+
+/**
  * Build input for one Bulk Media run from current and legacy Shopify image columns.
  * @param {string} csv CSV text with its header row.
  * @param {number|null} [batchLimit=null] Limit on unique image URLs selected in export order, or null for the whole catalog.
- * @returns {{input: object, count: number, deferred: number, duplicates: number, invalid: number}} Actor input and URL counts.
- * @throws {Error} If the export has no usable image URLs, or the selected batch size is outside the Actor's limit.
+ * @param {unknown} [previousDataset=null] Optional parsed dataset from a previous run whose ZIP the user has kept.
+ * @returns {{input: object|null, count: number, deferred: number, completed: number, duplicates: number, invalid: number}} Actor input and URL counts. Input is null when all images already have a ZIP entry.
+ * @throws {Error} If the CSV or dataset is invalid, the datasets do not share an image URL, or the batch exceeds the Actor's limit.
  */
-export function prepareShopifyBulkInput(csv, batchLimit = null) {
+export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset = null) {
   if (batchLimit !== null && (!Number.isInteger(batchLimit) || batchLimit < 1 || batchLimit > MAX_FILES)) {
     throw new Error('Choose a batch size from 1 to 50,000 image URLs.');
   }
@@ -100,13 +130,19 @@ export function prepareShopifyBulkInput(csv, batchLimit = null) {
     }
   }
   if (!urls.size) throw new Error('No HTTP or HTTPS image URLs found in the supported columns.');
-  if (batchLimit === null && urls.size > MAX_FILES) {
+  const previous = previousDataset === null ? new Map() : indexArchiveDataset(previousDataset);
+  const catalog = [...urls];
+  if (previousDataset !== null && !catalog.some(url => previous.has(url))) {
+    throw new Error('The previous run export has no image URLs from this catalog. Choose the Output JSON for this catalog.');
+  }
+  const remaining = catalog.filter(url => !archiveEntryForUrl(previous, url));
+  if (batchLimit === null && remaining.length > MAX_FILES) {
     throw new Error('Bulk Media accepts up to 50,000 files per run. Choose a smaller batch or split the CSV.');
   }
 
-  const selected = [...urls].slice(0, batchLimit ?? urls.size);
+  const selected = remaining.slice(0, batchLimit ?? remaining.length);
   return {
-    input: {
+    input: selected.length ? {
       urlsText: selected.join('\n'),
       extractFromWebpages: false,
       optimizeImages: true,
@@ -115,9 +151,10 @@ export function prepareShopifyBulkInput(csv, batchLimit = null) {
       createZipArchive: true,
       storeInKvs: true,
       maxFiles: selected.length,
-    },
+    } : null,
     count: selected.length,
-    deferred: urls.size - selected.length,
+    deferred: remaining.length - selected.length,
+    completed: catalog.length - remaining.length,
     duplicates,
     invalid,
   };
@@ -142,17 +179,10 @@ function quoteArchiveMapCell(value) {
  */
 export function buildShopifyArchiveMap(csv, dataset) {
   const { headers, rows, columns } = readShopifyRows(csv);
-  if (!Array.isArray(dataset) || dataset.some(row => typeof row?.sourceUrl !== 'string' || typeof row?.status !== 'string')) {
-    throw new Error('Use the JSON array exported from the Bulk Media run dataset.');
-  }
+  const byUrl = indexArchiveDataset(dataset);
   const handle = headers.findIndex(key => key === 'url handle' || key === 'handle');
   const sku = headers.findIndex(key => key === 'sku' || key === 'variant sku');
   if (handle === -1 && sku === -1) throw new Error('Include a Shopify handle or SKU column in your original CSV.');
-
-  const byUrl = new Map();
-  for (const record of dataset) {
-    if (record.status === 'downloaded' || !byUrl.has(record.sourceUrl)) byUrl.set(record.sourceUrl, record);
-  }
 
   const output = [['Handle', 'SKU', 'Image column', 'Source URL', 'ZIP entry', 'Status']];
   let matched = 0;
@@ -162,8 +192,7 @@ export function buildShopifyArchiveMap(csv, dataset) {
       const sourceUrl = (row[column] ?? '').trim();
       if (!sourceUrl) continue;
       const record = byUrl.get(sourceUrl);
-      const file = record?.status === 'deduplicated' ? byUrl.get(record.duplicateOfUrl) : record;
-      const zipEntry = file?.status === 'downloaded' && typeof file.zipEntryPath === 'string' ? file.zipEntryPath : '';
+      const zipEntry = archiveEntryForUrl(byUrl, sourceUrl);
       if (zipEntry) matched++;
       else unmatched++;
       output.push([row[handle] ?? '', row[sku] ?? '', headers[column], sourceUrl, zipEntry, record?.status ?? 'not_in_dataset']);
@@ -220,21 +249,33 @@ export function setupShopifyBulkInput(page) {
     const started = generation;
     try {
       let csv;
+      let previousDataset = null;
       if (event.currentTarget === sample) {
         status.textContent = 'Loading the public sample CSV…';
         const response = await fetch(sampleFile.href, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
         if (!response.ok) throw new Error('Could not load the public sample. Open View the sample CSV and paste its contents.');
         csv = await response.text();
       } else {
+        const previousFile = form.elements.previousDataset.files[0];
         csv = await readSource();
+        if (previousFile) {
+          previousDataset = JSON.parse(await previousFile.text());
+          if (!Array.isArray(previousDataset)) throw new Error('Choose the previous run’s Output JSON array.');
+        }
       }
       if (generation !== started) return;
       const limit = form.elements.batchSize.value;
-      const prepared = prepareShopifyBulkInput(csv, limit === '' ? null : Number(limit));
+      const prepared = prepareShopifyBulkInput(csv, limit === '' ? null : Number(limit), previousDataset);
+      if (!prepared.input) {
+        status.textContent = `The previous ZIP covers all ${prepared.completed.toLocaleString('en-US')} unique images in this catalog.`;
+        return;
+      }
       count = prepared.count;
       output.value = JSON.stringify(prepared.input, null, 2);
       const deferred = prepared.deferred ? ` ${prepared.deferred.toLocaleString('en-US')} other unique URLs are outside this batch.` : '';
-      status.textContent = `${count.toLocaleString('en-US')} unique image URLs in this batch.${deferred} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.`;
+      const completed = previousDataset ? ` Skipped ${prepared.completed.toLocaleString('en-US')} unique images covered by the previous ZIP.` : '';
+      const imageLabel = count === 1 ? 'unique image URL' : 'unique image URLs';
+      status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.`;
       result.hidden = false;
     } catch (error) {
       if (generation === started) status.textContent = error instanceof Error ? error.message : 'Could not read the CSV.';

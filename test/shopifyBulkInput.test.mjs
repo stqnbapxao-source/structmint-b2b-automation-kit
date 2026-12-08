@@ -37,6 +37,36 @@ test('selects the first distinct image URLs for a trial without including other 
   assert.throws(() => prepareShopifyBulkInput(csv, 0), /batch size/);
 });
 
+test('prepares the remaining batch without ZIP-covered images and retains failures', () => {
+  const urls = Array.from({ length: 6 }, (_, index) => `https://cdn.shopify.com/image-${index + 1}.jpg`);
+  const csv = `Image Src\n${urls.join('\n')}\n`;
+  const prior = [
+    { sourceUrl: urls[0], status: 'downloaded', zipEntryPath: 'image-1.webp' },
+    { sourceUrl: urls[1], status: 'deduplicated', duplicateOfUrl: urls[0] },
+    { sourceUrl: urls[2], status: 'failed' },
+    { sourceUrl: urls[3], status: 'downloaded', zipEntryPath: null },
+    { sourceUrl: urls[4], status: 'deduplicated', duplicateOfUrl: urls[3] },
+  ];
+  const prepared = prepareShopifyBulkInput(csv, 3, prior);
+  assert.equal(prepared.completed, 2);
+  assert.equal(prepared.count, 3);
+  assert.equal(prepared.deferred, 1);
+  assert.equal(prepared.input.maxFiles, 3);
+  assert.deepEqual(prepared.input.urlsText.split('\n'), urls.slice(2, 5));
+});
+
+test('suppresses a redundant Actor input when the previous ZIP covers the catalog', () => {
+  const sample = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8');
+  const dataset = JSON.parse(readFileSync(new URL('../docs/sample-outputs/catalog-webp-dataset.json', import.meta.url), 'utf8'));
+  const prepared = prepareShopifyBulkInput(sample, null, dataset);
+  assert.equal(prepared.completed, 2);
+  assert.equal(prepared.count, 0);
+  assert.equal(prepared.deferred, 0);
+  assert.equal(prepared.input, null);
+  assert.throws(() => prepareShopifyBulkInput(sample, null, [{ sourceUrl: 'https://example.com/other.jpg', status: 'failed' }]), /no image URLs from this catalog/);
+  assert.throws(() => prepareShopifyBulkInput(sample, null, {}), /JSON array/);
+});
+
 test('reads Shopify product and variant image columns with quoted, multiline and BOM fields', () => {
   const first = 'https://cdn.shopify.com/image.png?token=A%2FZ&crop=left,right';
   const variant = 'https://cdn.shopify.com/variant.png?width=1200';
