@@ -167,6 +167,8 @@ The hosted gateway returns `runId`, `status`, and `runUrl` after starting an Act
 
 Direct Apify-hosted MCP alternative (requires `APIFY_TOKEN` upfront on handshake): `https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pdf-image-ocr-text-extractor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/google-sheets-dataset-sync,structmint/dataset-lead-dedupe-normalizer,structmint/ai-image-upscaler-2x-4x-batch,structmint/pagespeed-lighthouse-cwv-auditor`
 
+Using Dify for long audio? [Recover the transcript from an existing Apify run](./workflows/dify/recover-audio-transcript.md).
+
 ### Option B — One-Command Zero-Dependency `npx` (Claude Desktop, Cursor & VS Code)
 
 Inspect all eight tools with the prebuilt GitHub package. Tool discovery needs no Apify token.
