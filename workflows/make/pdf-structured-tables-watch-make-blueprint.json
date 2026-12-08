@@ -22,7 +22,7 @@
         "bodyType": "raw",
         "parseResponse": true,
         "contentType": "application/json",
-        "data": "{\"pdfUrls\":[\"https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf\"],\"watchMode\":true,\"onlyChanged\":true,\"watchStateKey\":\"public-cloud-fee-schedule\",\"storeCellValuesForDiff\":true,\"tableStrategy\":\"auto\",\"includeMarkdown\":false,\"includeRagChunks\":false}"
+        "data": "{\"pdfUrls\":[\"https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf\"],\"watchMode\":true,\"onlyChanged\":true,\"watchStateKey\":\"public-cloud-fee-schedule\",\"storeCellValuesForDiff\":false,\"tableStrategy\":\"auto\",\"includeMarkdown\":false,\"includeRagChunks\":false}"
       },
       "metadata": {
         "designer": { "x": 0, "y": 0 }

@@ -5,6 +5,8 @@ import { runInNewContext } from 'node:vm';
 
 const path = new URL('../workflows/n8n/09-pdf-structured-tables-change-watch.json', import.meta.url);
 const workflow = JSON.parse(readFileSync(path, 'utf8'));
+const makePath = new URL('../workflows/make/pdf-structured-tables-watch-make-blueprint.json', import.meta.url);
+const makeBlueprint = JSON.parse(readFileSync(makePath, 'utf8'));
 const requestNode = workflow.nodes.find(node => node.id === 'apify-pdf-tables-watch');
 const digestNode = workflow.nodes.find(node => node.id === 'format-pdf-change-digest');
 
@@ -63,6 +65,18 @@ test('exports an inactive workflow that authenticates with a user-selected Heade
   assert.equal(requestNode.retryOnFail, false);
 });
 
+test('both imports store hashes by default and n8n requires explicit opt-in for literal values', () => {
+  const config = workflow.nodes.find(node => node.id === 'set-watch-config');
+  const setting = config.parameters.assignments.assignments.find(assignment => assignment.name === 'storeCellValuesForDiff');
+  const sample = { pdfUrl: 'https://example.com/current.pdf', previousPdfUrl: 'https://example.com/previous.pdf' };
+  assert.equal(setting.value, false);
+  assert.equal(setting.type, 'boolean');
+  assert.equal(prepareWatchInput(sample).storeCellValuesForDiff, false);
+  assert.equal(prepareWatchInput({ ...sample, storeCellValuesForDiff: 'false' }).storeCellValuesForDiff, false);
+  assert.equal(prepareWatchInput({ ...sample, storeCellValuesForDiff: true }).storeCellValuesForDiff, true);
+  assert.equal(JSON.parse(makeBlueprint.flow[0].mapper.data).storeCellValuesForDiff, false);
+});
+
 test('filters baselines, byte-only changes, incomplete extractions and gated diffs', () => {
   const comparable = { hasPreviousBaseline: true, diffGated: false, tablesChanged: 1 };
   const records = [
@@ -82,10 +96,15 @@ test('preserves all report changes and links each digest to its source item', ()
     { ...doc, documentId: 'removed-table', reportDiff: { hasPreviousBaseline: true, tablesRemoved: 1 } },
     { watchStatus: 'NEW' },
     { ...doc, documentId: 'new-fee', reportDiff: { hasPreviousBaseline: true, cellChanges: [{ tableIndex: 0, pageNumber: 2, rowKey: '001', column: 'Fee', previousValue: '10.00', currentValue: '12.00' }] } },
+    { ...doc, documentId: 'hash-only', reportDiff: { hasPreviousBaseline: true, baselineMode: 'hash_only', tablesChanged: 1, cellChanges: [{ tableIndex: 0, pageNumber: 2, rowKey: 'hash-row', column: 'hash-column', previousValue: 'hash-before', currentValue: 'hash-after' }] } },
   ]);
-  assert.equal(results.length, 2);
+  assert.equal(results.length, 3);
   assert.equal(results[0].pairedItem.item, 0);
   assert.equal(results[1].pairedItem.item, 2);
   assert.match(results[0].json.summaryMarkdown, /removed 1/);
   assert.match(results[1].json.summaryMarkdown, /\[001 \/ Fee\]: 10\.00 -> 12\.00/);
+  assert.match(results[2].json.summaryMarkdown, /changed 1/);
+  assert.match(results[2].json.summaryMarkdown, /stores hashes/);
+  assert.doesNotMatch(results[2].json.summaryMarkdown, /hash-before|hash-after/);
+  assert.equal(results[2].json.reportDiff.cellChanges.length, 1);
 });
