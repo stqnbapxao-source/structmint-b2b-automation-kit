@@ -53,6 +53,12 @@ Use the [three-row sample CSV](./samples/catalog-product-images.csv) to test a c
 
 For a recurring catalog, save the Dataset Merger input as a task. In that task's **Integrations**, add Bulk Media and set **Start when** to **Run succeeded**. Set `sourceDatasetId` to `{{resource.defaultDatasetId}}`, keep `urlFieldPaths` set to your image column header, and set the file limit and maximum charge for the real batch. Finish the manual test before enabling a recurring source. Use one downstream trigger for the catalog. See the [Apify integration guide](https://docs.apify.com/integrations/actors).
 
+#### Shopify product images from CSV
+
+In a Shopify product export, look for `URL handle` and `Product image URL`. Older exports can use `Handle` and `Image Src`. Extra images can have their own rows with the same handle and a blank SKU. Use the handle and image URL headers together as your Dedupe keys, then set **Dataset URL Field Paths** in Bulk Media to the exact image URL header from your export. This keeps each distinct photo in the merged dataset, even when the SKU is blank. Shopify lists the column names and explains how image rows are laid out. [Shopify CSV guide](https://help.shopify.com/en/manual/products/import-export/using-csv)
+
+When you only need the image files, copy the image URL column, omit the header and empty cells, and paste one public URL per line into Bulk Media. Choose WebP and ZIP, then set your file limit and review the maximum run charge. [Open Bulk Media input](https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL)
+
 ---
 
 ## Store availability — Flagship Media, Audio, Document & B2B Automation Actors
