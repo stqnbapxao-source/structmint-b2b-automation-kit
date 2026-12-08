@@ -1,9 +1,15 @@
 {
   "mcpServers": {
     "structmint-live-suite": {
-      "url": "https://mcp.apify.com?actors=structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/remote-jobs-watch-aggregator,structmint/lever-jobs-hiring-velocity-extractor,structmint/ashby-jobs-compensation-tiers-extractor,structmint/greenhouse-jobs-department-signals-api,structmint/shopify-app-store-delta-tracker,structmint/sec-edgar-corporate-form-d-extractor,structmint/corporate-entity-graph-lookup,structmint/b2b-email-dns-deliverability-verifier,structmint/dataset-lead-dedupe-normalizer,structmint/structured-document-invoice-extractor,structmint/phone-e164-region-validator,structmint/rss-podcast-appstore-feed-json",
-      "headers": {
-        "Authorization": "Bearer YOUR_APIFY_TOKEN"
+      "command": "npx",
+      "args": [
+        "-y",
+        "@apify/actors-mcp-server@0.23.5",
+        "--tools",
+        "structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/remote-jobs-watch-aggregator,structmint/lever-jobs-hiring-velocity-extractor,structmint/ashby-jobs-compensation-tiers-extractor,structmint/greenhouse-jobs-department-signals-api,structmint/shopify-app-store-delta-tracker,structmint/sec-edgar-corporate-form-d-extractor,structmint/corporate-entity-graph-lookup,structmint/b2b-email-dns-deliverability-verifier,structmint/dataset-lead-dedupe-normalizer,structmint/structured-document-invoice-extractor,structmint/phone-e164-region-validator,structmint/rss-podcast-appstore-feed-json"
+      ],
+      "env": {
+        "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
       }
     }
   }

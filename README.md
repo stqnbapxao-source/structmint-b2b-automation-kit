@@ -165,7 +165,15 @@ bearer_token_env_var = "APIFY_TOKEN"
 
 The hosted gateway returns `runId`, `status`, and `runUrl` after starting an Actor. For short runs, the same reply can include the dataset rows. For a long podcast or a result that is still being prepared, keep that run ID and check `runUrl` in Apify Console. Once the run succeeds, use `datasetItemsUrl` with your Apify token for JSON rows, or open the run's Key-value store for output files such as ZIP and Excel. After a request timeout, check recent runs before starting the same work again.
 
-Direct Apify-hosted MCP alternative (requires `APIFY_TOKEN` upfront on handshake): `https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pdf-image-ocr-text-extractor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/google-sheets-dataset-sync,structmint/dataset-lead-dedupe-normalizer,structmint/ai-image-upscaler-2x-4x-batch,structmint/pagespeed-lighthouse-cwv-auditor`
+#### Apify OAuth sign-in
+
+To sign in directly with Apify, add this URL as a remote HTTP MCP server. The browser sign-in authorizes the connection on Apify. Copying the URL does not start an Actor or require pasting an API token. Actor runs use the selected Apify account and the Actor's pricing.
+
+```text
+https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pdf-image-ocr-text-extractor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/google-sheets-dataset-sync,structmint/dataset-lead-dedupe-normalizer,structmint/ai-image-upscaler-2x-4x-batch,structmint/pagespeed-lighthouse-cwv-auditor
+```
+
+See [Apify's remote client setup](https://docs.apify.com/mcp#streamable-http-with-oauth-recommended) and the [ready-to-copy presets below](#quickstart-1--split-live-mcp-configs-zero-404-errors). The Apify-hosted connection supplies its own tools for checking a run and reading stored outputs.
 
 Using Dify for long audio? [Recover the transcript from an existing Apify run](./workflows/dify/recover-audio-transcript.md).
 
@@ -235,11 +243,12 @@ Then configure your MCP client:
 
 ## Quickstart 1 — Split Live MCP Configs (Zero 404 Errors)
 
-Choose the MCP preset matching your workflow and replace `YOUR_APIFY_TOKEN`:
+Choose a remote HTTP preset and sign in to Apify when your client prompts you. If your client only supports local servers in its JSON configuration, use the Claude Desktop stdio option below.
 
 - [`mcp/mcp_media_audio_pdf_kit.json`](./mcp/mcp_media_audio_pdf_kit.json) — **Recommended (Media, Audio & Document AI Kit)**: `audio-podcast-transcriber`, `bulk-file-media-downloader`, and `pdf-structured-tables-watch`.
 - [`mcp/cursor_mcp_b2b_core.json`](./mcp/cursor_mcp_b2b_core.json) — **Minimal B2B Core**: the 7 live flagship Remote Jobs Watch & B2B Actors.
-- [`mcp/cursor_mcp.json`](./mcp/cursor_mcp.json) & [`mcp/claude_desktop_config.json`](./mcp/claude_desktop_config.json) — All **15 live public Actors** (excludes held Wave-3 tools so MCP clients never hit `404`).
+- [`mcp/cursor_mcp.json`](./mcp/cursor_mcp.json) — Remote OAuth preset with **15 public Actors**.
+- [`mcp/claude_desktop_config.json`](./mcp/claude_desktop_config.json) — Local stdio preset with the same 15 Actors. Set `APIFY_TOKEN` in your private Desktop config. To use browser sign-in instead, add the remote URL as a connector in Claude.
 - [`mcp/mcp_remote_jobs_addon.json`](./mcp/mcp_remote_jobs_addon.json) & [`mcp/mcp_entity_graph_addon.json`](./mcp/mcp_entity_graph_addon.json) — Standalone single-Actor configs for `remote-jobs-watch-aggregator` and `corporate-entity-graph-lookup` (both **Live**).
 
 ---

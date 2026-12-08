@@ -570,7 +570,8 @@
       <p class="lead" style="font-size:14px; margin-bottom:10px;">Install as an Agent Skill (<code>npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit</code>), add in Claude Code (<code>/plugin marketplace add stqnbapxao-source/structmint-b2b-automation-kit</code>), list the stdio tools (<code>npx -y https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz --list</code>), or connect straight to our zero-auth-discovery Streamable HTTP endpoint:</p>
       <div class="cta-row" style="margin-bottom:12px;">
         <button type="button" id="mcp-probe-btn" class="btn primary" style="cursor:pointer;">Test Live MCP Endpoint (0 Tokens)</button>
-        <button type="button" id="mcp-copy-btn" class="btn" style="cursor:pointer;">Copy MCP JSON Config</button>
+        <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-sign-in">Connect with Apify OAuth</a>
+        <button type="button" id="mcp-copy-btn" class="btn" style="cursor:pointer;">Copy StructMint gateway config</button>
       </div>
       <div id="mcp-probe-out" style="display:none; margin-bottom:12px; padding:12px 14px; border-radius:8px; border:1px solid var(--border); background:var(--surface); font-size:13px;"></div>
       <pre><code id="mcp-json-code">{
@@ -593,7 +594,7 @@
             copyBtn.addEventListener("click", function () {
               navigator.clipboard.writeText(codeEl.textContent).then(function () {
                 copyBtn.textContent = "Copied MCP JSON!";
-                setTimeout(function () { copyBtn.textContent = "Copy MCP JSON Config"; }, 2000);
+                setTimeout(function () { copyBtn.textContent = "Copy StructMint gateway config"; }, 2000);
               });
             });
           }

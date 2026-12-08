@@ -1,10 +1,8 @@
 {
   "mcpServers": {
     "structmint-remote-jobs-watch": {
-      "url": "https://mcp.apify.com?actors=structmint/remote-jobs-watch-aggregator",
-      "headers": {
-        "Authorization": "Bearer YOUR_APIFY_TOKEN"
-      }
+      "type": "http",
+      "url": "https://mcp.apify.com?tools=structmint/remote-jobs-watch-aggregator"
     }
   }
 }

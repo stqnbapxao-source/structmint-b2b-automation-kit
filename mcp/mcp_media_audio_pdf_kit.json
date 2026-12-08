@@ -1,10 +1,8 @@
 {
   "mcpServers": {
     "structmint-media-doc-kit": {
-      "url": "https://mcp.apify.com?actors=structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch",
-      "headers": {
-        "Authorization": "Bearer YOUR_APIFY_TOKEN"
-      }
+      "type": "http",
+      "url": "https://mcp.apify.com?tools=structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch"
     }
   }
 }

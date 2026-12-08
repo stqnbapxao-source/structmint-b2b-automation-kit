@@ -1,10 +1,8 @@
 {
   "mcpServers": {
     "structmint-entity-graph-lookup": {
-      "url": "https://mcp.apify.com?actors=structmint/corporate-entity-graph-lookup",
-      "headers": {
-        "Authorization": "Bearer YOUR_APIFY_TOKEN"
-      }
+      "type": "http",
+      "url": "https://mcp.apify.com?tools=structmint/corporate-entity-graph-lookup"
     }
   }
 }
