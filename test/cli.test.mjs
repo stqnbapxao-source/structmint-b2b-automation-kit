@@ -71,3 +71,18 @@ test("Compiled binary runs --mcp-config cleanly via child process", () => {
 		"https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz",
 	]);
 });
+
+test("CLI sends structured Bulk Media Actor URLs while keeping the caller's existing list format", async () => {
+	const payloads = [];
+	const cli = new StructMintCli({
+		env: { APIFY_TOKEN: "local-fixture" },
+		fetchImpl: async (_url, init) => {
+			payloads.push(JSON.parse(init.body));
+			return Response.json([]);
+		},
+	});
+	const url = "https://example.com/still.webp";
+	const result = await cli.executeToolCall("structmint_bulk_media_download", { urls: [url], maxTotalChargeUsd: 0.01 });
+	assert.equal(result.isError, undefined);
+	assert.deepEqual(payloads, [{ urls: [{ url }], maxTotalChargeUsd: 0.01 }]);
+});

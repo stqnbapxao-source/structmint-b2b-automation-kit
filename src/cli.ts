@@ -205,6 +205,9 @@ export class StructMintCli {
 				inputPayload[k] = v;
 			}
 		}
+		if (spec.actorSlug === "bulk-file-media-downloader" && Array.isArray(inputPayload.urls)) {
+			inputPayload.urls = inputPayload.urls.map((entry) => typeof entry === "string" ? { url: entry } : entry);
+		}
 		inputPayload.maxTotalChargeUsd = spendCap;
 
 		const actorRef = encodeURIComponent(`structmint~${spec.actorSlug}`);

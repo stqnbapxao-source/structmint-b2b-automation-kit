@@ -392,6 +392,17 @@ test("StructMintToolRegistry validates inputs and rejects malformed payloads acr
 	assert.equal(cwvCall.actorInput.maxTotalChargeUsd, 0.25);
 });
 
+test("Bulk Media maps the validated MCP URL list to the Actor's object array", () => {
+	const url = "https://example.com/still.webp";
+	const registry = new StructMintToolRegistry();
+	const { actorInput, maxTotalChargeUsd } = registry.validateAndPrepareCall("structmint_bulk_media_download", {
+		urls: [url],
+		maxTotalChargeUsd: 0.01,
+	});
+	assert.deepEqual(actorInput.urls, [{ url }]);
+	assert.equal(maxTotalChargeUsd, 0.01);
+});
+
 test("ApifyActorRunner constructs exact Apify REST v2 URLs and passes Bearer auth (mocked fetch)", async () => {
 	const recordedRequests: Array<{
 		url: string;

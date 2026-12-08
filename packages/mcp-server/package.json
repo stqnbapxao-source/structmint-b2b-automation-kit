@@ -1,6 +1,6 @@
 {
   "name": "@structmint/mcp-server",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "MIT open-source stdio MCP server bridging Claude Desktop, Cursor, VS Code, and Glama MCP Inspector to all 8 flagship StructMint Apify automation Actors (Bulk Media, Dataset Dedupe/Excel, Whisper Audio/Podcast, PDF Tables & Diff, Google Sheets Sync, PDF/Image OCR, AI Image Upscaler 2x/4x, PageSpeed Lighthouse CWV Auditor) with built-in maxTotalChargeUsd spend guards.",
   "license": "MIT",
   "type": "module",

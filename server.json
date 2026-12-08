@@ -3,7 +3,7 @@
   "name": "io.github.stqnbapxao-source/structmint-media-pdf-mcp",
   "title": "StructMint Automation MCP (PDF, OCR, Audio, Media, Sheets & CWV)",
   "description": "PDF tables & OCR, Whisper audio, bulk media, AI upscaler, PageSpeed CWV, dedupe & Sheets via Apify.",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "websiteUrl": "https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/",
   "repository": {
     "url": "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit",
@@ -33,7 +33,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.1",
+      "identifier": "ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.2",
       "transport": {
         "type": "stdio"
       },

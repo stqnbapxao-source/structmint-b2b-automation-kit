@@ -427,12 +427,12 @@ export class StructMintToolRegistry {
 				defaultMaxTotalChargeUsd: 0.25,
 				defaultTimeoutMs: 180_000,
 				description:
-					"Bulk download images, PDFs, and media files from URLs or an Apify Dataset with optional sharp WebP/AVIF optimization, SHA-256 deduplication/Watch Mode, streaming ARCHIVE.zip creation, and direct AWS S3 or Cloudflare R2 upload (Actor: structmint/bulk-file-media-downloader). Transparent PPE pricing: $0.00005 start + $0.0014-$0.0018/file + $0.0012-$0.0015/WebP + $0.004-$0.005/10 MiB S3/R2 (~$0.33 / 100 WebP images; $0 on failed or SHA-256 unchanged files). Default spend guard: maxTotalChargeUsd=0.25.",
+					"Download images, PDFs, and media from URLs or an Apify Dataset. Convert images to WebP or AVIF, skip previously seen files with Watch Mode, and deliver a ZIP or upload to S3 or R2 with structmint/bulk-file-media-downloader. Actor start, downloads, conversion, storage, and uploads have separate charges. The default run cap is $0.25.",
 				annotations: {
 					title: "StructMint Bulk Media Downloader (WebP/AVIF, ZIP, S3/R2)",
 					readOnlyHint: false,
 					destructiveHint: false,
-					idempotentHint: true,
+					idempotentHint: false,
 					openWorldHint: true,
 				},
 				inputSchema: {
@@ -475,7 +475,7 @@ export class StructMintToolRegistry {
 						optimizeImages: {
 							type: "boolean",
 							description:
-								"Convert/resize raster images using sharp (default: true).",
+								"Enable raster image conversion and resizing.",
 						},
 						imageFormat: {
 							type: "string",
@@ -548,7 +548,7 @@ export class StructMintToolRegistry {
 						},
 						onlyNew: {
 							type: "boolean",
-							description: "Skip files already seen in Watch Mode ($0 charge on skipped files).",
+							description: "Skip previously seen files in Watch Mode. A launch can still incur an Actor start fee.",
 						},
 						watchStateKey: {
 							type: "string",
@@ -578,7 +578,7 @@ export class StructMintToolRegistry {
 					);
 					const payload = buildActorPayload(toolName, rawArgs, new Set());
 					if (payload.urls !== undefined) {
-						payload.urls = validateHttpUrlArray(toolName, "urls", payload.urls);
+						payload.urls = validateHttpUrlArray(toolName, "urls", payload.urls).map((url) => ({ url }));
 					}
 					if (
 						payload.sourceDatasetUrl !== undefined &&
