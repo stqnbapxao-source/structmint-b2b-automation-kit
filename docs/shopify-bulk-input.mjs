@@ -116,6 +116,8 @@ export function setupShopifyBulkInput(page) {
   const status = page.querySelector('#shopify-csv-status');
   const copy = page.querySelector('#shopify-csv-copy');
   const estimate = page.querySelector('#shopify-csv-estimate');
+  const sample = page.querySelector('#shopify-csv-sample');
+  const sampleFile = page.querySelector('#shopify-csv-sample-file');
   let generation = 0;
   let count = 0;
 
@@ -129,8 +131,8 @@ export function setupShopifyBulkInput(page) {
   }
 
   /**
-   * Read a selected file locally or parse the text pasted into the form.
-   * @param {SubmitEvent} event Form submission event.
+   * Build the preview from the selected local input or from the public sample.
+   * @param {SubmitEvent|MouseEvent} event The form submit or sample button click.
    * @returns {Promise<void>} Settles after updating the preview or error message.
    */
   async function prepare(event) {
@@ -139,7 +141,15 @@ export function setupShopifyBulkInput(page) {
     const started = generation;
     try {
       const file = form.elements.productCsv.files[0];
-      const csv = file ? await file.text() : form.elements.pastedCsv.value;
+      let csv;
+      if (event.currentTarget === sample) {
+        status.textContent = 'Loading the public sample CSV…';
+        const response = await fetch(sampleFile.href, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
+        if (!response.ok) throw new Error('Could not load the public sample. Open View the sample CSV and paste its contents.');
+        csv = await response.text();
+      } else {
+        csv = file ? await file.text() : form.elements.pastedCsv.value;
+      }
       if (generation !== started) return;
       const prepared = prepareShopifyBulkInput(csv);
       count = prepared.count;
@@ -169,12 +179,13 @@ export function setupShopifyBulkInput(page) {
     calculator.elements.downloaded.value = String(count);
     calculator.elements.optimized.value = String(count);
     calculator.dispatchEvent(new Event('input', { bubbles: true }));
-    status.textContent = 'File counts added to the estimate. Enter your expected output size to include storage.';
+    status.textContent = 'File counts added to the estimate. Check the storage and upload sizes for your batch.';
     page.querySelector('#bulk-media-cost-title').scrollIntoView();
   }
 
   form.addEventListener('input', clearOutput);
   form.addEventListener('submit', prepare);
+  sample.addEventListener('click', prepare);
   copy.addEventListener('click', copyInput);
   estimate.addEventListener('click', applyCounts);
   form.hidden = false;

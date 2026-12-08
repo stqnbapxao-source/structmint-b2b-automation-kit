@@ -360,6 +360,7 @@
       <div class="shopify-csv-panel" id="shopify-csv">
         <h3>Shopify CSV to WebP ZIP</h3>
         <p>Prepare Bulk Media input from the product and variant image columns. Your CSV stays in this browser.</p>
+        <p>The three-row sample produces two WebP images in one ZIP. Estimated Free-tier Actor charge at 1 GB with Apify storage is <strong>$0.00915</strong>. <a href="./sample-outputs/catalog-webp-preview.zip" download>Download the sample ZIP</a>.</p>
         <form id="shopify-csv-form" hidden>
           <label for="shopify-csv-file">Choose a Shopify CSV file</label>
           <input id="shopify-csv-file" name="productCsv" type="file" accept=".csv,text/csv">
@@ -367,7 +368,8 @@
           <textarea id="shopify-csv-pasted" name="pastedCsv" rows="4" spellcheck="false"></textarea>
           <div class="cta-row">
             <button type="submit" class="btn primary">Prepare Bulk Media input</button>
-            <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/catalog-product-images.csv">Get the sample CSV</a>
+            <button id="shopify-csv-sample" type="button" class="btn">Try the sample CSV</button>
+            <a id="shopify-csv-sample-file" href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/catalog-product-images.csv">View the sample CSV</a>
           </div>
         </form>
         <p id="shopify-csv-status" role="status"></p>
