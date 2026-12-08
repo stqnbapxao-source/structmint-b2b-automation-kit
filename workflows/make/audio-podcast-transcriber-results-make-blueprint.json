@@ -1,0 +1,329 @@
+{
+  "name": "StructMint Podcast Transcriber (Read an Existing Run)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "util:SetVariables",
+      "version": 1,
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "PASTE_APIFY_RUN_ID"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Enter the existing Apify run ID"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{1.runId}}?waitForFinish=0",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 310,
+          "y": 0,
+          "name": "Check Audio run status"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:SetVariables",
+      "version": 1,
+      "filter": {
+        "name": "Response matches the requested Audio run",
+        "conditions": [
+          [
+            {
+              "a": "{{2.data.data.id}}",
+              "b": "{{1.runId}}",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{2.data.data.actId}}",
+              "b": "Dc3moxoOnHkdwRRAI",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "{{2.data.data.id}}"
+          },
+          {
+            "name": "runStatus",
+            "value": "{{2.data.data.status}}"
+          },
+          {
+            "name": "runUrl",
+            "value": "https://console.apify.com/view/runs/{{2.data.data.id}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 620,
+          "y": 0,
+          "name": "Keep Audio run receipt"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "filter": {
+        "name": "Audio run is terminal",
+        "conditions": [
+          [
+            {
+              "a": "{{3.runStatus}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            }
+          ],
+          [
+            {
+              "a": "{{3.runStatus}}",
+              "b": "FAILED",
+              "o": "text:equal"
+            }
+          ],
+          [
+            {
+              "a": "{{3.runStatus}}",
+              "b": "TIMED-OUT",
+              "o": "text:equal"
+            }
+          ],
+          [
+            {
+              "a": "{{3.runStatus}}",
+              "b": "ABORTED",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{3.runId}}/key-value-store/records/OUTPUT",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 930,
+          "y": 0,
+          "name": "Read Audio OUTPUT"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "filter": {
+        "name": "Successful run has a transcribed episode",
+        "conditions": [
+          [
+            {
+              "a": "{{3.runStatus}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{4.data.status}}",
+              "b": "SUCCEEDED",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{4.data.itemsTranscribed}}",
+              "b": "0",
+              "o": "number:greater"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/actor-runs/{{3.runId}}/dataset/items?format=json",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 1240,
+          "y": 0,
+          "name": "Read finished Audio dataset"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "filter": {
+        "name": "Dataset transcripts match the reported count",
+        "conditions": [
+          [
+            {
+              "a": "{{length(map(5.data; \"itemId\"; \"status\"; \"transcribed\"))}}",
+              "b": "{{4.data.itemsTranscribed}}",
+              "o": "number:equal"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "array": "{{5.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1550,
+          "y": 0,
+          "name": "Repeat for each dataset row"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "module": "util:SetVariables",
+      "version": 1,
+      "filter": {
+        "name": "Row is a completed transcript",
+        "conditions": [
+          [
+            {
+              "a": "{{6.status}}",
+              "b": "transcribed",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "{{3.runId}}"
+          },
+          {
+            "name": "runUrl",
+            "value": "{{3.runUrl}}"
+          },
+          {
+            "name": "itemId",
+            "value": "{{6.itemId}}"
+          },
+          {
+            "name": "receiptKey",
+            "value": "{{3.runId}}:{{6.itemId}}"
+          },
+          {
+            "name": "title",
+            "value": "{{6.title}}"
+          },
+          {
+            "name": "episodeGuid",
+            "value": "{{6.episodeGuid}}"
+          },
+          {
+            "name": "sourceUrl",
+            "value": "{{6.sourceUrl}}"
+          },
+          {
+            "name": "text",
+            "value": "{{6.text}}"
+          },
+          {
+            "name": "srt",
+            "value": "{{6.srt}}"
+          },
+          {
+            "name": "vtt",
+            "value": "{{6.vtt}}"
+          },
+          {
+            "name": "markdown",
+            "value": "{{6.markdown}}"
+          },
+          {
+            "name": "srtUrl",
+            "value": "{{6.kvsArtifacts.srtUrl}}"
+          },
+          {
+            "name": "vttUrl",
+            "value": "{{6.kvsArtifacts.vttUrl}}"
+          },
+          {
+            "name": "markdownUrl",
+            "value": "{{6.kvsArtifacts.markdownUrl}}"
+          },
+          {
+            "name": "ragChunks",
+            "value": "{{6.ragChunks}}"
+          },
+          {
+            "name": "chargeLimitReached",
+            "value": "{{4.data.chargeLimitReached}}"
+          },
+          {
+            "name": "itemsFailed",
+            "value": "{{4.data.itemsFailed}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1860,
+          "y": 0,
+          "name": "Keep transcript and caption files"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "sequential": true
+    }
+  }
+}

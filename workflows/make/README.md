@@ -21,7 +21,7 @@ For unattended results, replace the input step in the reader with [Apify → Wat
 
 ## Long podcast transcription
 
-Import the [asynchronous podcast launcher](./audio-podcast-transcriber-async-make-blueprint.json) for full episodes. The launcher returns an Apify run ID immediately. The [short-clip blueprint](./audio-podcast-transcriber-make-blueprint.json) waits for results in the same scenario and is suitable for clips that finish within both platforms' synchronous time limits. Apify's synchronous API times out after 300 seconds.
+Import the [asynchronous podcast launcher](./audio-podcast-transcriber-async-make-blueprint.json) for full episodes. The launcher returns an Apify run ID immediately. Import the [existing-run reader](./audio-podcast-transcriber-results-make-blueprint.json) as a separate, unscheduled scenario to retrieve that episode later. The [short-clip blueprint](./audio-podcast-transcriber-make-blueprint.json) waits for results in the same scenario and is suitable for clips that finish within both platforms' synchronous time limits. Apify's synchronous API times out after 300 seconds.
 
 ### Start the run
 
@@ -30,6 +30,12 @@ Import the [asynchronous podcast launcher](./audio-podcast-transcriber-async-mak
 3. Run once. The first module returns the run metadata and the second exposes `runId`, `runStatus` and `runUrl`. Keep the ID or the URL from Make's execution history. If a launch response is lost, check the Actor's recent runs in Apify Console before retrying the launch.
 
 ### Receive the result
+
+For a manual check or a timed-out client, enter the saved `runId` in the existing-run reader. Configure `Authorization` for its three HTTP modules as above and select **Run once**. **Keep Audio run receipt** records the status and Console link. **Read Audio OUTPUT** shows the completed count, failures and charge-limit flag when that record exists. A run still in progress stops at the receipt. A successful run forwards only transcribed rows, after comparing their count with `itemsTranscribed` in `OUTPUT`. If `OUTPUT` is missing, the HTTP module reports the read error and the receipt remains available. A count mismatch or empty run leaves the summary available for inspection.
+
+**Keep transcript and caption files** returns the text, captions, available file links and RAG chunks. Use `itemId` to update an existing episode, or `receiptKey` for a destination that keeps one record per episode per run. The reader uses three GET requests at most.
+
+For unattended delivery:
 
 1. In a separate scenario, add **Apify → Watch Actor Runs** for `structmint/audio-podcast-transcriber`. For a dedicated saved task, use **Watch Task Runs** to receive only that task's results. Follow the [Apify connection guide](https://docs.apify.com/integrations/make#asynchronous-run-using-the-trigger-module).
 2. Filter finished runs to `SUCCEEDED`, add **Apify → Get Dataset Items**, and map the trigger's **Default dataset ID** to it. Keep rows whose `status` is `transcribed`.
