@@ -121,6 +121,7 @@ test('the native Sheets preview uses only the source dataset and copies a dry-ru
     sheetName: 'Catalog',
     writeMode: 'upsert',
     primaryKeyColumn: 'sku',
+    valueInputOption: 'RAW',
     sourceDatasetId: '{{resource.defaultDatasetId}}',
     dryRun: true,
     maxRows: 2,

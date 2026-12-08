@@ -31,6 +31,7 @@ test('starts one capped task run for a checked private task without copying Goog
   assert.equal(workflow.connections[entry.name].main[0][0].node, config.name);
   assert.equal(workflow.connections[schedule.name].main[0][0].node, config.name);
   assert.equal(config.parameters.assignments.assignments.find(item => item.name === 'dryRun').value, true);
+  assert.equal(config.parameters.assignments.assignments.find(item => item.name === 'valueInputOption').value, 'RAW');
   assert.equal(list.parameters.url, 'https://api.apify.com/v2/actor-tasks?limit=1000');
   assert.deepEqual(workflow.nodes.filter(node => node.parameters.method === 'POST'), [start]);
   assert.equal(start.retryOnFail, false);
@@ -43,7 +44,7 @@ test('starts one capped task run for a checked private task without copying Goog
     items: [{ json: { data: { items: [] } } }, { json: { data: { items: [privateTask] } } }],
   });
   assert.deepEqual(request.actorInput, {
-    operationMode: 'export_service_account', writeMode: 'upsert', primaryKeyColumn: 'sku', dryRun: true,
+    operationMode: 'export_service_account', writeMode: 'upsert', primaryKeyColumn: 'sku', valueInputOption: 'RAW', dryRun: true,
   });
   const expression = start.parameters.url.slice(3, -2);
   const url = new URL(runInNewContext(expression, { $json: request }));
@@ -70,6 +71,12 @@ test('checks the task and key before writing and clears inherited sources for a 
   }
   assert.throws(() => runCode(prepare, { upstream: { ...sampleConfig, primaryKeyColumn: ' ' }, items }), /stable key column/);
   assert.throws(() => runCode(prepare, { upstream: { ...sampleConfig, dryRun: 'false' }, items }), /boolean dryRun/);
+  assert.throws(() => runCode(prepare, { upstream: { ...sampleConfig, valueInputOption: 'AUTO' }, items }), /RAW or USER_ENTERED/);
+  const formulaRequest = runCode(prepare, {
+    upstream: { ...sampleConfig, valueInputOption: 'USER_ENTERED' },
+    items,
+  });
+  assert.equal(formulaRequest.actorInput.valueInputOption, 'USER_ENTERED');
 });
 
 test('retains a matching run receipt or asks for a run-history check before another write', () => {

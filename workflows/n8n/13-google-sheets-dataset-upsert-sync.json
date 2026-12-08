@@ -19,7 +19,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## Configure Sheet & Dataset\n\nPaste the task ID. Leave sourceDatasetId empty to use the task’s saved source. Choose a stable text key such as sku or listingId. Store the tracked URL in its own column. Set the same key on incoming records and existing Sheet rows.",
+        "content": "## Configure Sheet & Dataset\n\nPaste the task ID. Leave sourceDatasetId empty to use the task’s saved source. Choose a stable text key such as sku or listingId. Store the tracked URL in its own column. Set the same key on incoming records and existing Sheet rows.\n\nKeep valueInputOption at RAW for text IDs such as 00105. USER_ENTERED applies Sheets parsing to every written cell. Use it only after testing your key column, for example when you need Sheets to evaluate formulas.",
         "height": 340,
         "width": 400
       },
@@ -102,6 +102,12 @@
               "type": "string"
             },
             {
+              "id": "value-input-option",
+              "name": "valueInputOption",
+              "value": "RAW",
+              "type": "string"
+            },
+            {
               "id": "dry-run",
               "name": "dryRun",
               "value": true,
@@ -156,7 +162,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const config = $('Configure Sheet & Dataset').first().json;\nconst taskId = String(config.apifyTaskId ?? '').trim();\nif (!/^[A-Za-z0-9]+$/.test(taskId)) {\n  throw new Error('Enter the ID of your private Google Sheets Dataset Sync task.');\n}\nconst task = $input.all()\n  .flatMap(item => item.json.data?.items ?? [])\n  .find(candidate => candidate.id === taskId);\nif (!task || task.actId !== '5MJmk7ogV0xPkOkkd' || task.isPublic === true) {\n  throw new Error('Select a private Google Sheets Dataset Sync task from the connected Apify account.');\n}\nconst primaryKeyColumn = String(config.primaryKeyColumn ?? '').trim();\nif (!primaryKeyColumn) throw new Error('Enter the name of a stable key column.');\nif (typeof config.dryRun !== 'boolean') throw new Error('Choose a boolean dryRun value.');\n\nconst sourceDatasetId = String(config.sourceDatasetId ?? '').trim();\nconst actorInput = {\n  operationMode: 'export_service_account',\n  writeMode: 'upsert',\n  primaryKeyColumn,\n  dryRun: config.dryRun,\n};\nif (sourceDatasetId) {\n  actorInput.sourceDatasetId = sourceDatasetId;\n  actorInput.records = [];\n  actorInput.sourceUrl = '';\n}\nreturn [{ json: { taskId, actorInput, requestedAt: new Date().toISOString() } }];"
+        "jsCode": "const config = $('Configure Sheet & Dataset').first().json;\nconst taskId = String(config.apifyTaskId ?? '').trim();\nif (!/^[A-Za-z0-9]+$/.test(taskId)) {\n  throw new Error('Enter the ID of your private Google Sheets Dataset Sync task.');\n}\nconst task = $input.all()\n  .flatMap(item => item.json.data?.items ?? [])\n  .find(candidate => candidate.id === taskId);\nif (!task || task.actId !== '5MJmk7ogV0xPkOkkd' || task.isPublic === true) {\n  throw new Error('Select a private Google Sheets Dataset Sync task from the connected Apify account.');\n}\nconst primaryKeyColumn = String(config.primaryKeyColumn ?? '').trim();\nif (!primaryKeyColumn) throw new Error('Enter the name of a stable key column.');\nif (typeof config.dryRun !== 'boolean') throw new Error('Choose a boolean dryRun value.');\nconst valueInputOption = config.valueInputOption ?? 'RAW';\nif (valueInputOption !== 'RAW' && valueInputOption !== 'USER_ENTERED') {\n  throw new Error('Choose RAW or USER_ENTERED for valueInputOption.');\n}\n\nconst sourceDatasetId = String(config.sourceDatasetId ?? '').trim();\nconst actorInput = {\n  operationMode: 'export_service_account',\n  writeMode: 'upsert',\n  primaryKeyColumn,\n  valueInputOption,\n  dryRun: config.dryRun,\n};\nif (sourceDatasetId) {\n  actorInput.sourceDatasetId = sourceDatasetId;\n  actorInput.records = [];\n  actorInput.sourceUrl = '';\n}\nreturn [{ json: { taskId, actorInput, requestedAt: new Date().toISOString() } }];"
       },
       "id": "sheets-prepare-task-run",
       "name": "Prepare Sheets Task Run",

@@ -480,11 +480,12 @@
   "sheetName": "Catalog",
   "writeMode": "upsert",
   "primaryKeyColumn": "sku",
+  "valueInputOption": "RAW",
   "sourceDatasetId": "{{resource.defaultDatasetId}}",
   "dryRun": true,
   "maxRows": 2
 }</textarea>
-        <p>With <code>dryRun</code> on, the Sheets Actor reads up to two rows and saves <code>OUTPUT.csv</code> without a Google account key or a Sheet write. Review the CSV and its SKU column before setting up an actual sync.</p>
+        <p>With <code>dryRun</code> on, the Sheets Actor reads up to two rows and saves <code>OUTPUT.csv</code> without a Google account key or a Sheet write. Review the CSV and its SKU column before setting up an actual sync. Keep <code>RAW</code> so a text SKU like <code>00105</code> keeps its leading zeros when you enable writes.</p>
         <div class="sample-json-actions">
           <button type="button" class="btn" data-copy-input="native-sheets-input" data-copy-status="native-sheets-status" hidden>Copy preview JSON</button>
           <a class="btn" href="https://console.apify.com/actors/tasks">Open your Apify tasks</a>
