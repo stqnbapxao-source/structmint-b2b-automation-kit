@@ -334,6 +334,32 @@
               <a class="btn" href="#pdf-edition-compare">Use your own editions</a>
             </div>
           </div>
+          <div id="pdf-wrapped-fee-sample">
+            <label for="pdf-wrapped-fee-input">PDF comparison with wrapped descriptions</label>
+            <p>In these synthetic fee schedules, the description for code <code>002</code> moves from two lines to one. The fee for <code>003</code> rises from <strong>19.00 to 21.00</strong>. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/samples/borderless-fees-before.pdf">Earlier PDF</a> &middot; <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/samples/borderless-fees-after.pdf">Later PDF</a></p>
+            <textarea id="pdf-wrapped-fee-input" rows="6" readonly>{
+  "pdfUrls": [
+    "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/borderless-fees-before.pdf",
+    "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/borderless-fees-after.pdf"
+  ],
+  "tableStrategy": "text",
+  "watchMode": true,
+  "onlyChanged": false,
+  "watchNamespace": "pdf-wrapped-fees-change-this",
+  "matchBaselineAcrossSeries": true,
+  "rowKeyColumns": ["Code"],
+  "mergeWrappedContinuationRows": true,
+  "storeCellValuesForDiff": true,
+  "includeMarkdown": false,
+  "includeRagChunks": false,
+  "maxPagesPerPdf": 10
+}</textarea>
+            <p>Set RAM to 512 MB and <strong>Maximum cost per run</strong> to <strong>$0.02</strong>. Copy JSON generates a fresh watch namespace. If copying manually, enter a new <code>watchNamespace</code>. In the second PDF's <code>reportDiff</code>, look for one rate change on <code>003</code> and zero rows added or removed. Raw tables and CSV still show the original wrapped line.</p>
+            <div class="sample-json-actions">
+              <button type="button" class="btn" data-copy-input="pdf-wrapped-fee-input" data-fresh-watch aria-label="Copy wrapped PDF comparison JSON" hidden>Copy JSON</button>
+              <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener" aria-label="Open wrapped PDF comparison Actor input">Open Actor input</a>
+            </div>
+          </div>
         </div>
         <p id="sample-json-status" role="status"></p>
       </details>
@@ -388,6 +414,7 @@
       <div class="csv-panel" id="pdf-edition-compare">
         <h3>Compare your own PDF editions</h3>
         <p>Use public, text-based reports. The Actor compares the later edition against the earlier one in a single run. On Apify Free, use up to 25 pages and 10 MB per PDF for a complete comparison.</p>
+        <p><a href="#pdf-wrapped-fee-sample">Try the sample with wrapped descriptions and one rate change</a>.</p>
         <form id="pdf-edition-form" hidden>
           <label for="pdf-edition-previous">Earlier PDF URL</label>
           <input type="url" id="pdf-edition-previous" name="previousUrl" required>

@@ -10,7 +10,7 @@ const script = html.match(/<script id="sample-json-script">([\s\S]*?)<\/script>/
 test('each valid sample input points to its Actor form and retains the intended sample options', () => {
   const inputs = [...section.matchAll(/<textarea id="([^"]+)" rows="\d+" readonly>([\s\S]+?)<\/textarea>/g)];
   const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));
-  assert.deepEqual(Object.keys(json), ['catalog-sample-input', 'webp-sample-input', 'bulk-mixed-input', 'audio-sample-input', 'pdf-sample-input', 'pdf-compare-input']);
+  assert.deepEqual(Object.keys(json), ['catalog-sample-input', 'webp-sample-input', 'bulk-mixed-input', 'audio-sample-input', 'pdf-sample-input', 'pdf-compare-input', 'pdf-wrapped-fee-input']);
   assert.deepEqual(json['catalog-sample-input'].records.map(record => record.sku), ['00105', '00105']);
   assert.deepEqual(json['catalog-sample-input'].dedupeKeys, ['sku']);
   assert.equal(json['catalog-sample-input'].exportFormat, 'xlsx');
@@ -45,6 +45,21 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(comparison.matchBaselineAcrossSeries, true);
   assert.equal(comparison.storeCellValuesForDiff, true);
   assert.equal(comparison.watchNamespace, 'pdf-edition-demo-change-this');
+  const wrappedFeeComparison = json['pdf-wrapped-fee-input'];
+  assert.deepEqual(wrappedFeeComparison.pdfUrls.map(url => url.split('/').at(-1)), [
+    'borderless-fees-before.pdf', 'borderless-fees-after.pdf',
+  ]);
+  for (const url of wrappedFeeComparison.pdfUrls) {
+    const filename = url.split('/').at(-1);
+    const pdf = readFileSync(new URL(`../samples/${filename}`, import.meta.url));
+    assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  }
+  assert.equal(wrappedFeeComparison.watchMode, true);
+  assert.equal(wrappedFeeComparison.matchBaselineAcrossSeries, true);
+  assert.equal(wrappedFeeComparison.storeCellValuesForDiff, true);
+  assert.equal(wrappedFeeComparison.mergeWrappedContinuationRows, true);
+  assert.equal(wrappedFeeComparison.tableStrategy, 'text');
+  assert.deepEqual(wrappedFeeComparison.rowKeyColumns, ['Code']);
   assert.match(html, /href="#pdf-compare-sample"/);
   assert.match(section, /id="pdf-compare-sample"[\s\S]*?Maximum cost per run<\/strong> to <strong>\$0\.02/);
   assert.match(html, /href="https:\/\/apify\.com\/structmint\/pdf-structured-tables-watch\/examples\/extract-pdf-tables-to-json-csv"/);
@@ -63,7 +78,7 @@ test('each valid sample input points to its Actor form and retains the intended 
   const forms = [...section.matchAll(/href="(https:\/\/console\.apify\.com\/actors\/[^"]+)"/g)].map(([, link]) => new URL(link));
   assert.deepEqual(forms.map(url => url.pathname), [
     '/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI',
-    '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC',
+    '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC',
   ]);
   assert.ok(forms.every(url => url.pathname.endsWith(`/${url.searchParams.get('addFromActorId')}`)));
 });
