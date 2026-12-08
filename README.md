@@ -330,25 +330,17 @@ Import a `.json` file from [`workflows/n8n/`](./workflows/n8n/) with **Import fr
 
 ### Install the StructMint node on self-hosted n8n
 
-The templates above use built-in n8n nodes. To use the dedicated StructMint node in a self-hosted instance that allows community nodes, build the package from the reviewed checkout. These steps were verified with Node.js 24 and n8n 2.49.9.
+The workflow templates above use built-in n8n nodes and can be imported as-is. If your self-hosted instance allows community nodes, install the compiled [StructMint v0.1.1 release](https://github.com/stqnbapxao-source/n8n-nodes-structmint/releases/tag/v0.1.1) from GitHub. This package was checked with Node.js 24 and n8n 2.49.9.
 
-```sh
-git clone https://github.com/stqnbapxao-source/n8n-nodes-structmint.git
-cd n8n-nodes-structmint
-git switch --detach 47c145df0e8187e8649932a753538974b5c68423
-npm ci
-npm run build
-npm pack
-```
-
-On the n8n host, install the resulting file in n8n's community node directory.
+Run these commands as the user who runs n8n. For Docker, run them in the container against its persistent n8n user folder. If your instance uses a custom user folder, use its community-node directory in place of `~/.n8n/nodes`.
 
 ```sh
 mkdir -p ~/.n8n/nodes
-npm install --prefix ~/.n8n/nodes --omit=peer /absolute/path/to/n8n-nodes-structmint-0.1.0.tgz
+npm install --prefix ~/.n8n/nodes --omit=peer \
+  https://github.com/stqnbapxao-source/n8n-nodes-structmint/releases/download/v0.1.1/n8n-nodes-structmint-0.1.1.tgz
 ```
 
-For Docker, copy the package into the container and use its persistent n8n user folder for the install. Restart n8n and select **StructMint** in the node picker. Add a **StructMint (Apify API)** credential and set the maximum charge before starting an Actor. [n8n manual installation](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation)
+Restart n8n and select **StructMint** in the node picker. Add a **StructMint (Apify API)** credential and set the maximum charge before starting an Actor. If the node returns `PENDING`, use the returned run link to check that run. [n8n manual installation](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation)
 
 ### Ready & Live Today (`n8n`)
 0. [`00-ats-hiring-and-disclosed-salary-tracker.json`](./workflows/n8n/00-ats-hiring-and-disclosed-salary-tracker.json) — **Ashby Salary Tiers + Lever Hiring Velocity + Greenhouse Departments** (`$0` Actor start).
