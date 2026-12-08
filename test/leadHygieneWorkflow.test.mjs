@@ -12,16 +12,17 @@ const nodes = new Map(workflow.nodes.map(node => [node.id, node]));
  * @param {string} id Node ID in the workflow export.
  * @param {object[]} items JSON payloads entering the code node.
  * @param {object[]} records Prepared lead records from the preceding node.
+ * @param {string} defaultCountry Country configured for local numbers.
  * @returns {object[]} Output items in JSON form.
  * @throws {Error} If the imported node rejects its input.
  */
-function runCode(id, items, records = []) {
+function runCode(id, items, records = [], defaultCountry = 'US') {
   const code = nodes.get(id).parameters.jsCode;
   return JSON.parse(JSON.stringify(runInNewContext(`(function () {\n${code}\n})()`, {
     $input: { all: () => items.map(json => ({ json })) },
     $: name => {
       assert.equal(name, 'Prepare Lead Sample');
-      return { first: () => ({ json: { records } }) };
+      return { first: () => ({ json: { records, defaultCountry } }) };
     },
   })));
 }
@@ -39,25 +40,33 @@ test('three manual requests share one $0.10 combined event cap and use Header Au
 });
 
 test('prepares one synthetic or supplied batch and rejects oversized or malformed input before sending', () => {
-  assert.equal(runCode('prepare-lead-sample', [{}])[0].json.records.length, 2);
+  const fields = Object.fromEntries(nodes.get('lead-batch-config').parameters.assignments.assignments.map(({ name, value }) => [name, value]));
+  assert.equal(runCode('prepare-lead-sample', [fields])[0].json.records.length, 2);
+  assert.equal(runCode('prepare-lead-sample', [{ ...fields, defaultCountry: ' gb ' }])[0].json.defaultCountry, 'GB');
   assert.deepEqual(runCode('prepare-lead-sample', [{ records: [] }]), []);
   const records = Array.from({ length: 50 }, () => ({ company: 'Sample' }));
-  assert.equal(runCode('prepare-lead-sample', [{ records }])[0].json.records.length, 50);
+  assert.equal(runCode('prepare-lead-sample', [{ recordsJson: JSON.stringify(records) }])[0].json.records.length, 50);
   assert.throws(() => runCode('prepare-lead-sample', [{ records: [...records, {}] }]), /up to 50/);
   assert.throws(() => runCode('prepare-lead-sample', [{ records: [null] }]), /record objects/);
+  assert.throws(() => runCode('prepare-lead-sample', [{ recordsJson: '[invalid' }]), /recordsJson/);
+  assert.throws(() => runCode('prepare-lead-sample', [{ ...fields, defaultCountry: 'UK local' }]), /defaultCountry/);
   assert.throws(() => runCode('prepare-lead-sample', [{ records }, { records }]), /one item/);
-  assert.equal(workflow.connections['When clicking Execute workflow'].main[0][0].node, 'Prepare Lead Sample');
+  assert.equal(workflow.connections['When clicking Execute workflow'].main[0][0].node, 'Lead Batch Config');
+  assert.equal(workflow.connections['Lead Batch Config'].main[0][0].node, 'Prepare Lead Sample');
 });
 
 test('batches DNS and phone inputs once, keeps international numbers, and skips empty branches', () => {
-  const records = [{ phone: '0044 20 7946 0921' }, { phone: '+1 (415) 555-0100' }];
+  const records = [{ phone: '0044 20 7946 0921 ext 204' }, { phone: '+1 (415) 555-0100' }, { phone: '07700 900123' }];
   const deduped = [
-    { normalizedPhoneDigits: '00442079460921', canonicalEmail: 'lead@example.com' },
+    { normalizedPhoneDigits: '00442079460921204', canonicalEmail: 'lead@example.com' },
     { normalizedPhoneDigits: '14155550100', canonicalEmail: 'lead@example.com' },
     { normalizedPhoneDigits: '14155550100' },
+    { normalizedPhoneDigits: '07700900123' },
   ];
-  const [result] = runCode('batch-deduped-leads', deduped, records);
-  assert.deepEqual(result.json, { emails: ['lead@example.com'], phones: [{ phone: '+442079460921' }, { phone: '+14155550100' }], dedupedCount: 3 });
+  const [result] = runCode('batch-deduped-leads', deduped, records, 'GB');
+  assert.deepEqual(result.json, { emails: ['lead@example.com'], phones: records, defaultCountry: 'GB', dedupedCount: 4 });
+  const phoneBody = nodes.get('format-phones').parameters.jsonBody.match(/^=\{\{\s*([\s\S]+?)\s*\}\}$/)[1];
+  assert.equal(runInNewContext(`(${phoneBody})`, { $json: result.json }).defaultCountry, 'GB');
   const [empty] = runCode('batch-deduped-leads', [{ fullName: 'Sample' }], records);
   const conditionalNodes = ['has-lead-emails', 'has-lead-phones'];
   assert.deepEqual(workflow.connections['1b. Batch Emails & Preserve Phone Semantics'].main[0].map(link => link.node), conditionalNodes.map(id => nodes.get(id).name));

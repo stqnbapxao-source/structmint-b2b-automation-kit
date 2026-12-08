@@ -3,15 +3,15 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Try a small lead batch\nCreate one **Header Auth** credential with name `Authorization` and value `Bearer <your Apify token>`. Select it in all three HTTP nodes. Run manually with the included synthetic sample or provide up to 50 records on the trigger item. The Actor event caps are $0.02 for Dedupe, $0.05 for Email DNS and $0.03 for Phone. Branches with no inputs make no request. For larger CSV or Excel batches, use the [Dataset Merger Actor](https://apify.com/structmint/dataset-lead-dedupe-normalizer), review its pricing and choose your run limit before starting.",
-        "height": 304,
+        "content": "## Try a small lead batch\n\nCreate one **Header Auth** credential named `Authorization` with value `Bearer <your Apify token>`. Select it in all three HTTP nodes.\n\nRun manually with the synthetic sample. For your batch, open **Lead Batch Config**, paste a JSON array of up to 50 records into `recordsJson`, and set `defaultCountry` for local phone numbers. Use international numbers (with `+`) for other countries.\n\nThe Actor event caps are $0.02 for Dedupe, $0.05 for Email DNS and $0.03 for Phone. Empty Email and Phone branches make no request. Review the output from each branch. Check Apify run history before rerunning after a timeout.\n\nFor larger CSV or Excel batches, use the [Dataset Merger Actor](https://apify.com/structmint/dataset-lead-dedupe-normalizer) to create an XLSX workbook.",
+        "height": 420,
         "width": 530
       },
       "id": "lead-smoke-setup",
       "name": "Lead Sample Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [240, -60]
+      "position": [240, -200]
     },
     {
       "parameters": {},
@@ -23,13 +23,39 @@
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\nif (items.length !== 1) throw new Error('Pass one item containing an array of at most 50 records.');\nconst records = items[0].json.records ?? [\n  { name: 'Sample One', company: 'Sample Company', email: 'lead-one@example.com', phone: '+1 (415) 555-0100' },\n  { name: 'Sample Two', company: 'Sample Company', email: 'lead-two@example.com', phone: '(415) 555-0101' },\n];\nif (!Array.isArray(records) || records.length > 50 || records.some(record => !record || typeof record !== 'object' || Array.isArray(record))) {\n  throw new Error('Use an array of up to 50 record objects. For larger batches, use the Dataset Merger Actor directly.');\n}\nreturn records.length ? [{ json: { records } }] : [];"
+        "assignments": {
+          "assignments": [
+            {
+              "id": "lead-records-json",
+              "name": "recordsJson",
+              "value": "[\n  {\n    \"name\": \"Avery Example\",\n    \"company\": \"North Orchard\",\n    \"email\": \"lead-one@example.com\",\n    \"phone\": \"+1 (415) 555-0100\"\n  },\n  {\n    \"name\": \"Morgan Fixture\",\n    \"company\": \"Harbor Laboratory\",\n    \"email\": \"lead-two@example.org\",\n    \"phone\": \"(415) 555-0101 ext 204\"\n  }\n]",
+              "type": "string"
+            },
+            {
+              "id": "lead-default-country",
+              "name": "defaultCountry",
+              "value": "US",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true
+      },
+      "id": "lead-batch-config",
+      "name": "Lead Batch Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nif (items.length !== 1) throw new Error('Pass one item containing an array of at most 50 records.');\nconst { recordsJson, defaultCountry: country = 'US' } = items[0].json;\nlet records = items[0].json.records;\nif (records === undefined) {\n  try {\n    records = JSON.parse(recordsJson);\n  } catch {\n    throw new Error('Enter a JSON array in Lead Batch Config > recordsJson.');\n  }\n}\nif (!Array.isArray(records) || records.length > 50 || records.some(record => !record || typeof record !== 'object' || Array.isArray(record))) {\n  throw new Error('Use an array of up to 50 record objects. For larger batches, use the Dataset Merger Actor directly.');\n}\nif (typeof country !== 'string' || !/^[A-Za-z]{2}$/.test(country.trim())) {\n  throw new Error('Enter a two-letter defaultCountry such as US or GB.');\n}\nconst defaultCountry = country.trim().toUpperCase();\nreturn records.length ? [{ json: { records, defaultCountry } }] : [];"
       },
       "id": "prepare-lead-sample",
       "name": "Prepare Lead Sample",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [460, 300]
+      "position": [680, 300]
     },
     {
       "parameters": {
@@ -39,31 +65,44 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { records: $json.records, similarityThreshold: 0.88, survivorship: 'most-complete' } }}"
+        "jsonBody": "={{ { records: $json.records, mode: 'lead', similarityThreshold: 0.88, survivorship: 'most-complete' } }}"
       },
       "id": "dedupe-leads",
       "name": "1. Dedupe & Normalize Leads",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "retryOnFail": false,
-      "position": [680, 300]
+      "position": [900, 300]
     },
     {
       "parameters": {
-        "jsCode": "const rows = $input.all().map(item => item.json);\nconst rawRecords = $('Prepare Lead Sample').first().json.records;\nconst intlByDigits = new Map();\nfor (const record of rawRecords) {\n  const raw = typeof record.phone === 'string' ? record.phone.trim() : '';\n  const digits = raw.replace(/\\D+/g, '');\n  if (digits && raw.startsWith('+')) intlByDigits.set(digits, '+' + digits);\n  if (digits.length > 2 && raw.startsWith('00')) intlByDigits.set(digits, '+' + digits.slice(2));\n}\nconst emails = [...new Set(rows.map(row => row.canonicalEmail).filter(Boolean))];\nconst phones = [];\nconst seenPhones = new Set();\nfor (const row of rows) {\n  const digits = typeof row.normalizedPhoneDigits === 'string' ? row.normalizedPhoneDigits.trim() : '';\n  const fallback = typeof row.phone === 'string' ? row.phone.trim() : '';\n  const candidate = digits ? (intlByDigits.get(digits) ?? digits) : fallback;\n  if (candidate && !seenPhones.has(candidate)) {\n    seenPhones.add(candidate);\n    phones.push({ phone: candidate });\n  }\n}\nreturn [{ json: { emails, phones, dedupedCount: rows.length } }];"
+        "jsCode": "const rows = $input.all().map(item => item.json);\nconst { records, defaultCountry } = $('Prepare Lead Sample').first().json;\nconst phoneByDigits = new Map();\nfor (const record of records) {\n  const raw = typeof record.phone === 'string' ? record.phone.trim() : '';\n  const digits = raw.replace(/\\D+/g, '');\n  if (!digits) continue;\n  const previous = phoneByDigits.get(digits);\n  if (!previous || (raw.startsWith('+') && !previous.startsWith('+'))) phoneByDigits.set(digits, raw);\n}\nconst emails = [...new Set(rows.map(row => row.canonicalEmail).filter(Boolean))];\nconst phones = [];\nconst seenPhones = new Set();\nfor (const row of rows) {\n  const digits = typeof row.normalizedPhoneDigits === 'string' ? row.normalizedPhoneDigits.trim() : '';\n  const fallback = typeof row.phone === 'string' ? row.phone.trim() : '';\n  const candidate = digits ? (phoneByDigits.get(digits) ?? digits) : fallback;\n  if (candidate && !seenPhones.has(candidate)) {\n    seenPhones.add(candidate);\n    phones.push({ phone: candidate });\n  }\n}\nreturn [{ json: { emails, phones, defaultCountry, dedupedCount: rows.length } }];"
       },
       "id": "batch-deduped-leads",
       "name": "1b. Batch Emails & Preserve Phone Semantics",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [900, 300]
+      "position": [1120, 300]
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
           "conditions": [
-            { "id": "emails-present", "leftValue": "={{ $json.emails.length }}", "rightValue": 0, "operator": { "type": "number", "operation": "gt" } }
+            {
+              "id": "emails-present",
+              "leftValue": "={{ $json.emails.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
           ],
           "combinator": "and"
         }
@@ -72,14 +111,27 @@
       "name": "Has Email Addresses",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [1120, 220]
+      "position": [1340, 220]
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
           "conditions": [
-            { "id": "phones-present", "leftValue": "={{ $json.phones.length }}", "rightValue": 0, "operator": { "type": "number", "operation": "gt" } }
+            {
+              "id": "phones-present",
+              "leftValue": "={{ $json.phones.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
           ],
           "combinator": "and"
         }
@@ -88,7 +140,7 @@
       "name": "Has Phone Numbers",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [1120, 380]
+      "position": [1340, 380]
     },
     {
       "parameters": {
@@ -105,7 +157,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "retryOnFail": false,
-      "position": [1340, 220]
+      "position": [1560, 220]
     },
     {
       "parameters": {
@@ -115,18 +167,21 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { defaultCountry: 'US', phones: $json.phones } }}"
+        "jsonBody": "={{ { defaultCountry: $json.defaultCountry, phones: $json.phones } }}"
       },
       "id": "format-phones",
       "name": "3. Format E.164 & Timezones",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "retryOnFail": false,
-      "position": [1340, 380]
+      "position": [1560, 380]
     }
   ],
   "connections": {
     "When clicking Execute workflow": {
+      "main": [[{ "node": "Lead Batch Config", "type": "main", "index": 0 }]]
+    },
+    "Lead Batch Config": {
       "main": [[{ "node": "Prepare Lead Sample", "type": "main", "index": 0 }]]
     },
     "Prepare Lead Sample": {
