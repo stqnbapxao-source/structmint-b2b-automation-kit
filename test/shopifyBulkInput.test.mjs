@@ -64,3 +64,14 @@ test('preserves missing references and neutralizes formula-like CSV values', () 
   assert.match(mapped.csv, /"'=1\+1","00105","image src","[^"]+","","not_in_dataset"/);
   assert.throws(() => buildShopifyArchiveMap(csv, { items: [] }), /JSON array/);
 });
+
+test('maps the downloadable Shopify sample dataset and CSV to the sample ZIP paths', () => {
+  const sample = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8');
+  const dataset = JSON.parse(readFileSync(new URL('../docs/sample-outputs/catalog-webp-dataset.json', import.meta.url), 'utf8'));
+  const mapped = buildShopifyArchiveMap(sample, dataset);
+  assert.equal(mapped.matched, 3);
+  assert.equal(mapped.unmatched, 0);
+  assert.equal(mapped.csv.match(/"00105"/g).length, 3);
+  assert.equal(mapped.csv.match(/"structmint-hub-screenshot\.webp"/g).length, 2);
+  assert.equal(mapped.csv.match(/"pdf-structured-tables-watch\.webp"/g).length, 1);
+});

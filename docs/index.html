@@ -389,7 +389,12 @@
         <details>
           <summary>Match ZIP files to Shopify products</summary>
           <form id="shopify-archive-map-form" hidden>
-            <p>Select or paste the original Shopify CSV above. In the completed Bulk Media run, export the dataset as JSON and choose it here. Both inputs stay in this browser.</p>
+            <ol>
+              <li>Select or paste the original Shopify CSV above.</li>
+              <li>In your completed Bulk Media run, open <strong>Output</strong> and click <strong>Export</strong>. Choose <strong>All fields</strong> and <strong>JSON</strong>, then click <strong>Download</strong>.</li>
+              <li>Choose the exported JSON below. Both files stay in this browser.</li>
+            </ol>
+            <p>Try with the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/catalog-product-images.csv">sample Shopify CSV</a> and <a href="./sample-outputs/catalog-webp-dataset.json" download>sample dataset JSON</a> to see how they match the sample ZIP.</p>
             <label for="shopify-map-dataset">Bulk Media dataset JSON</label>
             <input id="shopify-map-dataset" name="bulkDataset" type="file" accept=".json,application/json" required>
             <div class="cta-row">
