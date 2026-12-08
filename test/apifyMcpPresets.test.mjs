@@ -46,3 +46,20 @@ test('Claude Desktop stdio uses the same Actor set as the full OAuth preset', ()
   assert.equal(desktop.args[3], new URL(remote.url).searchParams.get('tools'));
   assert.deepEqual(desktop.env, { APIFY_TOKEN: 'YOUR_APIFY_TOKEN' });
 });
+
+test('the capped OAuth preset uses the official run tool and documents a one-file budget', () => {
+  const config = loadServer('apify_oauth_capped_runs.json');
+  assert.deepEqual(config, {
+    type: 'http',
+    url: 'https://mcp.apify.com?tools=fetch-actor-details,call-actor',
+  });
+
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const guide = readme.split('#### Apify OAuth with a run budget\n')[1];
+  const example = JSON.parse(guide.match(/```json\r?\n([\s\S]*?)```/)[1]);
+  assert.equal(example.actor, 'structmint/bulk-file-media-downloader');
+  assert.deepEqual(example.callOptions, { memory: 1024, maxTotalChargeUsd: 0.01 });
+  assert.equal(example.input.maxFiles, 1);
+  assert.equal(example.input.createZipArchive, true);
+  assert.equal(example.input.maxTotalChargeUsd, undefined);
+});

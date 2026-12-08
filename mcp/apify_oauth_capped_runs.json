@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "apify-capped-runs": {
+      "type": "http",
+      "url": "https://mcp.apify.com?tools=fetch-actor-details,call-actor"
+    }
+  }
+}

@@ -177,7 +177,33 @@ https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pd
 
 See [Apify's remote client setup](https://docs.apify.com/mcp#streamable-http-with-oauth-recommended) and the [ready-to-copy presets below](#quickstart-1--split-live-mcp-configs-zero-404-errors). The Apify-hosted connection supplies its own tools for checking a run and reading stored outputs.
 
-For an enforced run budget with Apify OAuth, use `https://mcp.apify.com?tools=fetch-actor-details,call-actor`. Set `callOptions.maxTotalChargeUsd` on `call-actor`. The Actor's own `input` is for workload settings such as file count and output format. See [Apify's run options](https://docs.apify.com/mcp#available-tools).
+#### Apify OAuth with a run budget
+
+Import the [OAuth configuration for capped runs](./mcp/apify_oauth_capped_runs.json) or add `https://mcp.apify.com?tools=fetch-actor-details,call-actor` as a remote connection. `call-actor` can run any Actor your signed-in Apify account can access. Select the intended StructMint Actor and confirm its price with `fetch-actor-details`.
+
+For one product image, use these arguments for `call-actor`. The `input` limits the work to one file and `callOptions.maxTotalChargeUsd` sets the run budget. Review the target and budget before starting. [Apify's run options](https://docs.apify.com/mcp#available-tools).
+
+```json
+{
+  "actor": "structmint/bulk-file-media-downloader",
+  "input": {
+    "urlsText": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png",
+    "extractFromWebpages": false,
+    "optimizeImages": true,
+    "imageFormat": "webp",
+    "maxWidth": 1200,
+    "storeInKvs": true,
+    "createZipArchive": true,
+    "maxFiles": 1
+  },
+  "callOptions": {
+    "memory": 1024,
+    "maxTotalChargeUsd": 0.01
+  }
+}
+```
+
+If Apify returns before the run finishes, use `get-actor-run` with the returned run ID. When it succeeds, use `get-key-value-store-record` with its key-value store ID and the key `ARCHIVE.zip`.
 
 Using Dify for long audio? [Recover the transcript from an existing Apify run](./workflows/dify/recover-audio-transcript.md).
 
@@ -249,6 +275,7 @@ Then configure your MCP client:
 
 Choose a remote HTTP preset and sign in to Apify when your client prompts you. If your client only supports local servers in its JSON configuration, use the Claude Desktop stdio option below.
 
+- [Apify OAuth with a run budget](#apify-oauth-with-a-run-budget) — Configuration and example for `call-actor` with a per-run spending limit.
 - [`mcp/mcp_media_audio_pdf_kit.json`](./mcp/mcp_media_audio_pdf_kit.json) — **Recommended (Media, Audio & Document AI Kit)**: `audio-podcast-transcriber`, `bulk-file-media-downloader`, and `pdf-structured-tables-watch`.
 - [`mcp/cursor_mcp_b2b_core.json`](./mcp/cursor_mcp_b2b_core.json) — **Minimal B2B Core**: the 7 live flagship Remote Jobs Watch & B2B Actors.
 - [`mcp/cursor_mcp.json`](./mcp/cursor_mcp.json) — Remote OAuth preset with **15 public Actors**.
