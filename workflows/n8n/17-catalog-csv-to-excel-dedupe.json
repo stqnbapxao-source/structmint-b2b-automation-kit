@@ -3,8 +3,8 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Merge a catalog to Excel\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Dedupe Run**, **Read Apify Run Status**, **Read Workbook Summary**, **Read Dataset Item Count**, and **Download Excel Workbook**.\n2. Run **Try the Catalog Sample** once. The default input has two rows with SKU `00105`; the workbook has one merged row with that SKU stored as text. Set **Public CSV URL** and **Deduplication column** for your own catalog. The default Actor cap is `$0.01`; check the expected row count and [pricing](https://apify.com/structmint/dataset-lead-dedupe-normalizer/pricing) before using a larger cap.\n3. Open **Return Workbook and Run ID → Binary** for `OUTPUT.xlsx`. The JSON tab shows workbook rows and published Dataset items separately when their counts are available. If the Dataset has fewer items, choose the workbook when you need every row in that file. To recover a previous attempt, enter its **Existing Apify run ID** in the configuration. That path only reads the run already submitted. If the start request returned no ID, [check Apify run history](https://console.apify.com/actors/structmint~dataset-lead-dedupe-normalizer/runs) before retrying.\n\nThe workflow has a manual trigger and no schedule. If it stops waiting, the same run ID can still be checked or opened in Apify.",
-        "height": 580,
+        "content": "## Merge a catalog to Excel\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Dedupe Run**, **Read Apify Run Status**, **Read Workbook Summary**, **Read Dataset Item Count**, and **Download Excel Workbook**.\n2. Run **Try the Catalog Sample** once. The default input has two rows with SKU `00105`; the workbook has one merged row with that SKU stored as text. For your own catalog, enter **publicCsvUrl** or paste the CSV including its header into **csvText** in Workbook Config. Set **dedupeColumn** to the exact header to match. Paste only data you may process in both n8n and Apify. The default Actor cap is `$0.01`; check the expected row count and [pricing](https://apify.com/structmint/dataset-lead-dedupe-normalizer/pricing) before using a larger cap.\n3. Open **Return Workbook and Run ID → Binary** for `OUTPUT.xlsx`. The JSON tab shows workbook rows and published Dataset items separately when their counts are available. If the Dataset has fewer items, choose the workbook when you need every row in that file. To recover a previous attempt, enter its **Existing Apify run ID** in the configuration. That path only reads the run already submitted. If the start request returned no ID, [check Apify run history](https://console.apify.com/actors/structmint~dataset-lead-dedupe-normalizer/runs) before retrying.\n\nThe workflow has a manual trigger and no schedule. If it stops waiting, the same run ID can still be checked or opened in Apify.",
+        "height": 640,
         "width": 560
       },
       "id": "sticky-overview-11",
@@ -13,7 +13,7 @@
       "typeVersion": 1,
       "position": [
         -610,
-        -300
+        -440
       ]
     },
     {
@@ -40,6 +40,12 @@
             {
               "id": "public-csv-url",
               "name": "publicCsvUrl",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "inline-csv-text",
+              "name": "csvText",
               "value": "",
               "type": "string"
             },
@@ -105,7 +111,7 @@
         "url": "={{ (() => { const cap = $json.maxTotalChargeUsd; if (!Number.isFinite(cap) || cap <= 0) throw new Error('Workbook Config requires a positive USD cap.'); return 'https://api.apify.com/v2/actors/structmint~dataset-lead-dedupe-normalizer/runs?waitForFinish=0&maxTotalChargeUsd=' + cap; })() }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ (() => {\n  const column = $json.dedupeColumn.trim();\n  const url = $json.publicCsvUrl.trim();\n  if (!column) throw new Error('Enter the name of the deduplication column.');\n  if (url && !/^https?:\\/\\//i.test(url)) throw new Error('Enter a public HTTP or HTTPS CSV URL.');\n  const source = url ? { sourceUrls: [url] } : { records: [\n    { sku: '00105', name: 'Cotton Tee', category: 'Apparel' },\n    { sku: '00105', name: '  cotton tee ', weight_g: 220 },\n  ] };\n  return JSON.stringify({ ...source, mode: 'generic', dedupeKeys: [column], exportFormat: 'xlsx' });\n})() }}",
+        "jsonBody": "={{ (() => {\n  const column = $json.dedupeColumn.trim();\n  const url = $json.publicCsvUrl.trim();\n  const csvText = $json.csvText ?? '';\n  if (!column) throw new Error('Enter the name of the deduplication column.');\n  if (url && csvText.trim()) throw new Error('Choose one CSV source: publicCsvUrl or csvText.');\n  if (url && !/^https?:\\/\\//i.test(url)) throw new Error('Enter a public HTTP or HTTPS CSV URL.');\n  const output = { mode: 'generic', dedupeKeys: [column], exportFormat: 'xlsx' };\n  if (url) return JSON.stringify({ ...output, sourceUrls: [url] });\n  if (csvText.trim()) return JSON.stringify({ ...output, csvText });\n  return JSON.stringify({ ...output, records: [\n    { sku: '00105', name: 'Cotton Tee', category: 'Apparel' },\n    { sku: '00105', name: '  cotton tee ', weight_g: 220 },\n  ] });\n})() }}",
         "options": {
           "timeout": 30000
         },

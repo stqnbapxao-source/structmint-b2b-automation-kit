@@ -88,3 +88,14 @@ test('catalog input preserves the leading zeros, and CSV URLs use the configured
   assert.equal(csv.records, undefined);
   assert.throws(() => evaluate(expression, { publicCsvUrl: 'file:///etc/passwd', dedupeColumn: 'sku' }), /public HTTP or HTTPS/);
 });
+
+test('inline CSV passes unchanged and rejects a second source before launch', () => {
+  const expression = nodes.get('Start Dedupe Run').parameters.jsonBody;
+  const csvText = '\uFEFFItem Code,Title\r\n00105,"Tee, Blue"\r\n00105,"  Tee, Blue  "\r\n';
+  const fields = { csvText, publicCsvUrl: '', dedupeColumn: ' Item Code ' };
+  const inline = JSON.parse(evaluate(expression, fields));
+  assert.deepEqual(inline, { mode: 'generic', dedupeKeys: ['Item Code'], exportFormat: 'xlsx', csvText });
+  assert.throws(() => evaluate(expression, { ...fields, publicCsvUrl: 'https://example.test/catalog.csv' }), /Choose one CSV source/);
+  const sample = JSON.parse(evaluate(expression, { ...fields, csvText: ' \r\n', dedupeColumn: 'sku' }));
+  assert.equal(sample.records.length, 2);
+});
