@@ -419,6 +419,23 @@ To try it with [PDF Table Watch](https://apify.com/structmint/pdf-structured-tab
 
 Open the Dataset item and check the `pageNumber`, `headers`, and `rows` in each `tables` entry. Compare the strings in order so leading zeros and values attached to the wrong row can be checked. The local StructMint extractor matched all 27 data cells and all three header rows in this independent synthetic check.
 
+### Compare a sparse vector PDF with a scan
+
+In this [two-page synthetic PDF](./samples/sparse-vector-and-raster-tables.pdf), both pages have the same 18 extractable characters. Page 1 has a fully populated vector grid. Page 2 paints that same grid as an image and carries a hidden text layer.
+
+Use [PDF Table Watch](https://apify.com/structmint/pdf-structured-tables-watch) build `1.0.12` or later. Paste the input below into its **JSON** tab, keep the default 25-character floor, and set **Maximum cost per run** to `$0.01` before starting.
+
+```json
+{
+  "pdfUrls": ["https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sparse-vector-and-raster-tables.pdf"],
+  "tableStrategy": "auto",
+  "watchMode": false,
+  "includeRagChunks": false
+}
+```
+
+In the Dataset item, expect one table on `pageNumber: 1`, with `Code` equal to `001` and `Fee` equal to `12.50`. `scannedPagesDetected` should be `[2]`. These expected values were checked using the local Actor service. In Watch runs, raster pages can still gate removals when the extraction cannot support a comparison.
+
 ### Match a PDF table row to a Google Sheets reference
 
 Use the [synthetic fee schedule](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/borderless-fees-before.pdf) to test against the reference `003`. The PDF actor accepts public document URLs. Keep private payment records in your approved document-processing workflow and use a synthetic file for this example.
