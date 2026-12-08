@@ -9,9 +9,11 @@ import importlib
 import inspect
 import json
 import sys
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
+from zipfile import ZipFile
 
 import httpx
 import pytest
@@ -250,6 +252,44 @@ def test_bulk_media_downloader_validation_errors() -> None:
 
 
 # ---------- Tool 2: dataset_dedupe_export ----------
+
+
+def test_catalog_workflow_validates_keys_before_building_a_capped_actor_input() -> None:
+    """Verify the imported workflow forwards valid composite keys to the 0.2.0 tool."""
+    workflow = PLUGIN_ROOT.parents[1] / "workflows" / "dify" / "catalog-dedupe-to-excel.yml"
+    package = workflow.with_suffix(".ifpkg")
+    yaml_bytes = workflow.read_bytes()
+    with ZipFile(package) as archive:
+        assert archive.read("app.yaml") == yaml_bytes
+        manifest = yaml.safe_load(archive.read("manifest.yaml"))
+    assert manifest["apps"] == [{"path": "app.yaml", "size": len(yaml_bytes), "sha256": sha256(yaml_bytes).hexdigest()}]
+    graph = yaml.safe_load(yaml_bytes)["workflow"]["graph"]
+    nodes = {node["id"]: node["data"] for node in graph["nodes"]}
+    assert [(edge["source"], edge["target"]) for edge in graph["edges"]] == [
+        ("start", "validate"), ("validate", "merge"), ("merge", "result")
+    ]
+    merge = nodes["merge"]
+    assert merge["tool_parameters"]["dedupe_keys"] == {"type": "variable", "value": ["validate", "keys"]}
+    assert not merge["retry_config"]["retry_enabled"]
+    code: dict[str, Any] = {}
+    exec(compile(nodes["validate"]["code"], str(workflow), "exec"), code)
+    validate = code["main"]
+    assert validate("sku,Title\n00105,Tee") == {"keys": "sku"}
+    supplier_csv = "Supplier,sku,Title\r\nA,00105,Tee\r\nB,00105,Blue"
+    checked = validate(supplier_csv, " Supplier, sku ")
+    config = {key: value["value"] for key, value in merge["tool_configurations"].items()}
+    actor = _make_tool(DatasetDedupeExportTool)
+    body, cap, _ = actor.build_actor_input({**config, "csv_text": supplier_csv, "dedupe_keys": checked["keys"]})
+    assert body["dedupeKeys"] == ["Supplier", "sku"]
+    assert body["csvText"] == supplier_csv
+    assert body["exportFormat"] == "xlsx"
+    assert cap == 0.01
+    with pytest.raises(ValueError, match="Missing or duplicate CSV columns: supplier"):
+        validate(supplier_csv, "supplier,sku")
+    with pytest.raises(ValueError, match="Missing or duplicate CSV columns: sku"):
+        validate("sku,sku\n00105,00105", "sku")
+    with pytest.raises(ValueError, match="distinct comma-separated"):
+        validate(supplier_csv, "sku,sku")
 
 
 def test_dataset_dedupe_export_builds_payload_and_invokes(monkeypatch: pytest.MonkeyPatch) -> None:

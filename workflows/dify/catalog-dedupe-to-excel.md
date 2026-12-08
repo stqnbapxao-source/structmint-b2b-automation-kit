@@ -4,7 +4,7 @@ Use the [StructMint Automation plugin](https://marketplace.dify.ai/plugin/struct
 
 ## Run the two-row sample
 
-[Download the Dify app package](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/catalog-dedupe-to-excel.ifpkg) or use the [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/catalog-dedupe-to-excel.yml) on a Dify installation with YAML import. Both reference StructMint Automation 0.2.0. After importing the private Workflow, select your Apify credential in **Merge by SKU** and paste the sample into **Catalog CSV** when you run it. Automatic retry is disabled so you can check Apify after a timeout before starting another run. [Dify app import](https://docs.dify.ai/en/cloud/use-dify/workspace/export-import-apps).
+[Download the Dify app package](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/catalog-dedupe-to-excel.ifpkg) or use the [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/catalog-dedupe-to-excel.yml) on a Dify installation with YAML import. Both reference StructMint Automation 0.2.0. After importing the private Workflow, select your Apify credential in **Merge catalog rows**, leave **Matching columns** at `sku`, and paste the sample into **Catalog CSV**. Automatic retry is disabled so you can check Apify after a timeout before starting another run. [Dify app import](https://docs.dify.ai/en/cloud/use-dify/workspace/export-import-apps).
 
 ```csv
 sku,name,weight_g
@@ -26,7 +26,9 @@ Run the workflow once. The sample should return one Dataset row with SKU `00105`
 
 ## Prepare an Excel CSV or copied spreadsheet cells
 
-The **Catalog CSV** field expects comma-separated text and the imported Workflow matches the `sku` header. If Excel exported semicolons or you copied cells separated by tabs, open the CSV checker, paste your rows (including headers) or select your file, choose the separator, and click **Read CSV columns**. Confirm that `sku` appears, then use **Copy CSV for Dify** and paste into **Catalog CSV**. The checker runs in your browser and preserves values such as `00105` and `12,50`. Split larger inputs to fit the sample Workflow's 20,000-character limit. [Open the CSV checker](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-csv).
+The **Catalog CSV** field expects comma-separated text. In the CSV checker, select one or more supplier exports or paste rows with their headers, choose the separator, and click **Read CSV columns**. Use **Copy CSV for Dify** and paste into **Catalog CSV**. The checker aligns columns by name and preserves text such as `00105` and `12,50`. Split larger inputs to fit the Workflow's 20,000-character limit. [Open the CSV checker](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-csv).
+
+If two suppliers can use the same SKU, enter `Supplier,sku` in **Matching columns**, using the exact header names from your file. The Workflow stops before starting Apify if a chosen header is missing or occurs more than once. The Dify plugin compares key values without regard to letter case. For case-sensitive matching, copy the Actor JSON from the CSV checker and run it in Apify.
 
 ## Download the workbook from the same run
 

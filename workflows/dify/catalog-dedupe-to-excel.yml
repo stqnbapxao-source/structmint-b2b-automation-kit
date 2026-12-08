@@ -1,6 +1,6 @@
 app:
   name: Merge a catalog CSV to Excel
-  description: Merge catalog rows by SKU and save an Excel workbook in the Apify run.
+  description: Merge catalog rows by one or more columns and save an Excel workbook in the Apify run.
   mode: workflow
   icon: 📊
   icon_background: '#E0EAFF'
@@ -32,14 +32,22 @@ workflow:
       enabled: false
   graph:
     edges:
-    - id: start-source-merge-target
+    - id: start-source-validate-target
       source: start
+      sourceHandle: source
+      target: validate
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data: {isInIteration: false, isInLoop: false, sourceType: start, targetType: code}
+    - id: validate-source-merge-target
+      source: validate
       sourceHandle: source
       target: merge
       targetHandle: target
       type: custom
       zIndex: 0
-      data: {isInIteration: false, isInLoop: false, sourceType: start, targetType: tool}
+      data: {isInIteration: false, isInLoop: false, sourceType: code, targetType: tool}
     - id: merge-source-result-target
       source: merge
       sourceHandle: source
@@ -51,7 +59,7 @@ workflow:
     nodes:
     - id: start
       type: custom
-      height: 90
+      height: 112
       width: 244
       position: {x: 30, y: 230}
       positionAbsolute: {x: 30, y: 230}
@@ -59,7 +67,7 @@ workflow:
       targetPosition: left
       data:
         title: Catalog CSV
-        desc: Paste CSV text with a header and a sku column.
+        desc: Paste CSV text and enter comma-separated columns to match. The default is sku.
         selected: false
         type: start
         variables:
@@ -69,16 +77,78 @@ workflow:
           required: true
           max_length: 20000
           options: []
-    - id: merge
+        - variable: matching_columns
+          label: Matching columns
+          type: text-input
+          required: false
+          default: sku
+          max_length: 500
+          options: []
+    - id: validate
       type: custom
-      height: 126
+      height: 98
       width: 244
       position: {x: 334, y: 230}
       positionAbsolute: {x: 334, y: 230}
       sourcePosition: right
       targetPosition: left
       data:
-        title: Merge by SKU
+        title: Check CSV columns
+        desc: Stop before starting Apify if the selected columns are absent or invalid.
+        selected: false
+        type: code
+        code_language: python3
+        variables:
+        - variable: catalog_csv
+          value_selector: [start, catalog_csv]
+        - variable: matching_columns
+          value_selector: [start, matching_columns]
+        outputs:
+          keys: {type: string, children: null}
+        code: |
+          import csv
+          import io
+
+
+          def main(catalog_csv: str, matching_columns: str = "") -> dict[str, str]:
+              """Return the CSV match columns for the plugin.
+
+              Args:
+                  catalog_csv: Comma-separated text with a header row.
+                  matching_columns: Comma-separated names, or blank to use sku.
+
+              Returns:
+                  The normalized key list as a comma-separated string.
+
+              Raises:
+                  ValueError: If the CSV or selected headers are invalid.
+              """
+              names = (matching_columns or "").strip() or "sku"
+              keys = [name.strip() for name in names.split(",")]
+              if not all(keys) or len(keys) != len(set(keys)) or len(keys) > 20:
+                  raise ValueError("Enter one to 20 distinct comma-separated column names.")
+              try:
+                  rows = csv.reader(io.StringIO(catalog_csv.lstrip("\ufeff"), newline=""), strict=True)
+                  header = next((row for row in rows if any(cell.strip() for cell in row)), [])
+                  has_data = any(any(cell.strip() for cell in row) for row in rows)
+              except csv.Error as exc:
+                  raise ValueError("Check the CSV separator and quoting.") from exc
+              if not header or not has_data:
+                  raise ValueError("Provide a CSV header and at least one data row.")
+              missing = [key for key in keys if sum(cell.strip() == key for cell in header) != 1]
+              if missing:
+                  raise ValueError("Missing or duplicate CSV columns: " + ", ".join(missing))
+              return {"keys": ",".join(keys)}
+    - id: merge
+      type: custom
+      height: 126
+      width: 244
+      position: {x: 638, y: 230}
+      positionAbsolute: {x: 638, y: 230}
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Merge catalog rows
         desc: One Apify run saves OUTPUT.xlsx with a $0.01 charge cap.
         selected: false
         type: tool
@@ -96,7 +166,7 @@ workflow:
           retry_interval: 0
         tool_parameters:
           csv_text: {type: variable, value: [start, catalog_csv]}
-          dedupe_keys: {type: constant, value: sku}
+          dedupe_keys: {type: variable, value: [validate, keys]}
         tool_configurations:
           mode: {type: constant, value: generic}
           survivorship: {type: constant, value: most-complete}
@@ -113,8 +183,8 @@ workflow:
       type: custom
       height: 108
       width: 244
-      position: {x: 638, y: 230}
-      positionAbsolute: {x: 638, y: 230}
+      position: {x: 942, y: 230}
+      positionAbsolute: {x: 942, y: 230}
       sourcePosition: right
       targetPosition: left
       data:
