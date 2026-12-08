@@ -5,7 +5,13 @@ import { runInNewContext } from 'node:vm';
 import { stableSheetsUrlKey } from '../docs/sheets-url-key.mjs';
 
 const workflow = JSON.parse(readFileSync(new URL('../workflows/n8n/13-google-sheets-dataset-upsert-sync.json', import.meta.url)));
-const [, schedule, config, list, prepare, start, receipt] = workflow.nodes.filter(node => !node.type.endsWith('.stickyNote'));
+const nodes = new Map(workflow.nodes.map(node => [node.name, node]));
+const schedule = nodes.get('Schedule Every 6 Hours');
+const config = nodes.get('Configure Sheet & Dataset');
+const list = nodes.get('List Apify Tasks');
+const prepare = nodes.get('Prepare Sheets Task Run');
+const start = nodes.get('Start Sheets Task Run');
+const receipt = nodes.get('Keep Sheets Run ID');
 const taskId = 'PrivateSheetsTask';
 const actId = '5MJmk7ogV0xPkOkkd';
 const sampleConfig = { apifyTaskId: taskId, primaryKeyColumn: 'sku', dryRun: true };
@@ -28,7 +34,7 @@ function runCode(node, { items, upstream }) {
 test('starts one capped task run for a checked private task without copying Google credentials', () => {
   const entry = workflow.nodes.find(node => node.type.endsWith('.manualTrigger'));
   assert.equal(workflow.active, false);
-  assert.equal(workflow.connections[entry.name].main[0][0].node, config.name);
+  assert.equal(workflow.connections[entry.name].main[0][0].node, 'Manual Recovery Config');
   assert.equal(workflow.connections[schedule.name].main[0][0].node, config.name);
   assert.equal(config.parameters.assignments.assignments.find(item => item.name === 'dryRun').value, true);
   assert.equal(config.parameters.assignments.assignments.find(item => item.name === 'valueInputOption').value, 'RAW');
@@ -52,6 +58,67 @@ test('starts one capped task run for a checked private task without copying Goog
   assert.equal(url.searchParams.get('maxTotalChargeUsd'), '0.10');
   assert.equal(url.searchParams.get('waitForFinish'), '0');
   assert.equal(url.searchParams.get('restartOnError'), 'false');
+});
+
+test('manual recovery validates the existing run and follows only authenticated GET routes', () => {
+  const runId = 'ExistingSheetsRun';
+  const branch = nodes.get('Existing Apify Run?').parameters.conditions.conditions[0].leftValue.slice(3, -2);
+  assert.equal(runInNewContext(branch, { $json: { existingRunId: '   ' } }), false);
+  assert.equal(runInNewContext(branch, { $json: { existingRunId: runId } }), true);
+  assert.equal(workflow.connections['Manual Recovery Config'].main[0][0].node, 'Existing Apify Run?');
+  assert.equal(workflow.connections['Existing Apify Run?'].main[1][0].node, config.name);
+  const path = ['Read Existing Sheets Run', 'Verify Existing Sheets Run', 'Read Sheets OUTPUT', 'Read Sheets Result'];
+  assert.equal(workflow.connections['Existing Apify Run?'].main[0][0].node, path[0]);
+  for (const [index, name] of path.entries()) {
+    const successors = (workflow.connections[name]?.main ?? []).flat().map(edge => edge.node);
+    assert.deepEqual(successors, path.slice(index + 1, index + 2));
+  }
+  assert.ok(path.every(name => nodes.get(name).parameters.method !== 'POST'));
+  for (const name of ['Read Existing Sheets Run', 'Read Sheets OUTPUT']) {
+    assert.equal(nodes.get(name).parameters.genericAuthType, 'httpHeaderAuth');
+  }
+  const url = nodes.get('Read Existing Sheets Run').parameters.url.slice(3, -2);
+  assert.equal(runInNewContext(url, { $json: { existingRunId: ` ${runId} ` } }),
+    `https://api.apify.com/v2/actor-runs/${runId}`);
+  assert.throws(() => runInNewContext(url, { $json: { existingRunId: '../actor-tasks' } }), /valid Apify run ID/);
+
+  const verify = nodes.get('Verify Existing Sheets Run');
+  const upstream = { existingRunId: runId };
+  const metadata = { id: runId, actId, status: 'SUCCEEDED', actorTaskId: taskId };
+  const recovered = runCode(verify, { upstream, items: [{ json: { data: metadata } }] });
+  assert.equal(recovered.taskId, taskId);
+  assert.equal(recovered.summaryRecordUrl, `https://api.apify.com/v2/actor-runs/${runId}/key-value-store/records/OUTPUT`);
+  for (const data of [{ ...metadata, actId: 'WrongActor' }, { ...metadata, id: 'DifferentRun' }]) {
+    assert.throws(() => runCode(verify, { upstream, items: [{ json: { data } }] }), /Google Sheets Dataset Sync run/);
+  }
+});
+
+test('distinguishes preview, import, export, partial and uncertain recovery outcomes', () => {
+  const result = nodes.get('Read Sheets Result');
+  const summaryRecordUrl = 'https://api.apify.com/v2/actor-runs/ExistingSheetsRun/key-value-store/records/OUTPUT';
+  const completed = { status: 'SUCCEEDED', operationMode: 'export_service_account', dryRun: false,
+    rowsRead: 3, rowsInserted: 1, rowsUpdated: 1, rowsSkippedUnchanged: 1, rowsSkippedBudget: 0,
+    csvUrl: 'https://example.test/private', csvKey: 'OUTPUT.csv', sampleRows: [{ email: 'private@example.test' }] };
+  const read = (body, statusCode = 200, runStatus = 'SUCCEEDED') => runCode(result, {
+    upstream: { summaryRecordUrl, runStatus },
+    items: [{ json: { body, statusCode } }],
+  });
+  const preview = read({ ...completed, status: 'DRY_RUN', dryRun: true, rowsInserted: 0, rowsUpdated: 0 });
+  assert.equal(preview.resultState, 'PREVIEW');
+  assert.equal(preview.rowsInserted, 0);
+  assert.equal(preview.csvRecordUrl, summaryRecordUrl + '.csv');
+  assert.equal(preview.csvUrl, undefined);
+  assert.equal(preview.sampleRows, undefined);
+  assert.equal(read(completed).resultState, 'EXPORTED');
+  assert.equal(read({ ...completed, operationMode: 'import_public' }).resultState, 'IMPORTED');
+  assert.equal(read({ ...completed, rowsSkippedBudget: 1 }).resultState, 'PARTIAL');
+  assert.equal(read(null, 404, 'RUNNING').resultState, 'PENDING');
+  for (const unknown of [read(null, 404), read({ status: 'FAILED' }, 200, 'FAILED'), read(null, 503)]) {
+    assert.equal(unknown.resultState, 'UNVERIFIED');
+    assert.equal(unknown.csvRecordUrl, null);
+    assert.equal(unknown.rowsInserted, null);
+    assert.match(unknown.nextAction, /before resubmitting/);
+  }
 });
 
 test('checks the task and key before writing and clears inherited sources for a dataset override', () => {
