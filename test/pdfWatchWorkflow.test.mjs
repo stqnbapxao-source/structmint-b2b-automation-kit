@@ -11,6 +11,8 @@ const makeRecovery = JSON.parse(readFileSync(new URL('../workflows/make/pdf-stru
 const requestNode = workflow.nodes.find(node => node.id === 'apify-pdf-tables-watch');
 const digestNode = workflow.nodes.find(node => node.id === 'format-pdf-change-digest');
 const statusNode = workflow.nodes.find(node => node.id === 'check-run-status');
+const summaryReadNode = workflow.nodes.find(node => node.id === 'read-pdf-watch-summary');
+const summaryCheckNode = workflow.nodes.find(node => node.id === 'check-pdf-watch-summary');
 const unpackNode = workflow.nodes.find(node => node.id === 'unpack-pdf-watch-documents');
 const receipt = { runId: 'PdfWatchSample', runUrl: 'https://console.apify.com/view/runs/PdfWatchSample', pollUntil: Date.now() + 60_000 };
 
@@ -29,13 +31,14 @@ function prepareWatchInput(config) {
 /**
  * Runs the unchanged n8n Code node script using given Apify records.
  * @param {object[]} records Records returned by the Actor run.
+ * @param {number} documentsFailed Number of failed PDFs in the run summary.
  * @returns {object[]} Output digests with n8n item linkage.
  * @throws {Error} If the exported Code node fails to execute.
  */
-function formatDigests(records) {
+function formatDigests(records, documentsFailed = 0) {
   return runInNewContext(`(function () {\n${digestNode.parameters.jsCode}\n})()`, {
     $input: { all: () => records.map(json => ({ json })) },
-    $: () => ({ first: () => ({ json: receipt }) }),
+    $: name => ({ first: () => ({ json: name === 'Check PDF Watch Summary' ? { documentsFailed } : receipt }) }),
   });
 }
 
@@ -51,7 +54,11 @@ test('the two launch paths share one capped POST and manual recovery bypasses it
   assert.equal(workflow.connections['Watch Config'].main[0][0].node, 'Start PDF Watch Run');
   assert.equal(workflow.connections['Still Running?'].main[0][0].node, 'Wait Before Checking Again');
   assert.equal(workflow.connections['Wait Before Checking Again'].main[0][0].node, 'Read Apify Run Status');
-  assert.equal(workflow.connections['Still Running?'].main[1][0].node, 'Read PDF Watch Dataset');
+  assert.equal(workflow.connections['Still Running?'].main[1][0].node, summaryReadNode.name);
+  assert.equal(workflow.connections[summaryReadNode.name].main[0][0].node, summaryCheckNode.name);
+  assert.equal(workflow.connections[summaryCheckNode.name].main[0][0].node, 'Read PDF Watch Dataset');
+  assert.match(summaryReadNode.parameters.url, /\$json\.runId.*\/key-value-store\/records\/OUTPUT/);
+  assert.equal(summaryReadNode.parameters.options.response.response.outputPropertyName, 'body');
   const requests = workflow.nodes.filter(node => node.type === 'n8n-nodes-base.httpRequest');
   assert.deepEqual(requests.filter(node => node.parameters.method === 'POST'), [requestNode]);
   assert.ok(requests.every(node => node.parameters.genericAuthType === 'httpHeaderAuth' && !node.credentials));
@@ -108,6 +115,33 @@ test('empty Dataset results stay silent while malformed responses surface a reco
   assert.equal(document.json.documentId, 'fees');
   assert.equal(document.pairedItem.item, 0);
   assert.throws(() => unpack({}), /Dataset rows.*view\/runs\/PdfWatchSample/);
+});
+
+test('unchanged PDF runs pass the summary check while total processing failures surface the same run', () => {
+  /** Runs the summary check with the HTTP response. @param {number} statusCode HTTP status. @param {unknown} body Response body. @returns {object} Processing status for the same run. @throws {Error} When the Actor could not process any PDF or OUTPUT is unavailable. */
+  function checkSummary(statusCode, body) {
+    return runInNewContext(`(function () {${summaryCheckNode.parameters.jsCode}})()`, {
+      $input: { first: () => ({ json: { statusCode, body } }) },
+      $: () => ({ first: () => ({ json: receipt }) }),
+    })[0].json;
+  }
+  const unchanged = { status: 'SUCCEEDED', documentsEmitted: 0, documentsUnchanged: 1, documentsFailed: 0 };
+  assert.equal(checkSummary(200, JSON.stringify(unchanged)).processingStatus, 'SUCCEEDED');
+  assert.equal(checkSummary(200, { status: 'PARTIAL_SUCCESS', documentsFailed: 1 }).documentsFailed, 1);
+  assert.throws(() => checkSummary(200, { status: 'COMPLETED_WITH_ERRORS', documentsFailed: 2 }), /COMPLETED_WITH_ERRORS.*2 failed PDFs.*view\/runs\/PdfWatchSample/);
+  assert.throws(() => checkSummary(200, { status: 'NO_INPUT_URLS', documentsFailed: 0 }), /NO_INPUT_URLS.*view\/runs\/PdfWatchSample/);
+  assert.throws(() => checkSummary(404, 'Missing record'), /HTTP 404.*view\/runs\/PdfWatchSample/);
+  assert.throws(() => checkSummary(200, 'Not JSON'), /not valid JSON.*view\/runs\/PdfWatchSample/);
+});
+
+test('includes partial processing failures on valid change digests without adding a change alert', () => {
+  const changed = { documentId: 'fees', watchStatus: 'CHANGED', reportDiff: { hasPreviousBaseline: true, tablesChanged: 1 } };
+  const unchanged = { documentId: 'rates', watchStatus: 'UNCHANGED', reportDiff: { hasPreviousBaseline: true } };
+  const digests = formatDigests([changed, unchanged], 1);
+  assert.equal(digests.length, 1);
+  assert.equal(digests[0].json.documentsFailed, 1);
+  assert.match(digests[0].json.summaryMarkdown, /PDFs with processing errors: 1.*view\/runs\/PdfWatchSample/);
+  assert.equal(formatDigests([changed])[0].json.documentsFailed, undefined);
 });
 
 test('exports an inactive workflow that authenticates with a user-selected Header Auth credential', () => {
