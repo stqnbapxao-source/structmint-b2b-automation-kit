@@ -69,6 +69,10 @@
             "value": "{{9.data.data.actId}}"
           },
           {
+            "name": "datasetId",
+            "value": "{{9.data.data.defaultDatasetId}}"
+          },
+          {
             "name": "runUrl",
             "value": "https://console.apify.com/view/runs/{{9.data.data.id}}"
           }
@@ -188,6 +192,93 @@
             }
           ]
         ]
+      }
+    },
+    {
+      "id": 7,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/datasets/{{encodeURL(4.datasetId)}}",
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer YOUR_APIFY_API_TOKEN"
+          }
+        ],
+        "parseResponse": true
+      },
+      "filter": {
+        "name": "Original run has a Dataset ID",
+        "conditions": [[
+          {
+            "a": "{{length(ifempty(4.datasetId; \"\")) > 0}}",
+            "b": "{{true}}",
+            "o": "boolean:equal"
+          }
+        ]]
+      },
+      "metadata": {
+        "designer": {
+          "x": 1600,
+          "y": 0,
+          "name": "Check the original Dataset row count"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "workbookRows",
+            "value": "{{6.workbookRows}}"
+          },
+          {
+            "name": "datasetRows",
+            "value": "{{7.data.data.itemCount}}"
+          },
+          {
+            "name": "sourceDatasetId",
+            "value": "{{7.data.data.id}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "filter": {
+        "name": "Dataset ID matches and every workbook row is present",
+        "conditions": [[
+          {
+            "a": "{{7.data.data.id}}",
+            "b": "{{4.datasetId}}",
+            "o": "text:equal"
+          },
+          {
+            "a": "{{equal(7.data.data.itemCount; 6.workbookRows)}}",
+            "b": "{{true}}",
+            "o": "boolean:equal"
+          },
+          {
+            "a": "{{7.data.data.itemCount > 0}}",
+            "b": "{{true}}",
+            "o": "boolean:equal"
+          }
+        ]]
+      },
+      "metadata": {
+        "designer": {
+          "x": 1920,
+          "y": 0,
+          "name": "Pass the verified Dataset downstream"
+        },
+        "notes": "Use sourceDatasetId here for a following Actor. Incomplete, empty, or unverified Datasets stop before this module. Use the workbook reference from the preceding step to recover the XLSX."
       }
     }
   ],

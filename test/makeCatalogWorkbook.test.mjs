@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 
 const launcher = JSON.parse(readFileSync(new URL('../workflows/make/catalog-csv-to-excel-make-blueprint.json', import.meta.url)));
 const lookup = JSON.parse(readFileSync(new URL('../workflows/make/catalog-csv-to-excel-results-make-blueprint.json', import.meta.url)));
@@ -23,9 +24,9 @@ test('the catalog sample launches once with a cap and records uncertain outcomes
 });
 
 test('workbook lookup reads only the confirmed Dataset Merger run and requires an XLSX from its OUTPUT', () => {
-  const [, check, receipt, summary, workbook] = lookup.flow;
-  assert.deepEqual(lookup.flow.filter(node => node.mapper.method), [check, summary]);
-  assert.ok([check, summary].every(node => node.mapper.method === 'get' && node.parameters.handleErrors));
+  const [, check, receipt, summary, workbook, dataset] = lookup.flow;
+  assert.deepEqual(lookup.flow.filter(node => node.mapper.method), [check, summary, dataset]);
+  assert.ok([check, summary, dataset].every(node => node.mapper.method === 'get' && node.parameters.handleErrors));
   assert.match(check.mapper.url, /\/actor-runs\/\{\{encodeURL\(1\.runId\)\}\}/);
   assert.deepEqual(receipt.filter.conditions, [[{ a: '{{9.data.data.id}}', b: '{{1.runId}}', o: 'text:equal' }]]);
   assert.deepEqual(summary.filter.conditions, [[
@@ -43,4 +44,45 @@ test('workbook lookup reads only the confirmed Dataset Merger run and requires a
   assert.equal(url.origin, 'https://api.apify.com');
   assert.equal(url.pathname, '/v2/actor-runs/exampleRunId/key-value-store/records/OUTPUT.xlsx');
   assert.equal(url.search, '');
+});
+
+test('only the original Dataset with the full nonempty row count supplies a handoff ID', () => {
+  const [, , receipt, , workbook, dataset, pass] = lookup.flow;
+  assert.equal(receipt.mapper.variables.find(field => field.name === 'datasetId').value, '{{9.data.data.defaultDatasetId}}');
+  assert.match(dataset.mapper.url, /^https:\/\/api\.apify\.com\/v2\/datasets\/\{\{encodeURL\(4\.datasetId\)\}\}$/);
+  assert.equal(lookup.flow.indexOf(dataset), lookup.flow.indexOf(workbook) + 1);
+  assert.deepEqual(dataset.filter.conditions, [[
+    { a: '{{length(ifempty(4.datasetId; "")) > 0}}', b: '{{true}}', o: 'boolean:equal' },
+  ]]);
+  assert.equal(pass.mapper.variables.find(field => field.name === 'sourceDatasetId').value, '{{7.data.data.id}}');
+  assert.deepEqual(pass.filter.conditions, [[
+    { a: '{{7.data.data.id}}', b: '{{4.datasetId}}', o: 'text:equal' },
+    { a: '{{equal(7.data.data.itemCount; 6.workbookRows)}}', b: '{{true}}', o: 'boolean:equal' },
+    { a: '{{7.data.data.itemCount > 0}}', b: '{{true}}', o: 'boolean:equal' },
+  ]]);
+
+  /**
+   * Exercise the exported Make filters with simulated module outputs.
+   * @param {number|undefined} workbookRows Expected unique rows from the run's OUTPUT.
+   * @param {number|undefined} datasetRows Persisted Dataset row count, when available.
+   * @param {string} observedId Dataset ID returned by the metadata request.
+   * @returns {boolean} Whether the published filters allow a Dataset handoff.
+   */
+  function allowsHandoff(workbookRows, datasetRows, observedId = 'OriginalDataset') {
+    const symbols = {
+      '4.datasetId': 'OriginalDataset', '6.workbookRows': workbookRows,
+      '7.data.data.id': observedId, '7.data.data.itemCount': datasetRows,
+    };
+    const mapping = value => runInNewContext(value.slice(2, -2)
+      .replace(/\b[0-9]+(?:\.[a-z][\w]*)+/gi, token => `symbols[${JSON.stringify(token)}]`)
+      .replaceAll(';', ','), { symbols, equal: (a, b) => a === b });
+    return pass.filter.conditions[0].every(({ a, b }) => mapping(a) === mapping(b));
+  }
+
+  assert.equal(allowsHandoff(1, 1), true);
+  assert.equal(allowsHandoff(7200, 1166), false);
+  assert.equal(allowsHandoff(0, 0), false);
+  assert.equal(allowsHandoff(1, 2), false);
+  assert.equal(allowsHandoff(1, 1, 'DifferentDataset'), false);
+  assert.equal(allowsHandoff(undefined, undefined), false);
 });
