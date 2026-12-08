@@ -350,9 +350,11 @@ Restart n8n and select **StructMint** in the node picker. Add a **StructMint (Ap
 
 If the node returns a `runId`, open its `runUrl` to check the status and output in Apify. To load the result into n8n, import a matching template, configure its Apify Header Auth credential, and enter `runId` in `existingRunId` before running the manual trigger. The recovery path only reads the existing run.
 
-- [Bulk Media](./workflows/n8n/10-bulk-media-downloader-webp-to-r2-s3.json) uses **Manual Recovery Config** to find results such as the archive.
+- [Bulk Media](./workflows/n8n/10-bulk-media-downloader-webp-to-r2-s3.json) uses **Manual Recovery Config** to open an existing run. **Keep Bulk ZIP Receipt** returns the archive key, byte count, and `zipRecordUrl` before checking the file manifest. If the Dataset count differs from `OUTPUT`, use the receipt to inspect or download the ZIP from that same run.
 - [Podcast transcription](./workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json) uses **Manual Recovery Config** to recover RAG chunks and caption links from runs with RAG enabled. For caption-only results, open the run’s Key-value store from `runUrl`.
 - [Catalog workbook](./workflows/n8n/17-catalog-csv-to-excel-dedupe.json) uses **Workbook Config** to recover `OUTPUT.xlsx` when the existing run was configured to export Excel.
+
+To download a Bulk archive in n8n, add an **HTTP Request** after **Keep Bulk ZIP Receipt** when `zipRecordUrl` is present. Use `GET`, map `zipRecordUrl` as the URL, keep the same Apify Header Auth credential, and choose **Response Format → File**. The archive can also be downloaded in the matching Apify run under **Storage → Key-value store**. [n8n HTTP Request](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/#response) · [Apify run file API](https://docs.apify.com/api/v2/actor-run-key-value-store-record-get).
 
 ### Ready & Live Today (`n8n`)
 0. [`00-ats-hiring-and-disclosed-salary-tracker.json`](./workflows/n8n/00-ats-hiring-and-disclosed-salary-tracker.json) — **Ashby Salary Tiers + Lever Hiring Velocity + Greenhouse Departments** (`$0` Actor start).

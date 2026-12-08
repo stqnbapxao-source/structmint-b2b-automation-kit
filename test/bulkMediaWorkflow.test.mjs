@@ -49,6 +49,8 @@ test('the manual and scheduled entry points share one capped, non-retrying launc
   assert.equal(workflow.connections['Still Running?'].main[0][0].node, 'Wait Before Checking Again');
   assert.equal(workflow.connections['Wait Before Checking Again'].main[0][0].node, 'Read Apify Run Status');
   assert.equal(workflow.connections['Still Running?'].main[1][0].node, 'Read Run Output');
+  assert.equal(workflow.connections['Read Run Output'].main[0][0].node, 'Keep Bulk ZIP Receipt');
+  assert.equal(workflow.connections['Keep Bulk ZIP Receipt'].main[0][0].node, 'Read Dataset Rows');
 });
 
 test('manual recovery keeps the same receipt and has no path to the launch POST', () => {
@@ -69,6 +71,7 @@ test('manual recovery keeps the same receipt and has no path to the launch POST'
       pending.push(edge.node);
     }
   }
+  assert.ok(reachable.has('Keep Bulk ZIP Receipt'));
   assert.ok(reachable.has('Prepare Asset Manifest Row'));
   assert.ok([...reachable].every(name => nodes[name].parameters.method !== 'POST'));
   const [receipt] = executeCode('Keep Apify Run ID', { existingRunId: ` ${runId} ` });
@@ -118,11 +121,17 @@ test('polling retains the ID through pending and terminal states', () => {
 test('the ZIP comes from OUTPUT while partial batches retain every downloaded file', () => {
   const outputs = {
     'Keep Apify Run ID': { runId, runUrl: 'https://console.apify.com/view/runs/' + runId },
-    'Read Run Output': {
-      status: 'PARTIAL', downloadedCount: 2, budgetLimitReached: true, budgetSkippedCount: 1,
-      zipArchiveKey: 'ARCHIVE.zip', zipArchiveUrl: 'https://example.com/ARCHIVE.zip',
-    },
   };
+  const summary = {
+    status: 'PARTIAL', downloadedCount: 2, budgetLimitReached: true, budgetSkippedCount: 1,
+    zipArchiveKey: 'inventory December.zip', zipArchiveUrl: 'https://example.com/ARCHIVE.zip',
+    zipEntryCount: 2, zipArchiveBytes: 6229375,
+  };
+  const [receipt] = executeCode('Keep Bulk ZIP Receipt', summary, outputs);
+  outputs['Keep Bulk ZIP Receipt'] = receipt.json;
+  assert.equal(receipt.json.zipEntryCount, 2);
+  assert.equal(receipt.json.zipArchiveBytes, 6229375);
+  assert.equal(receipt.json.zipRecordUrl, 'https://api.apify.com/v2/actor-runs/exampleRunId/key-value-store/records/inventory%20December.zip');
   const rows = [
     { status: 'downloaded', filename: 'one.webp', zipEntryPath: 'one.webp', kvsUrl: 'https://example.com/one.webp' },
     { status: 'downloaded', filename: 'two.pdf', zipEntryPath: 'files/two.pdf',
@@ -143,14 +152,19 @@ test('the ZIP comes from OUTPUT while partial batches retain every downloaded fi
   for (const row of result) {
     assert.equal(row.runId, runId);
     assert.equal(row.zipArchiveUrl, 'https://example.com/ARCHIVE.zip');
-    assert.equal(row.zipArchiveKey, 'ARCHIVE.zip');
+    assert.equal(row.zipArchiveKey, 'inventory December.zip');
+    assert.equal(row.zipRecordUrl, receipt.json.zipRecordUrl);
     assert.equal(row.actorOutputStatus, 'PARTIAL');
     assert.equal(row.budgetLimitReached, true);
     assert.equal(row.budgetSkippedCount, 1);
   }
   assert.throws(() => executeCode('Prepare Asset Manifest Row', { body: rows.slice(1) }, outputs), /different download totals/);
-  outputs['Read Run Output'] = { status: 'SUCCEEDED', downloadedCount: 0 };
+  const [empty] = executeCode('Keep Bulk ZIP Receipt', { status: 'SUCCEEDED', downloadedCount: 0 }, outputs);
+  outputs['Keep Bulk ZIP Receipt'] = empty.json;
+  assert.equal(empty.json.zipRecordUrl, null);
   assert.deepEqual(executeCode('Prepare Asset Manifest Row', { body: [] }, outputs), []);
-  outputs['Read Run Output'].status = 'FAILED';
+  const [failed] = executeCode('Keep Bulk ZIP Receipt', { status: 'FAILED' }, outputs);
+  outputs['Keep Bulk ZIP Receipt'] = failed.json;
   assert.throws(() => executeCode('Prepare Asset Manifest Row', { body: [] }, outputs), /reported failure/);
+  assert.throws(() => executeCode('Keep Bulk ZIP Receipt', { status: 'SUCCEEDED' }, outputs), /OUTPUT could not be read/);
 });

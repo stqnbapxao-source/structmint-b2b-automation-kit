@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\nConvert images, keep PDFs and download the ZIP or individual files. Watch mode skips assets already seen under the same watch key. A run-start fee can still apply when no files are new.\n\n### Set up\n1. Create an n8n **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select that same credential in **Start Bulk Media Run**, **Read Apify Run Status**, **Read Run Output** and **Read Dataset Rows**.\n2. Edit URLs and the watch key in **Media Source Config**. For cloud sync, configure the Actor's S3/R2 inputs in **Start Bulk Media Run**. The sample stores files in Apify.\n3. Use **Run Sample Manually** once. Before enabling the 07:30 schedule, check the workflow timezone and disable any old copy of the same schedule.\n\nOpen **Read Run Output** for ZIP details, counts and billing. **Prepare Asset Manifest Row** emits one item per downloaded file. To recover results after a timeout, copy the ID from **Keep Apify Run ID** into **Manual Recovery Config**, then select **Run Sample Manually**. If the launch returned no ID, check [Apify run history](https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs) first.",
+        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\nConvert images, keep PDFs and download the ZIP or individual files. Watch mode skips assets already seen under the same watch key. A run-start fee can still apply when no files are new.\n\n### Set up\n1. Create an n8n **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select that same credential in **Start Bulk Media Run**, **Read Apify Run Status**, **Read Run Output** and **Read Dataset Rows**.\n2. Edit URLs and the watch key in **Media Source Config**. For cloud sync, configure the Actor's S3/R2 inputs in **Start Bulk Media Run**. The sample stores files in Apify.\n3. Use **Run Sample Manually** once. Before enabling the 07:30 schedule, check the workflow timezone and disable any old copy of the same schedule.\n\nOpen **Keep Bulk ZIP Receipt** for the archive link and counts. **Read Run Output** includes billing details. **Prepare Asset Manifest Row** emits one item per downloaded file. To recover results after a timeout, copy the ID from **Keep Apify Run ID** into **Manual Recovery Config**, then select **Run Sample Manually**. If the launch returned no ID, check [Apify run history](https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs) first.",
         "height": 550,
         "width": 660
       },
@@ -51,7 +51,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## 3. Read ZIP, counts and new files\nZIP links and billing diagnostics come from the run's `OUTPUT` record. Open it even when there are zero new files. The final node emits downloaded assets only. Check `actorOutputStatus`, `budgetLimitReached` and `budgetSkippedCount` before treating the batch as complete. Access to stored files can require Apify credentials.\nIf you uploaded to a private bucket, use cloudBucket and cloudKey with your storage credential. For an upload started in Apify Console, enter its existing run ID in Manual Recovery Config.",
+        "content": "## 3. Read ZIP, counts and new files\n**Keep Bulk ZIP Receipt** returns the authenticated `zipRecordUrl` and counts before the workflow reads the per-file Dataset. Open this node even when there are zero new files or the manifest fails its count check. The final node emits downloaded assets only. Check `actorOutputStatus`, `budgetLimitReached` and `budgetSkippedCount` before treating the batch as complete. Access to stored files can require Apify credentials.\nIf you uploaded to a private bucket, use cloudBucket and cloudKey with your storage credential. For an upload started in Apify Console, enter its existing run ID in Manual Recovery Config.",
         "height": 550,
         "width": 710
       },
@@ -320,7 +320,20 @@
     },
     {
       "parameters": {
-        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $('Keep Apify Run ID').first().json.runId + '/dataset/items?format=json' }}",
+        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst output = $input.first().json;\nif (!['SUCCEEDED', 'PARTIAL', 'FAILED'].includes(output.status) ||\n    (output.status !== 'FAILED' && (!Number.isSafeInteger(output.downloadedCount) || output.downloadedCount < 0))) {\n  throw new Error('Apify OUTPUT could not be read. Review ' + runUrl);\n}\n\nconst archiveKey = typeof output.zipArchiveKey === 'string' && output.zipArchiveKey.trim()\n  ? output.zipArchiveKey : null;\nconst zipRecordUrl = archiveKey\n  ? 'https://api.apify.com/v2/actor-runs/' + encodeURIComponent(runId) +\n    '/key-value-store/records/' + encodeURIComponent(archiveKey)\n  : null;\n\nreturn [{ json: {\n  runId,\n  runUrl,\n  actorOutputStatus: output.status,\n  downloadedCount: output.downloadedCount ?? null,\n  failedCount: output.failedCount ?? null,\n  budgetLimitReached: output.budgetLimitReached ?? null,\n  budgetSkippedCount: output.budgetSkippedCount ?? null,\n  zipArchiveKey: archiveKey,\n  zipArchiveUrl: output.zipArchiveUrl ?? null,\n  zipArchiveBytes: output.zipArchiveBytes ?? null,\n  zipEntryCount: output.zipEntryCount ?? null,\n  zipRecordUrl\n} }];"
+      },
+      "id": "keep-bulk-zip-receipt",
+      "name": "Keep Bulk ZIP Receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2130,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId + '/dataset/items?format=json' }}",
         "options": {
           "timeout": 30000,
           "response": {
@@ -338,20 +351,20 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2130,
+        2360,
         240
       ]
     },
     {
       "parameters": {
-        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst summary = $('Read Run Output').first().json;\nconst rows = $input.first().json.body;\n\nif (!['SUCCEEDED', 'PARTIAL', 'FAILED'].includes(summary.status) || !Array.isArray(rows)) {\n  throw new Error('Apify results could not be read. Review ' + runUrl);\n}\n\nconst downloaded = rows.filter(row => row.status === 'downloaded');\nif (downloaded.length !== summary.downloadedCount) {\n  throw new Error('The dataset and OUTPUT report different download totals. Review ' + runUrl);\n}\nif (summary.status === 'FAILED') {\n  throw new Error('The Actor reported failure. Review OUTPUT and the log at ' + runUrl);\n}\n\nreturn downloaded.map(row => ({\n  json: {\n    filename: row.filename,\n    mimeType: row.mimeType,\n    originalBytes: row.originalBytes,\n    finalBytes: row.finalBytes,\n    bytesSaved: row.bytesSaved,\n    sha256: row.sha256,\n    targetUrl: row.cloudUrl || row.kvsUrl,\n    cloudProvider: row.cloudProvider ?? null,\n    cloudBucket: row.cloudBucket ?? null,\n    cloudKey: row.cloudKey ?? null,\n    cloudUrl: row.cloudUrl ?? null,\n    kvsUrl: row.kvsUrl ?? null,\n    zipEntryPath: row.zipEntryPath ?? null,\n    zipArchiveUrl: summary.zipArchiveUrl ?? null,\n    zipArchiveKey: summary.zipArchiveKey ?? null,\n    sourceUrl: row.sourceUrl,\n    runId,\n    runUrl,\n    actorOutputStatus: summary.status,\n    budgetLimitReached: summary.budgetLimitReached,\n    budgetSkippedCount: summary.budgetSkippedCount\n  }\n}));"
+        "jsCode": "const receipt = $('Keep Bulk ZIP Receipt').first().json;\nconst { runId, runUrl } = receipt;\nconst rows = $input.first().json.body;\n\nif (receipt.actorOutputStatus === 'FAILED') {\n  throw new Error('The Actor reported failure. Review the ZIP receipt and log at ' + runUrl);\n}\nif (!Array.isArray(rows)) {\n  throw new Error('The dataset could not be read. The ZIP receipt is available for ' + runUrl);\n}\n\nconst downloaded = rows.filter(row => row.status === 'downloaded');\nif (downloaded.length !== receipt.downloadedCount) {\n  throw new Error('The dataset and OUTPUT report different download totals. Review the ZIP receipt for ' + runUrl);\n}\n\nreturn downloaded.map(row => ({\n  json: {\n    filename: row.filename,\n    mimeType: row.mimeType,\n    originalBytes: row.originalBytes,\n    finalBytes: row.finalBytes,\n    bytesSaved: row.bytesSaved,\n    sha256: row.sha256,\n    targetUrl: row.cloudUrl || row.kvsUrl,\n    cloudProvider: row.cloudProvider ?? null,\n    cloudBucket: row.cloudBucket ?? null,\n    cloudKey: row.cloudKey ?? null,\n    cloudUrl: row.cloudUrl ?? null,\n    kvsUrl: row.kvsUrl ?? null,\n    zipEntryPath: row.zipEntryPath ?? null,\n    zipArchiveUrl: receipt.zipArchiveUrl,\n    zipArchiveKey: receipt.zipArchiveKey,\n    zipRecordUrl: receipt.zipRecordUrl,\n    sourceUrl: row.sourceUrl,\n    runId,\n    runUrl,\n    actorOutputStatus: receipt.actorOutputStatus,\n    budgetLimitReached: receipt.budgetLimitReached,\n    budgetSkippedCount: receipt.budgetSkippedCount\n  }\n}));"
       },
       "id": "format-manifest",
       "name": "Prepare Asset Manifest Row",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2360,
+        2590,
         240
       ]
     }
@@ -496,7 +509,7 @@
       "main": [
         [
           {
-            "node": "Read Dataset Rows",
+            "node": "Keep Bulk ZIP Receipt",
             "type": "main",
             "index": 0
           }
@@ -508,6 +521,17 @@
         [
           {
             "node": "Prepare Asset Manifest Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Bulk ZIP Receipt": {
+      "main": [
+        [
+          {
+            "node": "Read Dataset Rows",
             "type": "main",
             "index": 0
           }
