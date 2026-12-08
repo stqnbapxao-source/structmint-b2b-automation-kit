@@ -848,6 +848,27 @@
             </label>
           </div>
           <p><label><input type="checkbox" name="includeRag"> Include RAG chunks</label></p>
+          <details class="sample-json">
+            <summary>Prepare Actor input for these files</summary>
+            <label for="audio-run-urls">Public audio or video URLs, one per duration in the same order</label>
+            <textarea id="audio-run-urls" name="mediaUrls" rows="3" spellcheck="false"></textarea>
+            <p class="estimate-notes">Use file URLs here. For an RSS feed, set its episode limit in Apify.</p>
+            <label id="audio-run-provider" hidden>BYOK provider
+              <select name="provider">
+                <option value="groq">Groq</option>
+                <option value="openai">OpenAI</option>
+                <option value="deepgram">Deepgram</option>
+              </select>
+            </label>
+            <div class="cta-row"><button class="btn" type="submit">Prepare Audio JSON</button></div>
+            <p id="audio-run-status" role="status"></p>
+            <div id="audio-run-result" hidden>
+              <label for="audio-run-json">Audio Transcriber input JSON</label>
+              <textarea id="audio-run-json" name="runInput" rows="7" readonly spellcheck="false"></textarea>
+              <p id="audio-run-options"></p>
+              <button class="btn" type="button" id="audio-run-copy">Copy JSON</button>
+            </div>
+          </details>
         </form>
         <noscript><p class="estimate-notes">The table shows one 60-minute file using built-in Whisper at 2 GB on Free, with RAG off.</p></noscript>
         <p class="estimate-error" id="audio-cost-error" role="status" hidden>Enter at least one positive duration in m:ss format, with seconds from 00 to 59.</p>
@@ -877,6 +898,11 @@
         const audioCostTotal = document.querySelector('#audio-cost-total');
         const audioCostError = document.querySelector('#audio-cost-error');
         const audioChargeRows = document.querySelectorAll('#audio-cost [data-event]');
+        const audioRunProvider = document.querySelector('#audio-run-provider');
+        const audioRunStatus = document.querySelector('#audio-run-status');
+        const audioRunResult = document.querySelector('#audio-run-result');
+        const audioRunOptions = document.querySelector('#audio-run-options');
+        const audioRunCopy = document.querySelector('#audio-run-copy');
 
         /**
          * Parses a single m:ss duration, rounding up any started minute.
@@ -892,10 +918,14 @@
 
         /**
          * Updates the per-event quantities and estimated total for one Audio run.
-         * @returns {void}
+         * @returns {{valid: boolean, fileCount: number, durationLimit: number, total: number}} Rendered estimate data.
          */
         function renderAudioCost() {
-          const { durations, engine, maxDurationMinutes, tier, memoryGb, includeRag } = audioCostForm.elements;
+          const { durations, engine, maxDurationMinutes, tier, memoryGb, includeRag, runInput } = audioCostForm.elements;
+          audioRunProvider.hidden = engine.value !== 'byok';
+          audioRunResult.hidden = true;
+          audioRunStatus.textContent = '';
+          runInput.value = '';
           const minuteCounts = durations.value.split('\n').map(line => line.trim()).filter(Boolean).map(readStartedAudioMinutes);
           const requestedLimit = Number(maxDurationMinutes.value);
           const freeSmall = engine.value === 'hq' && tier.value === 'free';
@@ -930,10 +960,91 @@
           audioCostError.hidden = valid;
           audioCostError.textContent = error;
           audioCostTotal.textContent = valid ? formatActorCharge(total) : '—';
+          return { valid, fileCount: minuteCounts.length, durationLimit, total };
+        }
+
+        /**
+         * Parses a set of distinct public file URLs without fetching them.
+         * @param {string} text File URLs, one per line.
+         * @returns {string[]} Normalized HTTP or HTTPS URLs.
+         * @throws {Error} If any address is invalid, contains user credentials, or is repeated.
+         */
+        function readAudioFileUrls(text) {
+          const urls = text.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+            let url;
+            try {
+              url = new URL(line);
+            } catch {
+              throw new Error('Enter full public HTTP or HTTPS file URLs.');
+            }
+            if (!/^https?:\/\//i.test(line) || /\s/.test(line) || url.username || url.password) {
+              throw new Error('Use public HTTP or HTTPS file URLs without credentials.');
+            }
+            url.hash = '';
+            return url.href;
+          });
+          if (new Set(urls).size !== urls.length) throw new Error('Enter each audio file URL once.');
+          return urls;
+        }
+
+        /**
+         * Prepares one direct-file Actor input and its corresponding run options locally.
+         * @param {SubmitEvent} event Submission from the Audio estimate form.
+         * @returns {void}
+         */
+        function prepareAudioRunInput(event) {
+          event.preventDefault();
+          const estimate = renderAudioCost();
+          if (!estimate.valid) {
+            audioRunStatus.textContent = audioCostError.textContent;
+            return;
+          }
+          const { mediaUrls, engine, provider, memoryGb, includeRag, runInput } = audioCostForm.elements;
+          try {
+            const urls = readAudioFileUrls(mediaUrls.value);
+            if (urls.length !== estimate.fileCount) throw new Error(`Enter exactly ${estimate.fileCount} file URLs to match the durations above.`);
+            const byok = engine.value === 'byok';
+            runInput.value = JSON.stringify({
+              mediaUrls: urls,
+              modelSize: engine.value === 'hq' ? 'small' : 'base',
+              byokProvider: byok ? provider.value : 'none',
+              maxDurationMinutes: estimate.durationLimit,
+              includeSrt: true,
+              includeVtt: true,
+              includeMarkdown: true,
+              saveFilesToKvs: true,
+              includeRagChunks: includeRag.checked,
+              watchMode: false,
+            }, null, 2);
+            const capUsd = (Math.ceil(estimate.total / 10000) / 100).toFixed(2);
+            const byokHint = byok ? ' Enter your provider key in Apify and check the provider’s separate price.' : '';
+            audioRunOptions.textContent = `Paste into the Actor’s JSON input. In Run options, select ${memoryGb.value} GB and set Maximum cost per run to $${capUsd} for the durations shown.${byokHint}`;
+            audioRunStatus.textContent = 'Input ready for one run.';
+            audioRunResult.hidden = false;
+          } catch (error) {
+            audioRunStatus.textContent = error instanceof Error ? error.message : 'Could not prepare Audio input.';
+          }
+        }
+
+        /**
+         * Copies the generated Audio input or selects it for manual copying.
+         * @returns {Promise<void>} Settles after showing the copy status.
+         */
+        async function copyAudioRunInput() {
+          const { runInput } = audioCostForm.elements;
+          try {
+            await navigator.clipboard.writeText(runInput.value);
+            audioRunStatus.textContent = 'Audio JSON copied.';
+          } catch {
+            runInput.focus();
+            runInput.select();
+            audioRunStatus.textContent = 'Audio JSON selected. Use your device’s Copy command.';
+          }
         }
 
         audioCostForm.addEventListener('input', renderAudioCost);
-        audioCostForm.addEventListener('submit', (event) => event.preventDefault());
+        audioCostForm.addEventListener('submit', prepareAudioRunInput);
+        audioRunCopy.addEventListener('click', copyAudioRunInput);
         audioCostForm.hidden = false;
         renderAudioCost();
       </script>

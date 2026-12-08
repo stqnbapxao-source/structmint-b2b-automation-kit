@@ -10,34 +10,54 @@ assert.ok(script && formatCharge, 'The published audio estimator and formatter a
 
 /**
  * Runs the published Audio estimator with a minimal form and table representation.
- * @param {object} options Values for one Audio run estimate.
- * @returns {{total: string, valid: boolean, error: string, rows: Record<string, string[]>}} Displayed charges.
+ * @param {object} options Values for one Audio run estimate and optional file URLs.
+ * @returns {object} Displayed charges and the prepared Audio input if requested.
  * @throws {Error} If the estimator cannot render with the supplied controls.
  */
-function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60' }) {
+function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', urls, provider = 'groq', nextDurations }) {
   const rows = ['start', 'minute', 'rag'].map(event => ({ dataset: { event }, cells: [null, {}, {}, {}] }));
+  const listeners = {};
   const form = {
     hidden: true,
     elements: {
       durations: { value: durations }, engine: { value: engine }, tier: { value: tier },
       memoryGb: { value: memoryGb }, includeRag: { checked: includeRag },
       maxDurationMinutes: { value: maxDurationMinutes },
+      mediaUrls: { value: urls ?? '' }, provider: { value: provider }, runInput: { value: '' },
     },
-    addEventListener: () => {},
+    addEventListener: (type, handler) => { listeners[type] = handler; },
   };
   const total = {};
   const error = {};
+  const runStatus = {};
+  const runResult = {};
+  const runOptions = {};
+  const runProvider = {};
+  const runCopy = { addEventListener: () => {} };
   const selectors = new Map([
     ['#audio-cost-form', form], ['#audio-cost-total', total], ['#audio-cost-error', error],
+    ['#audio-run-status', runStatus], ['#audio-run-result', runResult], ['#audio-run-options', runOptions],
+    ['#audio-run-provider', runProvider], ['#audio-run-copy', runCopy],
   ]);
   runInNewContext(`${formatCharge}\n${script}`, {
     document: { querySelector: selector => selectors.get(selector), querySelectorAll: () => rows },
+    URL,
   });
   assert.equal(form.hidden, false);
+  if (urls !== undefined) listeners.submit({ preventDefault() {} });
+  if (nextDurations !== undefined) {
+    form.elements.durations.value = nextDurations;
+    listeners.input();
+  }
   return {
     total: total.textContent,
     valid: error.hidden,
     error: error.textContent,
+    input: form.elements.runInput.value ? JSON.parse(form.elements.runInput.value) : null,
+    runHidden: runResult.hidden,
+    providerHidden: runProvider.hidden,
+    runStatus: runStatus.textContent,
+    runOptions: runOptions.textContent,
     rows: Object.fromEntries(rows.map(row => [row.dataset.event, row.cells.slice(1).map(cell => cell.textContent)])),
   };
 }
@@ -88,4 +108,39 @@ test('checks the configured per-file limit and supports eligible 180-minute epis
     assert.equal(invalid.valid, false);
     assert.match(invalid.error, /from 1 to 180 minutes/);
   }
+});
+
+test('prepares the run using the same duration ceiling, model, RAG selection and RAM as the quote', () => {
+  const urls = 'https://example.com/episode.mp3';
+  const result = estimate({ durations: '59:07', urls, memoryGb: '4', includeRag: true });
+  assert.equal(result.total, '$0.34020');
+  assert.equal(result.runHidden, false);
+  assert.equal(result.providerHidden, true);
+  assert.deepEqual(result.input, {
+    mediaUrls: [urls], modelSize: 'base', byokProvider: 'none', maxDurationMinutes: 60,
+    includeSrt: true, includeVtt: true, includeMarkdown: true, saveFilesToKvs: true,
+    includeRagChunks: true, watchMode: false,
+  });
+  assert.match(result.runOptions, /4 GB.*\$0\.35/);
+
+  const small = estimate({ engine: 'hq', durations: '9:59', urls, maxDurationMinutes: '120' });
+  assert.equal(small.input.modelSize, 'small');
+  assert.equal(small.input.maxDurationMinutes, 10);
+  assert.equal(small.input.includeRagChunks, false);
+
+  const byok = estimate({ engine: 'byok', provider: 'deepgram', durations: '0:12', urls });
+  assert.equal(byok.providerHidden, false);
+  assert.equal(byok.input.byokProvider, 'deepgram');
+  assert.equal(Object.hasOwn(byok.input, 'byokApiKey'), false);
+  assert.match(byok.runOptions, /\$0\.01.*Enter your provider key in Apify/);
+});
+
+test('rejects mismatched or duplicate file URLs and clears prepared input when the quote changes', () => {
+  const urls = 'https://example.com/episode.mp3';
+  assert.match(estimate({ durations: '0:12\n0:12', urls }).runStatus, /exactly 2/);
+  assert.match(estimate({ durations: '0:12\n0:12', urls: urls + '\n' + urls + '#chapter' }).runStatus, /once/);
+  assert.match(estimate({ durations: '0:12', urls: 'https://user:password@example.com/file.mp3' }).runStatus, /without credentials/);
+  const changed = estimate({ durations: '0:12', urls, nextDurations: '1:12' });
+  assert.equal(changed.input, null);
+  assert.equal(changed.runHidden, true);
 });
