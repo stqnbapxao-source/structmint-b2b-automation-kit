@@ -436,6 +436,7 @@
         <h3>Shopify CSV to WebP ZIP</h3>
         <p>Prepare Bulk Media input from the product and variant image columns. Your CSV stays in this browser.</p>
         <p>The three-row sample produces two WebP images in one ZIP. Estimated Free-tier Actor charge at 1 GB with Apify storage is <strong>$0.00915</strong>. <a href="./sample-outputs/catalog-webp-preview.zip" download>Download the sample ZIP</a>.</p>
+        <p><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/2">Request a free sample run</a> with 5&ndash;10 public image URLs.</p>
         <form id="shopify-csv-form" hidden>
           <label for="shopify-csv-file">Choose a Shopify CSV file</label>
           <input id="shopify-csv-file" name="productCsv" type="file" accept=".csv,text/csv">
@@ -443,9 +444,9 @@
           <textarea id="shopify-csv-pasted" name="pastedCsv" rows="4" spellcheck="false"></textarea>
           <label for="shopify-csv-batch-size">Images to prepare for this run</label>
           <select id="shopify-csv-batch-size" name="batchSize">
-            <option value="">All eligible image URLs</option>
             <option value="5">First 5 unique image URLs</option>
             <option value="10">First 10 unique image URLs</option>
+            <option value="">All eligible image URLs</option>
           </select>
           <details>
             <summary>Continue after earlier ZIP runs</summary>
