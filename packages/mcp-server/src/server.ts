@@ -18,7 +18,7 @@ import {
 /** Package name reported during MCP `initialize`. */
 export const SERVER_NAME = "structmint-mcp-server";
 /** Package version reported during MCP `initialize`. */
-export const SERVER_VERSION = "1.1.0";
+export const SERVER_VERSION = "1.1.1";
 
 const MAX_RESPONSE_CHARS = 400_000;
 

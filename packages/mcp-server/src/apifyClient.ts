@@ -93,7 +93,7 @@ export class ApifyActorRunner {
 		);
 		this.fetchImpl = options.fetchImpl ?? fetch;
 		this.env = options.env ?? process.env;
-		this.serverVersion = options.serverVersion ?? "1.1.0";
+		this.serverVersion = options.serverVersion ?? "1.1.1";
 	}
 
 	/**
