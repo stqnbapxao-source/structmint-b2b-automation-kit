@@ -85,7 +85,7 @@
     }
     .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
     .btn:hover { opacity: 0.92; }
-    #sample-outputs { font-size: 17px; margin: 24px 0 8px; }
+    #sample-outputs, #own-run-files { font-size: 17px; margin: 24px 0 8px; }
     .sample-outputs { margin: 0; padding-left: 21px; font-size: 14px; }
     .sample-outputs li + li { margin-top: 8px; }
     .sample-outputs a[download] { font-weight: 600; white-space: nowrap; }
@@ -203,7 +203,7 @@
 
     <section id="apify-samples" aria-labelledby="apify-samples-title">
       <h2 id="apify-samples-title">Try StructMint on Apify</h2>
-      <p>Each example comes with sample input. Sign in to Apify to load it and review the price and run limit before starting.</p>
+      <p>Each example comes with sample input. Sign in to Apify to load it and review the price and run limit before starting. <a href="#own-run-files">Find files from a completed run.</a></p>
       <div class="cta-row">
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
@@ -304,6 +304,13 @@
         <li><strong>Audio captions</strong> &middot; Three cues from the 12-second clip. The raw Whisper captions preserve the model's wording.
           <a href="./sample-outputs/whisper-sample.vtt" download>WebVTT</a>
         </li>
+      </ul>
+      <h3 id="own-run-files">Download files from your run</h3>
+      <p>Open your completed run in Apify Console. Go to <strong>Storage &rarr; Key-value store</strong> and use the download icon next to the file. The <strong>Output</strong> tab shows the dataset preview.</p>
+      <ul class="sample-outputs" aria-labelledby="own-run-files">
+        <li><strong>Catalog merge</strong> &middot; Download <code>OUTPUT.xlsx</code> for Excel or <code>OUTPUT.csv</code> for CSV.</li>
+        <li><strong>Catalog images</strong> &middot; Download <code>ARCHIVE.zip</code> if the run saved a ZIP to Apify storage.</li>
+        <li><strong>Audio</strong> &middot; Download the requested <code>.srt</code>, <code>.vtt</code>, or <code>.md</code> files.</li>
       </ul>
     </section>
 
