@@ -101,6 +101,33 @@ test('keeps verified delivered jobs when a feed warns or delivery is deferred', 
   assert.match(result.digestMarkdown, /Source: Jobicy · https:\/\/example\.com\/jobs\/backend/);
 });
 
+test('shows each available feed count, distinguishes an empty feed, and preserves unknown losses', () => {
+  const result = format({
+    ...healthy, deliveredCount: 1, checkpointStatus: 'committed',
+    warnings: ['Remote OK feed unavailable or deferred.'],
+    perSourceStats: {
+      jobicy: { readStatus: 'partial', unavailableFeeds: 1, candidates: 15, normalized: 12, matched: 8, unique: 7 },
+      remoteok: { readStatus: 'unavailable', candidates: null },
+      weworkremotely: { readStatus: 'empty', candidates: 0, normalized: 0, matched: 0, unique: 0 },
+    },
+  }, [listing]);
+  assert.deepEqual(result.droppedBySource, { Jobicy: 8, 'Remote OK': null, 'We Work Remotely': 0 });
+  assert.match(result.digestMarkdown, /Jobicy \(available pages only\): 8 of 15 dropped before delivery \(3 normalization, 4 filters, 1 duplicates\)/);
+  assert.match(result.digestMarkdown, /Remote OK: feed unavailable; dropped count unknown/);
+  assert.match(result.digestMarkdown, /We Work Remotely: feed returned 0 listings/);
+  assert.equal(result.newJobsCount, 1);
+});
+
+test('keeps healthy empty feeds quiet and skips inconsistent optional counts', () => {
+  const result = format({ ...healthy, perSourceStats: {
+    jobicy: { readStatus: 'empty', candidates: 0, normalized: 0, matched: 0, unique: 0 },
+    remoteok: { readStatus: 'ok', candidates: 2, normalized: 3, matched: 2, unique: 1 },
+  } }, []);
+  assert.deepEqual(result.droppedBySource, { Jobicy: 0 });
+  assert.equal(result.shouldNotify, false);
+  assert.doesNotMatch(result.digestMarkdown, /Remote OK: .* dropped before delivery/);
+});
+
 test('raises errors on unavailable data and warns when delivery cannot be verified', () => {
   assert.throws(() => format(healthy, [], { summaryStatus: 404 }), /OUTPUT.*HTTP 404.*RemoteWatchExample/);
   assert.throws(() => format(healthy, [], { datasetStatus: 500 }), /existing Remote Jobs Dataset.*RemoteWatchExample/);
