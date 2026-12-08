@@ -328,6 +328,28 @@ Choose a remote HTTP preset and sign in to Apify when your client prompts you. I
 
 Import a `.json` file from [`workflows/n8n/`](./workflows/n8n/) with **Import from File**, or import a blueprint from [`workflows/make/`](./workflows/make/). Follow the template's credential instructions and review its run cap before starting.
 
+### Install the StructMint node on self-hosted n8n
+
+The templates above use built-in n8n nodes. To use the dedicated StructMint node in a self-hosted instance that allows community nodes, build the package from the reviewed checkout. These steps were verified with Node.js 24 and n8n 2.49.9.
+
+```sh
+git clone https://github.com/stqnbapxao-source/n8n-nodes-structmint.git
+cd n8n-nodes-structmint
+git switch --detach 47c145df0e8187e8649932a753538974b5c68423
+npm ci
+npm run build
+npm pack
+```
+
+On the n8n host, install the resulting file in n8n's community node directory.
+
+```sh
+mkdir -p ~/.n8n/nodes
+npm install --prefix ~/.n8n/nodes --omit=peer /absolute/path/to/n8n-nodes-structmint-0.1.0.tgz
+```
+
+For Docker, copy the package into the container and use its persistent n8n user folder for the install. Restart n8n and select **StructMint** in the node picker. Add a **StructMint (Apify API)** credential and set the maximum charge before starting an Actor. [n8n manual installation](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation)
+
 ### Ready & Live Today (`n8n`)
 0. [`00-ats-hiring-and-disclosed-salary-tracker.json`](./workflows/n8n/00-ats-hiring-and-disclosed-salary-tracker.json) — **Ashby Salary Tiers + Lever Hiring Velocity + Greenhouse Departments** (`$0` Actor start).
 1. [`01-b2b-lead-dedupe-email-phone-hygiene.json`](./workflows/n8n/01-b2b-lead-dedupe-email-phone-hygiene.json) — [Clean a small contact list](#clean-a-contact-list-in-n8n) with one credential and a $0.10 combined Actor event cap.
