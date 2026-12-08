@@ -1,13 +1,7 @@
 ---
 name: structmint-bulk-media-upscaler
-version: 1.0.0
-description: Bulk download images and files from URLs/HTML/datasets into WebP/AVIF + SHA-256 deduped ZIP or Cloudflare R2/AWS S3/B2 buckets, plus batch 2x/4x Real-ESRGAN ONNX AI image upscaling preserving RGBA alpha ($0.0018/file download, $0.008/upscale, $5/mo free Apify credit).
-metadata:
-  openclaw:
-    requires:
-      env:
-        - APIFY_TOKEN
-    primaryEnv: APIFY_TOKEN
+version: 1.0.1
+description: "Bulk download images and files from URLs/HTML/datasets into WebP/AVIF + SHA-256 deduped ZIP or Cloudflare R2/AWS S3/B2 buckets, plus batch 2x/4x Real-ESRGAN ONNX AI image upscaling preserving RGBA alpha ($0.0018/file download, $0.008/upscale, $5/mo free Apify credit)."
 ---
 
 # StructMint Bulk Media Downloader & 2x/4x AI Image Upscaler Skill
@@ -16,7 +10,7 @@ Use this skill when automating high-volume media pipelines for e-commerce (inclu
 
 ## Mandatory Consent & Cost Gate
 
-Each `tools/call` executes a Pay-Per-Event Apify Actor billed to your `APIFY_TOKEN` account (**`$5/mo` free starter credit** included on all Apify accounts — covers ~2,700 downloaded media files or ~625 AI-upscaled images). Before invoking a paid run:
+Starting a run executes a Pay-Per-Event Apify Actor billed to the Apify account used for the connection (**`$5/mo` free starter credit** included on all Apify accounts — covers ~2,700 downloaded media files or ~625 AI-upscaled images). Before invoking a paid run:
 1. Show the user the target tool, URL count, image format / scale settings, and whether files will be saved only to Apify Key-Value Store or synced externally (`uploadToS3: true` to Cloudflare R2 / AWS S3 / Backblaze B2).
 2. Confirm the explicit `maxTotalChargeUsd` hard spend cap (default `$0.25` for tests).
 3. Wait for explicit user confirmation before executing `tools/call` or passing S3/R2/B2 credentials.
@@ -28,7 +22,24 @@ Each `tools/call` executes a Pay-Per-Event Apify Actor billed to your `APIFY_TOK
 | `structmint_bulk_media_download` | [`structmint/bulk-file-media-downloader`](https://apify.com/structmint/bulk-file-media-downloader) — Download public files/HTML media assets, convert/resize (`optimizeImages`, `webp`/`avif`), strip EXIF, SHA-256 deduplicate, bundle ZIP, or stream directly to R2/S3/B2 | `$0.0018` / file (`$0` failed/deduped), `+$0.0015` / image optimized, `+$0.0025` / 10 MiB KVS stored (`$0` if streaming straight to S3/R2), `+$0.005` / 10 MiB cloud upload, `$0.00005`/GB start |
 | `structmint_ai_image_upscaler_2x_4x` | [`structmint/ai-image-upscaler-2x-4x-batch`](https://apify.com/structmint/ai-image-upscaler-2x-4x-batch) — Batch 2x/4x super-resolution with Real-ESRGAN ONNX (`preserveAlpha: true`, `autoOrient: true`, direct `outputUrl` + optional ZIP) | `$0.008` / image (`$0` failed images), `$0.00005`/GB start |
 
-## MCP Connection (Remote HTTP or Pinned Stdio)
+## MCP Connection
+
+### Apify OAuth
+
+Add the following remote HTTP MCP URL to a client that supports OAuth and sign in to Apify when prompted.
+
+```text
+https://mcp.apify.com?tools=fetch-actor-details,call-actor
+```
+
+Use `structmint/bulk-file-media-downloader` or `structmint/ai-image-upscaler-2x-4x-batch`. [Try one WebP conversion](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#apify-samples), or [prepare a Shopify catalog](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv).
+
+Use `fetch-actor-details` to inspect pricing and input fields. For a run, use `call-actor` with the selected Actor ID in `actor`, the Actor fields in `input`, and the confirmed USD limit in `callOptions.maxTotalChargeUsd`. Keep the same run ID for status and output retrieval. [Apify MCP connection and tool reference](https://docs.apify.com/mcp).
+
+### StructMint gateway or pinned stdio
+
+The StructMint tools below use their own input fields and take `maxTotalChargeUsd` at the top level of the tool arguments. Use the gateway or pinned stdio with an Apify token when you need the existing StructMint tool names.
+
 
 ```json
 {

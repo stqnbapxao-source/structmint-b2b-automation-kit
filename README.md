@@ -177,6 +177,8 @@ https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pd
 
 See [Apify's remote client setup](https://docs.apify.com/mcp#streamable-http-with-oauth-recommended) and the [ready-to-copy presets below](#quickstart-1--split-live-mcp-configs-zero-404-errors). The Apify-hosted connection supplies its own tools for checking a run and reading stored outputs.
 
+For an enforced run budget with Apify OAuth, use `https://mcp.apify.com?tools=fetch-actor-details,call-actor`. Set `callOptions.maxTotalChargeUsd` on `call-actor`. The Actor's own `input` is for workload settings such as file count and output format. See [Apify's run options](https://docs.apify.com/mcp#available-tools).
+
 Using Dify for long audio? [Recover the transcript from an existing Apify run](./workflows/dify/recover-audio-transcript.md).
 
 ### Option B — One-Command Zero-Dependency `npx` (Claude Desktop, Cursor & VS Code)
