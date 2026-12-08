@@ -8,6 +8,7 @@ const workflow = JSON.parse(readFileSync(workflowPath, 'utf8'));
 const nodes = new Map(workflow.nodes.map(node => [node.name, node]));
 const runId = 'PodSampleExistingRun';
 const runUrl = `https://console.apify.com/view/runs/${runId}`;
+const actId = 'Dc3moxoOnHkdwRRAI';
 
 /**
  * Execute the embedded script of an n8n Code node against a test context.
@@ -44,6 +45,31 @@ test('imports inactive, uses Header Auth and sends one asynchronous launch with 
   assert.ok(input.includeRagChunks);
 });
 
+test('manual recovery uses the existing Audio run without entering the launch branch', () => {
+  const branch = nodes.get('Existing Apify Run?').parameters.conditions.conditions[0].leftValue.slice(3, -2);
+  assert.equal(runInNewContext(branch, { $json: { existingRunId: runId } }), true);
+  assert.equal(runInNewContext(branch, { $json: { existingRunId: '   ' } }), false);
+  assert.equal(workflow.connections['Try Sample Feed Manually'].main[0][0].node, 'Manual Recovery Config');
+  assert.equal(workflow.connections['Manual Recovery Config'].main[0][0].node, 'Existing Apify Run?');
+  assert.equal(workflow.connections['Existing Apify Run?'].main[1][0].node, 'Podcast Feed Config');
+  assert.equal(workflow.connections['Every 6 Hours'].main[0][0].node, 'Podcast Feed Config');
+
+  const pending = [workflow.connections['Existing Apify Run?'].main[0][0].node];
+  const visited = new Set();
+  while (pending.length) {
+    const name = pending.pop();
+    if (visited.has(name)) continue;
+    visited.add(name);
+    for (const edge of (workflow.connections[name]?.main ?? []).flat()) pending.push(edge.node);
+  }
+  assert.ok(visited.has('Expand Vector-Ready RAG Chunks'));
+  assert.ok([...visited].every(name => nodes.get(name).parameters.method !== 'POST'));
+  const [receipt] = runCode('Keep Apify Run ID', {
+    $input: { first: () => ({ json: { existingRunId: ` ${runId} ` } }) },
+  });
+  assert.equal(receipt.json.runId, runId);
+});
+
 test('retains the same receipt through pending, success, terminal failure and a wait timeout', () => {
   const receipt = runCode('Keep Apify Run ID', {
     $input: { first: () => ({ json: { data: { id: runId } } }) },
@@ -54,7 +80,7 @@ test('retains the same receipt through pending, success, terminal failure and a 
   assert.equal(workflow.connections['Wait Before Checking Again'].main[0][0].node, 'Read Apify Run Status');
   const checkStatus = (id, status, now = 1) => runCode('Check Apify Run Status', {
     $: () => ({ first: () => ({ json: receipt }) }),
-    $input: { first: () => ({ json: { data: { id, status } } }) },
+    $input: { first: () => ({ json: { data: { id, actId, status } } }) },
     Date: { now: () => now },
   })[0].json;
   assert.deepEqual(checkStatus(runId, 'RUNNING'), { runId, runUrl, shouldPoll: true });
@@ -62,6 +88,10 @@ test('retains the same receipt through pending, success, terminal failure and a 
   assert.throws(() => checkStatus(runId, 'RUNNING', receipt.pollUntil), /Stopped waiting.*PodSampleExistingRun/);
   assert.throws(() => checkStatus(runId, 'ABORTED'), /ABORTED.*PodSampleExistingRun/);
   assert.throws(() => checkStatus('wrong', 'SUCCEEDED'), /expected run/);
+  assert.throws(() => runCode('Check Apify Run Status', {
+    $: () => ({ first: () => ({ json: receipt }) }),
+    $input: { first: () => ({ json: { data: { id: runId, actId: 'wrongActor', status: 'SUCCEEDED' } } }) },
+  }), /StructMint Audio/);
 });
 
 test('keeps successful chunks and the partial-run flag while skipped episodes yield no output', () => {
@@ -78,8 +108,16 @@ test('keeps successful chunks and the partial-run flag while skipped episodes yi
   }]);
   assert.equal(result.json.runId, runId);
   assert.equal(result.json.runUrl, runUrl);
+  assert.equal(result.json.chunkId, `${runId}:0:0`);
   assert.equal(result.json.chargeLimitReached, true);
   assert.equal(result.json.text, 'Transcript');
   assert.equal(result.json.startSec, 2);
   assert.equal(result.json.vttUrl, 'https://example.test/episode.vtt');
+  const twoEpisodes = [
+    { status: 'transcribed', ragChunks: [{ chunkIndex: 0, text: 'First' }] },
+    { status: 'transcribed', ragChunks: [{ chunkIndex: 0, text: 'Second' }, { chunkIndex: 1, text: 'Third' }] },
+  ];
+  const ids = expand(twoEpisodes).map(row => row.json.chunkId);
+  assert.deepEqual(ids, [`${runId}:0:0`, `${runId}:1:0`, `${runId}:1:1`]);
+  assert.deepEqual(expand(twoEpisodes).map(row => row.json.chunkId), ids);
 });

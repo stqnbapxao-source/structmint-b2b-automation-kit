@@ -35,7 +35,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## Start once and retain the receipt\nThe launch returns an Apify run ID. n8n checks that ID about every 75 seconds for up to an hour. If waiting stops or a fetch fails, open **Keep Apify Run ID** to recover the existing run. If no ID was returned, [check Apify run history](https://console.apify.com/actors/structmint~audio-podcast-transcriber/runs) before trying again.",
+        "content": "## Start once and retain the receipt\nThe launch returns an Apify run ID. n8n checks that ID about every 75 seconds for up to an hour. If waiting or a read stops, copy the ID from **Keep Apify Run ID** into **Manual Recovery Config** and run the workflow manually. This recovery reads the existing run. Clear that ID before starting a new manual batch. If no ID was returned, [check Apify run history](https://console.apify.com/actors/structmint~audio-podcast-transcriber/runs) before trying again.",
         "height": 280,
         "width": 1250
       },
@@ -51,7 +51,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## See what completed\n**Read Audio Run Output** shows how many episodes were processed or skipped and whether the charge limit was reached. **Expand Vector-Ready RAG Chunks** emits rows for transcribed episodes only and keeps each row linked to its Apify run.",
+        "content": "## See what completed\n**Read Audio Run Output** shows how many episodes were processed or skipped and whether the charge limit was reached. **Expand Vector-Ready RAG Chunks** emits rows for transcribed episodes only and keeps each row linked to its Apify run. For recovery, upsert each row using its stable `chunkId` within that Apify run. Map it to your vector store's ID format if required.",
         "height": 280,
         "width": 760
       },
@@ -91,8 +91,62 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        -180,
-        460
+        -270,
+        410
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "existing-run-id",
+              "name": "existingRunId",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "manual-recovery-config",
+      "name": "Manual Recovery Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -40,
+        410
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "use-existing-run",
+              "leftValue": "={{ $json.existingRunId.trim().length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "existing-run-check",
+      "name": "Existing Apify Run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        190,
+        410
       ]
     },
     {
@@ -160,7 +214,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const runId = $input.first().json.data?.id;\nif (typeof runId !== 'string' || !/^[A-Za-z0-9]+$/.test(runId)) {\n  throw new Error('Apify returned no run ID. Check Apify run history before retrying this launch.');\n}\nreturn [{ json: {\n  runId,\n  runUrl: 'https://console.apify.com/view/runs/' + runId,\n  pollUntil: Date.now() + 60 * 60 * 1000\n} }];"
+        "jsCode": "const source = $input.first().json;\nconst runId = source.data?.id ?? source.existingRunId?.trim();\nif (typeof runId !== 'string' || !/^[A-Za-z0-9]+$/.test(runId)) {\n  throw new Error('Enter a valid Apify run ID, or check Apify run history before retrying a launch without a receipt.');\n}\nreturn [{ json: {\n  runId,\n  runUrl: 'https://console.apify.com/view/runs/' + runId,\n  pollUntil: Date.now() + 60 * 60 * 1000\n} }];"
       },
       "id": "keep-run-receipt",
       "name": "Keep Apify Run ID",
@@ -191,7 +245,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const { runId, runUrl, pollUntil } = $('Keep Apify Run ID').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== runId) {\n  throw new Error('Apify did not return the expected run. Check ' + runUrl);\n}\n\nif (run.status === 'SUCCEEDED') {\n  return [{ json: { runId, runUrl, shouldPoll: false } }];\n}\n\nif (['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)) {\n  if (Date.now() < pollUntil) {\n    return [{ json: { runId, runUrl, shouldPoll: true } }];\n  }\n  throw new Error('Stopped waiting for Apify (' + run.status + '). Check results at ' + runUrl + ' before starting another run.');\n}\n\nthrow new Error('Apify returned ' + (run.status || 'an unknown status') + '. Review ' + runUrl + ' before starting another run.');"
+        "jsCode": "const { runId, runUrl, pollUntil } = $('Keep Apify Run ID').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== runId) {\n  throw new Error('Apify did not return the expected run. Check ' + runUrl);\n}\nif (run.actId !== 'Dc3moxoOnHkdwRRAI') {\n  throw new Error('Use a run from StructMint Audio: ' + runUrl);\n}\n\nif (run.status === 'SUCCEEDED') {\n  return [{ json: { runId, runUrl, shouldPoll: false } }];\n}\n\nif (['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)) {\n  if (Date.now() < pollUntil) {\n    return [{ json: { runId, runUrl, shouldPoll: true } }];\n  }\n  throw new Error('Stopped waiting for Apify (' + run.status + '). Check results at ' + runUrl + ' before starting another run.');\n}\n\nthrow new Error('Apify returned ' + (run.status || 'an unknown status') + '. Review ' + runUrl + ' before starting another run.');"
       },
       "id": "check-run-status",
       "name": "Check Apify Run Status",
@@ -294,7 +348,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst summary = $('Read Audio Run Output').first().json;\nconst episodes = $input.first().json.body;\nif (!Array.isArray(episodes) || typeof summary?.status !== 'string') {\n  throw new Error('Apify returned an unexpected Audio output. Review ' + runUrl);\n}\nif (summary.status === 'NO_INPUT_URLS') {\n  throw new Error('Apify found no input audio. Review OUTPUT at ' + runUrl);\n}\nconst output = [];\nfor (const ep of episodes) {\n  if (ep.status !== 'transcribed') continue;\n  const chunks = Array.isArray(ep.ragChunks) ? ep.ragChunks : [];\n  for (const chunk of chunks) {\n    output.push({\n      json: {\n        runId,\n        runUrl,\n        chargeLimitReached: summary.chargeLimitReached === true,\n        episodeTitle: ep.title || 'Untitled Episode',\n        showTitle: ep.showTitle || '',\n        episodeGuid: ep.episodeGuid || null,\n        publishedAt: ep.publishedAt || null,\n        sourceUrl: ep.sourceUrl,\n        detectedLanguage: ep.detectedLanguage,\n        durationSec: ep.durationSec,\n        wordCount: ep.wordCount,\n        chunkIndex: chunk.chunkIndex,\n        startSec: chunk.startSec,\n        endSec: chunk.endSec,\n        estimatedTokens: chunk.estimatedTokens,\n        text: chunk.text,\n        srtUrl: ep.kvsArtifacts?.srtUrl || null,\n        vttUrl: ep.kvsArtifacts?.vttUrl || null,\n        markdownUrl: ep.kvsArtifacts?.markdownUrl || null\n      }\n    });\n  }\n}\nreturn output;"
+        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst summary = $('Read Audio Run Output').first().json;\nconst episodes = $input.first().json.body;\nif (!Array.isArray(episodes) || typeof summary?.status !== 'string') {\n  throw new Error('Apify returned an unexpected Audio output. Review ' + runUrl);\n}\nif (summary.status === 'NO_INPUT_URLS') {\n  throw new Error('Apify found no input audio. Review OUTPUT at ' + runUrl);\n}\nconst output = [];\nfor (const [episodeIndex, ep] of episodes.entries()) {\n  if (ep.status !== 'transcribed') continue;\n  const chunks = Array.isArray(ep.ragChunks) ? ep.ragChunks : [];\n  for (const [chunkPosition, chunk] of chunks.entries()) {\n    output.push({\n      json: {\n        runId,\n        runUrl,\n        chunkId: [runId, episodeIndex, chunkPosition].join(':'),\n        chargeLimitReached: summary.chargeLimitReached === true,\n        episodeTitle: ep.title || 'Untitled Episode',\n        showTitle: ep.showTitle || '',\n        episodeGuid: ep.episodeGuid || null,\n        publishedAt: ep.publishedAt || null,\n        sourceUrl: ep.sourceUrl,\n        detectedLanguage: ep.detectedLanguage,\n        durationSec: ep.durationSec,\n        wordCount: ep.wordCount,\n        chunkIndex: chunk.chunkIndex,\n        startSec: chunk.startSec,\n        endSec: chunk.endSec,\n        estimatedTokens: chunk.estimatedTokens,\n        text: chunk.text,\n        srtUrl: ep.kvsArtifacts?.srtUrl || null,\n        vttUrl: ep.kvsArtifacts?.vttUrl || null,\n        markdownUrl: ep.kvsArtifacts?.markdownUrl || null\n      }\n    });\n  }\n}\nreturn output;"
       },
       "id": "expand-rag-chunks",
       "name": "Expand Vector-Ready RAG Chunks",
@@ -322,7 +376,7 @@
       "main": [
         [
           {
-            "node": "Podcast Feed Config",
+            "node": "Manual Recovery Config",
             "type": "main",
             "index": 0
           }
@@ -429,6 +483,35 @@
         [
           {
             "node": "Expand Vector-Ready RAG Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Recovery Config": {
+      "main": [
+        [
+          {
+            "node": "Existing Apify Run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing Apify Run?": {
+      "main": [
+        [
+          {
+            "node": "Keep Apify Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Podcast Feed Config",
             "type": "main",
             "index": 0
           }
