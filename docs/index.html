@@ -632,6 +632,7 @@
           <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Try the one-image WebP sample</a>
           <a class="btn" href="#shopify-csv">Use a Shopify product CSV</a>
         </div>
+        <p class="estimate-notes">When using a Dataset, clear any sample URL in the Apify form and select your Dataset. Set <strong>Maximum Files to Process</strong> to the number of files you want in this run.</p>
       </div>
       <div class="csv-panel" id="shopify-csv">
         <h3>Shopify CSV to image ZIP</h3>
@@ -670,7 +671,7 @@
         <div id="shopify-csv-result" hidden>
           <label for="shopify-csv-json">Bulk Media input JSON</label>
           <textarea id="shopify-csv-json" rows="7" readonly spellcheck="false"></textarea>
-          <p>Paste this into the Actor’s <strong>JSON</strong> input. Set your USD budget in <strong>Maximum cost per run</strong> in Apify before starting. The JSON limits the file count.</p>
+          <p>Replace the Actor’s entire <strong>JSON</strong> input with this configuration. It sets the file count. Set your USD budget in <strong>Maximum cost per run</strong> before starting.</p>
           <div class="cta-row">
             <button id="shopify-csv-copy" type="button" class="btn">Copy Bulk Media JSON</button>
             <button id="shopify-csv-estimate" type="button" class="btn">Use file counts in estimate</button>
