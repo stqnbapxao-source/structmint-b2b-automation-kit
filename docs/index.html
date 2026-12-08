@@ -156,7 +156,7 @@
     .estimate-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: clamp(14px, 3vw, 24px); }
     .estimate-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 12px 16px; }
     .estimate-fields label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
-    .estimate-fields input, .estimate-fields select { width: 100%; min-width: 0; padding: 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; }
+    .estimate-fields input, .estimate-fields select, .estimate-fields textarea { width: 100%; min-width: 0; padding: 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; }
     .estimate-fields :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .estimate-total { margin: 16px 0 10px; }
     .estimate-total output { margin-left: 6px; font-size: 22px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
@@ -208,7 +208,8 @@
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
         <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Transcribe a 12-second audio clip</a>
-        <a class="btn" href="#bulk-media-cost">Estimate a media batch</a>
+        <a class="btn" href="#bulk-media-cost">Estimate an image batch</a>
+        <a class="btn" href="#audio-cost">Estimate an audio batch</a>
       </div>
       <details class="sample-json">
         <summary>Run a sample once with JSON</summary>
@@ -512,7 +513,7 @@
          * @param {number} microdollars Price in millionths of one US dollar.
          * @returns {string} USD amount with five decimal places.
          */
-        function formatBulkMediaCharge(microdollars) {
+        function formatActorCharge(microdollars) {
           return '$' + (microdollars / 1_000_000).toFixed(5);
         }
 
@@ -546,17 +547,127 @@
             const event = row.dataset.event;
             const subtotal = counts[event] * prices[event];
             row.cells[1].textContent = valid ? counts[event].toLocaleString('en-US') : '—';
-            row.cells[2].textContent = formatBulkMediaCharge(prices[event]);
-            row.cells[3].textContent = valid ? formatBulkMediaCharge(subtotal) : '—';
+            row.cells[2].textContent = formatActorCharge(prices[event]);
+            row.cells[3].textContent = valid ? formatActorCharge(subtotal) : '—';
             total += subtotal;
           }
-          bulkMediaCostTotal.textContent = valid ? formatBulkMediaCharge(total) : '—';
+          bulkMediaCostTotal.textContent = valid ? formatActorCharge(total) : '—';
         }
 
         bulkMediaCostForm.hidden = false;
         bulkMediaCostForm.addEventListener('input', renderBulkMediaCost);
         bulkMediaCostForm.addEventListener('submit', (event) => event.preventDefault());
         renderBulkMediaCost();
+      </script>
+    </section>
+
+    <section id="audio-cost" aria-labelledby="audio-cost-title">
+      <h2 id="audio-cost-title">Estimate an audio batch</h2>
+      <div class="estimate-panel">
+        <p class="estimate-notes" id="audio-cost-notes">Use one duration per file in minutes and seconds, such as <code>59:07</code> or <code>0:12</code>. Use the episodes you expect to process in one run for a podcast feed. Round any fractional second up.</p>
+        <form id="audio-cost-form" aria-describedby="audio-cost-notes" hidden>
+          <div class="estimate-fields">
+            <label>File durations (m:ss)
+              <textarea name="durations" rows="3" spellcheck="false" required>60:00</textarea>
+            </label>
+            <label>Transcription mode
+              <select name="engine">
+                <option value="local">Built-in Whisper Tiny or Base</option>
+                <option value="hq">Built-in Whisper Small</option>
+                <option value="byok">Groq, OpenAI or Deepgram (own key)</option>
+              </select>
+            </label>
+            <label>Apify pricing tier
+              <select name="tier">
+                <option value="free">Free</option>
+                <option value="bronze">Bronze</option>
+                <option value="silver">Silver</option>
+                <option value="gold">Gold, Platinum or Diamond</option>
+              </select>
+            </label>
+            <label>Run memory
+              <select name="memoryGb">
+                <option value="1">1 GB</option>
+                <option value="2" selected>2 GB</option>
+                <option value="4">4 GB</option>
+              </select>
+            </label>
+          </div>
+          <p><label><input type="checkbox" name="includeRag"> Include RAG chunks</label></p>
+        </form>
+        <noscript><p class="estimate-notes">The table shows one 60-minute file using built-in Whisper at 2 GB on Free, with RAG off.</p></noscript>
+        <p class="estimate-error" id="audio-cost-error" role="status" hidden>Enter at least one positive duration in m:ss format, with seconds from 00 to 59.</p>
+        <p class="estimate-total">Estimated Apify Actor charge <output id="audio-cost-total" aria-live="polite">$0.33010</output></p>
+        <table class="estimate-table" aria-label="Estimated Audio Actor charges in USD">
+          <thead><tr><th scope="col">Event</th><th scope="col">Units</th><th scope="col">Rate</th><th scope="col">Cost</th></tr></thead>
+          <tbody>
+            <tr data-event="start"><th scope="row">Run start</th><td>2</td><td>$0.00005</td><td>$0.00010</td></tr>
+            <tr data-event="minute"><th scope="row">Started audio minutes</th><td>60</td><td>$0.00550</td><td>$0.33000</td></tr>
+            <tr data-event="rag"><th scope="row">RAG packs</th><td>0</td><td>$0.01000</td><td>$0.00000</td></tr>
+          </tbody>
+        </table>
+        <p class="estimate-notes">Rates checked December 8, 2026. Each successfully transcribed file rounds up to a full minute. RAG adds one pack per transcribed file when selected. Your BYOK provider charges separately. Check <strong>Maximum cost per run</strong> in Apify before starting. <a href="https://apify.com/structmint/audio-podcast-transcriber/pricing">Check current Audio pricing</a>.</p>
+        <div class="cta-row">
+          <a class="btn primary" href="https://console.apify.com/actors/Dc3moxoOnHkdwRRAI?addFromActorId=Dc3moxoOnHkdwRRAI">Transcribe your own audio</a>
+          <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Try it with a 12-second clip</a>
+        </div>
+      </div>
+      <script id="audio-cost-script">
+        const audioPrices = {
+          free:   { local: 5500, hq: 20000, byok: 2500, rag: 10000 },
+          bronze: { local: 5500, hq: 20000, byok: 2500, rag: 9000 },
+          silver: { local: 5000, hq: 18500, byok: 2200, rag: 8500 },
+          gold:   { local: 4500, hq: 18000, byok: 2000, rag: 8000 },
+        };
+        const audioCostForm = document.querySelector('#audio-cost-form');
+        const audioCostTotal = document.querySelector('#audio-cost-total');
+        const audioCostError = document.querySelector('#audio-cost-error');
+        const audioChargeRows = document.querySelectorAll('#audio-cost [data-event]');
+
+        /**
+         * Parses a single m:ss duration, rounding up any started minute.
+         * @param {string} duration A positive audio duration in m:ss format.
+         * @returns {number} Started audio minutes, or NaN for invalid input.
+         */
+        function readStartedAudioMinutes(duration) {
+          const match = /^(\d{1,5}):([0-5]\d)$/.exec(duration);
+          if (!match) return Number.NaN;
+          const seconds = Number(match[1]) * 60 + Number(match[2]);
+          return seconds > 0 ? Math.ceil(seconds / 60) : Number.NaN;
+        }
+
+        /**
+         * Updates the per-event quantities and estimated total for one Audio run.
+         * @returns {void}
+         */
+        function renderAudioCost() {
+          const { durations, engine, tier, memoryGb, includeRag } = audioCostForm.elements;
+          const minuteCounts = durations.value.split('\n').map(line => line.trim()).filter(Boolean).map(readStartedAudioMinutes);
+          const valid = minuteCounts.length > 0 && minuteCounts.every(Number.isSafeInteger);
+          const counts = {
+            start: Number(memoryGb.value),
+            minute: minuteCounts.reduce((sum, minutes) => sum + minutes, 0),
+            rag: includeRag.checked ? minuteCounts.length : 0,
+          };
+          const prices = audioPrices[tier.value];
+          const rates = { start: 50, minute: prices[engine.value], rag: prices.rag };
+          let total = 0;
+          for (const row of audioChargeRows) {
+            const event = row.dataset.event;
+            const subtotal = counts[event] * rates[event];
+            row.cells[1].textContent = valid ? counts[event].toLocaleString('en-US') : '—';
+            row.cells[2].textContent = formatActorCharge(rates[event]);
+            row.cells[3].textContent = valid ? formatActorCharge(subtotal) : '—';
+            total += subtotal;
+          }
+          audioCostError.hidden = valid;
+          audioCostTotal.textContent = valid ? formatActorCharge(total) : '—';
+        }
+
+        audioCostForm.addEventListener('input', renderAudioCost);
+        audioCostForm.addEventListener('submit', (event) => event.preventDefault());
+        audioCostForm.hidden = false;
+        renderAudioCost();
       </script>
     </section>
 
@@ -624,6 +735,7 @@
           </div>
           <div class="card-links">
             <a href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Try the audio sample &rarr;</a>
+            <a href="#audio-cost">Estimate your audio batch &rarr;</a>
             <a href="https://console.apify.com/actors/Dc3moxoOnHkdwRRAI?addFromActorId=Dc3moxoOnHkdwRRAI">Use your own audio &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json">Use the n8n podcast workflow &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/3">Benchmark Issue #3</a>
