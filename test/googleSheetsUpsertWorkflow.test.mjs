@@ -38,6 +38,7 @@ test('starts one capped task run for a checked private task without copying Goog
   assert.equal(workflow.connections[schedule.name].main[0][0].node, config.name);
   assert.equal(config.parameters.assignments.assignments.find(item => item.name === 'dryRun').value, true);
   assert.equal(config.parameters.assignments.assignments.find(item => item.name === 'valueInputOption').value, 'RAW');
+  assert.equal(config.parameters.assignments.assignments.find(item => item.name === 'maxTotalChargeUsd').value, 0.10);
   assert.equal(list.parameters.url, 'https://api.apify.com/v2/actor-tasks?limit=1000');
   assert.deepEqual(workflow.nodes.filter(node => node.parameters.method === 'POST'), [start]);
   assert.equal(start.retryOnFail, false);
@@ -55,9 +56,26 @@ test('starts one capped task run for a checked private task without copying Goog
   const expression = start.parameters.url.slice(3, -2);
   const url = new URL(runInNewContext(expression, { $json: request }));
   assert.equal(url.pathname, `/v2/actor-tasks/${taskId}/runs`);
-  assert.equal(url.searchParams.get('maxTotalChargeUsd'), '0.10');
+  assert.equal(url.searchParams.get('maxTotalChargeUsd'), '0.1');
   assert.equal(url.searchParams.get('waitForFinish'), '0');
   assert.equal(url.searchParams.get('restartOnError'), 'false');
+});
+
+test('applies a custom run cap without replacing a cap saved in the Actor task input', () => {
+  const items = [{ json: { data: { items: [privateTask] } } }];
+  const request = runCode(prepare, {
+    upstream: { ...sampleConfig, dryRun: false, maxTotalChargeUsd: 0.10505 },
+    items,
+  });
+  const expression = start.parameters.url.slice(3, -2);
+  const url = new URL(runInNewContext(expression, { $json: request }));
+  assert.equal(url.searchParams.get('maxTotalChargeUsd'), '0.10505');
+  assert.equal(request.actorInput.maxTotalChargeUsd, undefined);
+  for (const maxTotalChargeUsd of [0, -0.1, '0.11', Number.NaN, Infinity, 0.00001, 100001]) {
+    assert.throws(() => runCode(prepare, {
+      upstream: { ...sampleConfig, maxTotalChargeUsd }, items,
+    }), /numeric maxTotalChargeUsd/);
+  }
 });
 
 test('manual recovery validates the existing run and follows only authenticated reads', () => {
@@ -89,10 +107,12 @@ test('manual recovery validates the existing run and follows only authenticated 
 
   const verify = nodes.get('Verify Existing Sheets Run');
   const upstream = { existingRunId: runId };
-  const metadata = { id: runId, actId, status: 'SUCCEEDED', actorTaskId: taskId, defaultKeyValueStoreId: 'StorageId' };
+  const metadata = { id: runId, actId, status: 'SUCCEEDED', actorTaskId: taskId, defaultKeyValueStoreId: 'StorageId',
+    options: { maxTotalChargeUsd: 0.11 } };
   const recovered = runCode(verify, { upstream, items: [{ json: { data: metadata } }] });
   assert.equal(recovered.taskId, taskId);
   assert.equal(recovered.defaultStoreId, 'StorageId');
+  assert.equal(recovered.runMaxTotalChargeUsd, 0.11);
   assert.equal(recovered.summaryRecordUrl, `https://api.apify.com/v2/actor-runs/${runId}/key-value-store/records/OUTPUT`);
   for (const data of [{ ...metadata, actId: 'WrongActor' }, { ...metadata, id: 'DifferentRun' }]) {
     assert.throws(() => runCode(verify, { upstream, items: [{ json: { data } }] }), /Google Sheets Dataset Sync run/);
@@ -119,7 +139,9 @@ test('distinguishes preview, import, export, partial and uncertain recovery outc
   assert.equal(preview.sampleRows, undefined);
   assert.equal(read(completed).resultState, 'EXPORTED');
   assert.equal(read({ ...completed, operationMode: 'import_public' }).resultState, 'IMPORTED');
-  assert.equal(read({ ...completed, rowsSkippedBudget: 1 }).resultState, 'PARTIAL');
+  const partial = read({ ...completed, rowsSkippedBudget: 1, billing: { maxTotalChargeUsd: 0.10 } });
+  assert.equal(partial.resultState, 'PARTIAL');
+  assert.equal(partial.actorBudgetCapUsd, 0.10);
   assert.equal(read(null, 404, 'RUNNING').resultState, 'PENDING');
   for (const unknown of [read(null, 404), read({ status: 'FAILED' }, 200, 'FAILED'), read(null, 503)]) {
     assert.equal(unknown.resultState, 'UNVERIFIED');
@@ -200,11 +222,13 @@ test('checks the task and key before writing and clears inherited sources for a 
 });
 
 test('retains a matching run receipt or asks for a run-history check before another write', () => {
-  const upstream = { taskId, requestedAt: '2026-12-08T20:00:00Z', actorInput: { dryRun: true } };
-  const confirmed = { id: 'SheetsRun', actId, actorTaskId: taskId, status: 'READY' };
+  const upstream = { taskId, requestedAt: '2026-12-08T20:00:00Z', actorInput: { dryRun: true }, maxTotalChargeUsd: 0.11 };
+  const confirmed = { id: 'SheetsRun', actId, actorTaskId: taskId, status: 'READY', options: { maxTotalChargeUsd: 0.11 } };
   const result = runCode(receipt, { upstream, items: [{ json: { data: confirmed } }] });
   assert.equal(result.runUrl, 'https://console.apify.com/view/runs/SheetsRun');
   assert.equal(result.dryRun, true);
+  assert.equal(result.requestedMaxTotalChargeUsd, 0.11);
+  assert.equal(result.runMaxTotalChargeUsd, 0.11);
   for (const json of [{ error: 'timeout' }, { data: { ...confirmed, actorTaskId: 'DifferentTask' } }]) {
     const unknown = runCode(receipt, { upstream, items: [{ json }] });
     assert.equal(unknown.launchState, 'UNKNOWN');

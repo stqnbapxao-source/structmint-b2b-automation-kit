@@ -1370,7 +1370,7 @@
           <div>
             <h3>Google Sheets Sync (Export, Upsert &amp; Import)</h3>
             <p>Sync Apify Datasets to Google Sheets reliably without expiring OAuth tokens. Supports Service Account JSON, 1-click Apps Script Webhook, public Sheet import, nested JSON flattening, primary-key upsert, and 429 retry backoff.</p>
-            <div class="metric"><strong>Verified 512 MB Cloud runs:</strong> Public Sheet import (30 rows + CSV) in 3.08s; private Dataset <code>LIMITED_PERMISSIONS</code> read &amp; flatten in 1.90s. <strong>Cost guide:</strong> $0.005/sync + $0.10 per 1,000 rows; $0 on failed or unchanged rows.</div>
+            <div class="metric">At 512 MB on Free, a successful sync costs an estimated <strong>$0.00505</strong> for the start and sync events, plus <strong>$0.10 per 1,000 rows</strong> written or imported. A $0.10 cap admits up to 949 queued rows with the current Actor. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#keep-the-same-google-sheets-row-across-syncs">Set a cap for your batch</a>.</div>
           </div>
           <div class="card-links">
             <a href="#sheets-example-output">Preview a sample row &rarr;</a>
