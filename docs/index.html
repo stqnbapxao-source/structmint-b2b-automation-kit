@@ -208,6 +208,7 @@
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
         <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Transcribe a 12-second audio clip</a>
+        <a class="btn" href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">Extract tables from a PDF</a>
         <a class="btn" href="#bulk-media-cost">Estimate an image batch</a>
         <a class="btn" href="#audio-cost">Estimate an audio batch</a>
       </div>
@@ -267,6 +268,22 @@
               <a class="btn" href="https://console.apify.com/actors/Dc3moxoOnHkdwRRAI?addFromActorId=Dc3moxoOnHkdwRRAI" target="_blank" rel="noopener" aria-label="Open audio transcriber input">Open Actor input</a>
             </div>
           </div>
+          <div>
+            <label for="pdf-sample-input">PDF table extraction</label>
+            <textarea id="pdf-sample-input" rows="6" readonly>{
+  "pdfUrls": ["https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf"],
+  "watchMode": false,
+  "tableStrategy": "auto",
+  "includeMarkdown": true,
+  "includeRagChunks": true,
+  "maxPagesPerPdf": 50
+}</textarea>
+            <p>One text-based PDF produces two tables. Estimated <strong>$0.00605</strong> on Free at 512 MB.</p>
+            <div class="sample-json-actions">
+              <button type="button" class="btn" data-copy-input="pdf-sample-input" aria-label="Copy PDF table extraction JSON" hidden>Copy JSON</button>
+              <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener" aria-label="Open PDF table extractor input">Open Actor input</a>
+            </div>
+          </div>
         </div>
         <p id="sample-json-status" role="status"></p>
       </details>
@@ -305,6 +322,9 @@
         <li><strong>Audio captions</strong> &middot; Three cues from the 12-second clip. The raw Whisper captions preserve the model's wording.
           <a href="./sample-outputs/whisper-sample.vtt" download>WebVTT</a>
         </li>
+        <li><strong>PDF table</strong> &middot; Four rows from page 1 of the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf">sample fee schedule</a>.
+          <a href="./sample-outputs/pdf-fee-schedule-table.csv" download>Download sample table CSV</a>
+        </li>
       </ul>
       <p>For larger examples, download the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/bulk-media-50-webp-archive.zip">50-image WebP ZIP</a>, the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/dedupe-10k-output.xlsx">7,200-row Excel workbook</a>, or the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/audio-59m-transcript.vtt">59-minute LibriVox captions (WebVTT)</a>.</p>
       <h3 id="request-a-sample">Request a free sample run</h3>
@@ -321,6 +341,7 @@
         <li><strong>Catalog merge</strong> &middot; Download <code>OUTPUT.xlsx</code> for Excel or <code>OUTPUT.csv</code> for CSV.</li>
         <li><strong>Catalog images</strong> &middot; Download <code>ARCHIVE.zip</code> if the run saved a ZIP to Apify storage.</li>
         <li><strong>Audio</strong> &middot; Download the requested <code>.srt</code>, <code>.vtt</code>, or <code>.md</code> files.</li>
+        <li><strong>PDF tables</strong> &middot; On the <strong>Output</strong> tab, open the file's result and use the <code>csv</code> field in each entry under <code>tables</code>. For image-only PDFs, use the <a href="https://apify.com/structmint/pdf-image-ocr-text-extractor">OCR Actor</a>.</li>
       </ul>
     </section>
 

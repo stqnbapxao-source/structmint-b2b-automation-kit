@@ -10,7 +10,7 @@ const script = html.match(/<script id="sample-json-script">([\s\S]*?)<\/script>/
 test('each valid sample input points to its Actor form and retains the intended sample options', () => {
   const inputs = [...section.matchAll(/<textarea id="([^"]+)" rows="6" readonly>([\s\S]+?)<\/textarea>/g)];
   const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));
-  assert.deepEqual(Object.keys(json), ['catalog-sample-input', 'webp-sample-input', 'audio-sample-input']);
+  assert.deepEqual(Object.keys(json), ['catalog-sample-input', 'webp-sample-input', 'audio-sample-input', 'pdf-sample-input']);
   assert.deepEqual(json['catalog-sample-input'].records.map(record => record.sku), ['00105', '00105']);
   assert.deepEqual(json['catalog-sample-input'].dedupeKeys, ['sku']);
   assert.equal(json['catalog-sample-input'].exportFormat, 'xlsx');
@@ -23,8 +23,17 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(json['audio-sample-input'].byokProvider, 'none');
   assert.equal(json['audio-sample-input'].includeVtt, true);
   assert.equal(json['audio-sample-input'].includeRagChunks, false);
+  assert.equal(json['pdf-sample-input'].watchMode, false);
+  assert.equal(json['pdf-sample-input'].pdfUrls.length, 1);
+  assert.match(json['pdf-sample-input'].pdfUrls[0], /\/samples\/public-cloud-fee-schedule-q4-2026\.pdf$/);
+  assert.match(html, /href="https:\/\/apify\.com\/structmint\/pdf-structured-tables-watch\/examples\/extract-pdf-tables-to-json-csv"/);
+  assert.match(html, /href="\.\/sample-outputs\/pdf-fee-schedule-table\.csv" download/);
+  const pdfCsv = readFileSync(new URL('../docs/sample-outputs/pdf-fee-schedule-table.csv', import.meta.url), 'utf8');
+  const [headers, ...tableRows] = pdfCsv.trimEnd().split('\n');
+  assert.equal(headers, 'Tier,Included Credits,Overage Rate,SLA Uptime');
+  assert.equal(tableRows.length, 4);
   const forms = [...section.matchAll(/href="(https:\/\/console\.apify\.com\/actors\/[^"]+)"/g)].map(([, link]) => new URL(link));
-  assert.deepEqual(forms.map(url => url.pathname), ['/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI']);
+  assert.deepEqual(forms.map(url => url.pathname), ['/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI', '/actors/DCkQiVeERzDAvz1VC']);
   assert.ok(forms.every(url => url.pathname.endsWith(`/${url.searchParams.get('addFromActorId')}`)));
 });
 

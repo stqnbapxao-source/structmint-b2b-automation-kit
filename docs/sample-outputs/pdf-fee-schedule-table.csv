@@ -1,0 +1,5 @@
+Tier,Included Credits,Overage Rate,SLA Uptime
+Starter,"10,000 units",$0.0040 / unit,99.5%
+Growth,"100,000 units",$0.0032 / unit,99.9%
+Business,"500,000 units",$0.0025 / unit,99.95%
+Legacy,"5,000 units",$0.0055 / unit,99.0%
