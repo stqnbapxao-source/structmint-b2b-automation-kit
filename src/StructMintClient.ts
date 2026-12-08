@@ -31,13 +31,60 @@ export type StructMintActorSlug =
 export interface StructMintRunOptions {
 	/** Hard Apify platform cap (`?maxTotalChargeUsd=...`) guarding against unexpected spend. */
 	maxTotalChargeUsd?: number;
-	/** Synchronous/wait polling timeout in seconds for async run launches (default 60, max 60). */
+	/** Seconds allowed for the first status check in runWithOutput (default 60, max 60). */
 	waitForFinishSecs?: number;
 	/** Optional container memory allocation in MB (e.g. `256` or `512`). */
 	memoryMbytes?: number;
 }
 
+/** Receipt returned as soon as Apify accepts a launch. */
+export interface StructMintRunReceipt {
+	runId: string;
+	status: string;
+	runUrl: string;
+}
+
+/** Dataset rows and the optional OUTPUT record for a successful run. */
+export interface StructMintRunResult<TItem, TOutput> {
+	runId: string;
+	status: string;
+	items: TItem[];
+	output: TOutput | null;
+}
+
+/** An error after Apify returned a run ID, which can be used to recover the result. */
+export class StructMintRunError extends Error {
+	/**
+	 * Creates an error for an existing run.
+	 * @param message The recovery failure or run status.
+	 * @param runId ID of the existing Apify run.
+	 * @param status Last known Apify run status, if available.
+	 * @param options Optional underlying cause.
+	 */
+	constructor(
+		message: string,
+		public readonly runId: string,
+		public readonly status?: string,
+		options?: ErrorOptions,
+	) {
+		super(message, options);
+		this.name = "StructMintRunError";
+	}
+}
+
 const ACTIVE_RUN_STATUSES = new Set(["READY", "RUNNING", "ABORTING", "TIMING-OUT"]);
+const MAX_STATUS_CHECKS = 5;
+
+/**
+ * Validates a run identifier before inserting it into an API URL.
+ * @param runId ID supplied by Apify or the caller.
+ * @throws {TypeError} If the run ID is invalid.
+ */
+function assertRunId(runId: unknown): asserts runId is string {
+	if (typeof runId !== "string" || !/^[A-Za-z0-9_-]+$/.test(runId)) {
+		throw new TypeError("A valid Apify run ID is required.");
+	}
+}
 
 /**
  * Adds an explicitly supplied spending cap to an Apify launch request.
@@ -109,93 +156,144 @@ export class StructMintClient {
 	}
 
 	/**
-	 * Launches a StructMint Actor run via `/runs?waitForFinish=60` so callers receive BOTH
-	 * dataset items and the `OUTPUT` key-value record (required for cursor pagination such as
-	 * `output?.data?.nextCursor` on `corporate-entity-graph-lookup`).
+	 * Starts one Actor run and returns its ID before waiting for processing.
 	 * @param slug Canonical StructMint Actor slug.
 	 * @param input JSON input matching the Actor's schema.
-	 * @param options Optional spend guard, wait timeout (1..60s), and memory override.
-	 * @returns Run ID, final status, dataset items, and parsed `OUTPUT` key-value JSON when available.
-	 * @throws {Error} when the launch or status check fails, or when the run has not succeeded within the wait window.
+	 * @param options Optional spending cap and memory override.
+	 * @returns The run ID, current status, and Apify Console link.
+	 * @throws {Error} If Apify does not confirm a run ID.
 	 */
-	public async runWithOutput<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(
+	public async startRun(
 		slug: StructMintActorSlug,
 		input: Record<string, unknown>,
-		options?: StructMintRunOptions,
-	): Promise<{ runId: string; status: string; items: TItem[]; output: TOutput | null }> {
-		const waitSecs = Math.min(60, Math.max(1, Math.round(options?.waitForFinishSecs ?? 60)));
-		const params = new URLSearchParams({ waitForFinish: String(waitSecs) });
+		options?: Pick<StructMintRunOptions, "maxTotalChargeUsd" | "memoryMbytes">,
+	): Promise<StructMintRunReceipt> {
+		const params = new URLSearchParams({ waitForFinish: "0" });
 		setChargeCap(params, options?.maxTotalChargeUsd);
 		if (options?.memoryMbytes !== undefined && Number.isInteger(options.memoryMbytes) && options.memoryMbytes >= 128) {
 			params.set("memory", String(options.memoryMbytes));
 		}
 
-		const startRes = await fetch(
-			`${this.baseUrl}/v2/acts/${encodeURIComponent(`structmint~${slug}`)}/runs?${params.toString()}`,
-			{
+		const actorId = encodeURIComponent(`structmint~${slug}`);
+		const body = JSON.stringify(input);
+		try {
+			const response = await fetch(`${this.baseUrl}/v2/actors/${actorId}/runs?${params}`, {
 				method: "POST",
 				headers: {
 					Authorization: `Bearer ${this.apiToken}`,
 					"Content-Type": "application/json",
 				},
-				body: JSON.stringify(input),
-			},
-		);
-		if (!startRes.ok) {
-			const msg = await startRes.text();
-			throw new Error(`StructMint [${slug}] launch failed (${startRes.status}): ${msg.slice(0, 240)}`);
+				body,
+			});
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			const { data } = (await response.json()) as { data?: { id?: string; status?: string } };
+			const runId = data?.id;
+			assertRunId(runId);
+			return {
+				runId,
+				status: typeof data?.status === "string" && data.status ? data.status : "UNKNOWN",
+				runUrl: `https://console.apify.com/view/runs/${runId}`,
+			};
+		} catch (cause) {
+			throw new Error(`StructMint [${slug}] could not confirm the launch. Check Apify run history before starting another run.`, { cause });
 		}
-		const startJson = (await startRes.json()) as {
-			data?: { id?: string; status?: string; defaultDatasetId?: string; defaultKeyValueStoreId?: string };
-		};
-		let run = startJson.data;
-		if (!run?.id) {
-			throw new Error(`StructMint [${slug}] returned no run ID.`);
-		}
-		const runId = run.id;
+	}
 
-		let polls = 0;
-		while (ACTIVE_RUN_STATUSES.has(run.status ?? "") && polls < 4) {
-			polls++;
-			try {
-				const pollRes = await fetch(
-					`${this.baseUrl}/v2/actor-runs/${encodeURIComponent(runId)}?waitForFinish=60`,
-					{ headers: { Authorization: `Bearer ${this.apiToken}` } },
-				);
-				if (!pollRes.ok) throw new Error(`HTTP ${pollRes.status}`);
-				const pollJson = (await pollRes.json()) as { data?: typeof run };
-				if (pollJson.data) run = pollJson.data;
-			} catch (cause) {
-				throw new Error(`StructMint [${slug}] could not read the status of run ${runId}. Check that run in Apify Console before starting another.`, { cause });
+	/**
+	 * Starts an Actor, waits for the same run and returns its data.
+	 * @param slug Canonical StructMint Actor slug.
+	 * @param input JSON input matching the Actor's schema.
+	 * @param options Optional spending cap, first status check timeout and memory override.
+	 * @returns Dataset rows and the available OUTPUT record.
+	 * @throws {StructMintRunError} If a confirmed run is pending, failed, or its results cannot be read.
+	 * @throws {Error} If Apify does not confirm the launch.
+	 */
+	public async runWithOutput<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(
+		slug: StructMintActorSlug,
+		input: Record<string, unknown>,
+		options?: StructMintRunOptions,
+	): Promise<StructMintRunResult<TItem, TOutput>> {
+		const requestedWait = options?.waitForFinishSecs ?? 60;
+		if (!Number.isFinite(requestedWait)) throw new RangeError("waitForFinishSecs must be finite.");
+		const firstWait = Math.min(60, Math.max(1, Math.round(requestedWait)));
+		const { runId, status: initialStatus } = await this.startRun(slug, input, options);
+		let status = initialStatus;
+		for (let attempts = 0; attempts < MAX_STATUS_CHECKS && (ACTIVE_RUN_STATUSES.has(status) || status === "UNKNOWN"); attempts++) {
+			status = await this.readRunStatus(runId, attempts === 0 ? firstWait : 60, status);
+		}
+		return this.readRunResult<TItem, TOutput>(runId, status);
+	}
+
+	/**
+	 * Reads results for an existing run without waiting for it or creating a new run.
+	 * @param runId ID returned by startRun, a previous error, or Apify Console.
+	 * @returns Dataset rows and the available OUTPUT record if the run succeeded.
+	 * @throws {TypeError} If the run ID is invalid.
+	 * @throws {StructMintRunError} If the run is pending, failed, or its results cannot be read.
+	 */
+	public async getRunResult<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(
+		runId: string,
+	): Promise<StructMintRunResult<TItem, TOutput>> {
+		assertRunId(runId);
+		const status = await this.readRunStatus(runId, 0);
+		return this.readRunResult<TItem, TOutput>(runId, status);
+	}
+
+	/**
+	 * Reads one status response for a known run ID.
+	 * @param runId ID of the existing Apify run.
+	 * @param waitSecs Maximum seconds to wait for terminal status.
+	 * @param previousStatus Last status seen, if any.
+	 * @returns The status reported by Apify.
+	 * @throws {StructMintRunError} If the response cannot confirm the requested run.
+	 */
+	private async readRunStatus(runId: string, waitSecs: number, previousStatus?: string): Promise<string> {
+		try {
+			const response = await fetch(`${this.baseUrl}/v2/actor-runs/${runId}?waitForFinish=${waitSecs}`, {
+				headers: { Authorization: `Bearer ${this.apiToken}` },
+			});
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			const { data } = (await response.json()) as { data?: { id?: string; status?: string } };
+			if (data?.id !== runId || typeof data.status !== "string" || !data.status) {
+				throw new Error("Unexpected Apify run response.");
 			}
+			return data.status;
+		} catch (cause) {
+			throw new StructMintRunError(`StructMint could not read the status of run ${runId}. Check that run before starting another.`, runId, previousStatus, { cause });
 		}
-		if (ACTIVE_RUN_STATUSES.has(run.status ?? "")) {
-			throw new Error(`StructMint [${slug}] run ${runId} is still ${run.status}. Check that run in Apify Console before starting another.`);
+	}
+
+	/**
+	 * Reads the storages of a successful run.
+	 * @param runId ID of the existing Apify run.
+	 * @param status Latest status reported by Apify.
+	 * @returns Dataset rows and OUTPUT, with a null OUTPUT when no record was written.
+	 * @throws {StructMintRunError} If the run is unsuccessful or a storage read fails.
+	 */
+	private async readRunResult<TItem, TOutput>(runId: string, status: string): Promise<StructMintRunResult<TItem, TOutput>> {
+		if (ACTIVE_RUN_STATUSES.has(status)) {
+			throw new StructMintRunError(`StructMint run ${runId} is still ${status}. Check the same run before starting another.`, runId, status);
 		}
-		if (run.status !== "SUCCEEDED") {
-			throw new Error(`StructMint [${slug}] run ${runId} finished with status ${run.status ?? "UNKNOWN"}.`);
+		if (status !== "SUCCEEDED") {
+			throw new StructMintRunError(`StructMint run ${runId} finished with status ${status}.`, runId, status);
 		}
 
-		const itemsPath = run.defaultDatasetId
-			? `/v2/datasets/${encodeURIComponent(run.defaultDatasetId)}/items`
-			: `/v2/actor-runs/${encodeURIComponent(runId)}/dataset/items`;
-		const itemsRes = await fetch(`${this.baseUrl}${itemsPath}`, {
-			headers: { Authorization: `Bearer ${this.apiToken}` },
-		});
-		const items = itemsRes.ok ? ((await itemsRes.json()) as TItem[]) : [];
-
-		let output: TOutput | null = null;
-		if (run.defaultKeyValueStoreId) {
-			const outRes = await fetch(
-				`${this.baseUrl}/v2/key-value-stores/${encodeURIComponent(run.defaultKeyValueStoreId)}/records/OUTPUT`,
-				{ headers: { Authorization: `Bearer ${this.apiToken}` } },
-			);
-			if (outRes.ok) {
-				output = (await outRes.json()) as TOutput;
-			}
+		const runPath = `${this.baseUrl}/v2/actor-runs/${runId}`;
+		const headers = { Authorization: `Bearer ${this.apiToken}` };
+		try {
+			const [itemsResponse, outputResponse] = await Promise.all([
+				fetch(`${runPath}/dataset/items`, { headers }),
+				fetch(`${runPath}/key-value-store/records/OUTPUT`, { headers }),
+			]);
+			if (!itemsResponse.ok) throw new Error(`Dataset HTTP ${itemsResponse.status}`);
+			if (!outputResponse.ok && outputResponse.status !== 404) throw new Error(`OUTPUT HTTP ${outputResponse.status}`);
+			const items: unknown = await itemsResponse.json();
+			if (!Array.isArray(items)) throw new Error("Unexpected Apify dataset response.");
+			const output = outputResponse.ok ? (await outputResponse.json()) as TOutput : null;
+			return { runId, status, items: items as TItem[], output };
+		} catch (cause) {
+			throw new StructMintRunError(`StructMint could not read results for run ${runId}. Retry the read for this run.`, runId, status, { cause });
 		}
-
-		return { runId, status: run.status, items, output };
 	}
 
 	/**
@@ -207,8 +305,9 @@ export class StructMintClient {
 	 * @throws {Error} If Apify cannot return the file.
 	 */
 	public async getRunFile(runId: string, recordKey: string): Promise<Response> {
-		if (!/^[A-Za-z0-9_-]+$/.test(runId) || !recordKey.trim() || /^\.{1,2}$/.test(recordKey)) {
-			throw new TypeError("An Apify run ID and a valid record key are required.");
+		assertRunId(runId);
+		if (!recordKey.trim() || /^\.{1,2}$/.test(recordKey)) {
+			throw new TypeError("A valid record key is required.");
 		}
 		const path = `/v2/actor-runs/${encodeURIComponent(runId)}/key-value-store/records/${encodeURIComponent(recordKey)}`;
 		try {

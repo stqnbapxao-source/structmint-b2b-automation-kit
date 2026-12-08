@@ -305,7 +305,9 @@ const workbook = await client.getRunFile(runId, "OUTPUT.xlsx");
 await writeFile("OUTPUT.xlsx", new Uint8Array(await workbook.arrayBuffer()));
 ```
 
-For a run you already started, use its run ID with `getRunFile(runId, "OUTPUT.xlsx")` or `getRunFile(runId, "ARCHIVE.zip")` once the file is ready. If local waiting ends before the Actor finishes, check the existing run in Apify Console before sending a new launch request.
+For a long batch, call `startRun(actorSlug, input, { maxTotalChargeUsd })` once and save the returned `runId`. After Apify reports completion, call `getRunResult(runId)` to read the dataset and optional `OUTPUT` record. Use `getRunFile(runId, "OUTPUT.xlsx")` or `getRunFile(runId, "ARCHIVE.zip")` for file bytes.
+
+If `runWithOutput` stops waiting or the result read fails, `StructMintRunError` includes the confirmed `runId`. Pass it to `getRunResult` to recover the same result. If the launch request fails before returning an ID, check the Actor's run history in Apify Console before submitting it again.
 
 Use `watchRemoteJobs` for job monitoring.
 

@@ -6,10 +6,36 @@ export type StructMintActorSlug = "remote-jobs-watch-aggregator" | "lever-jobs-h
 export interface StructMintRunOptions {
     /** Hard Apify platform cap (`?maxTotalChargeUsd=...`) guarding against unexpected spend. */
     maxTotalChargeUsd?: number;
-    /** Synchronous/wait polling timeout in seconds for async run launches (default 60, max 60). */
+    /** Seconds allowed for the first status check in runWithOutput (default 60, max 60). */
     waitForFinishSecs?: number;
     /** Optional container memory allocation in MB (e.g. `256` or `512`). */
     memoryMbytes?: number;
+}
+/** Receipt returned as soon as Apify accepts a launch. */
+export interface StructMintRunReceipt {
+    runId: string;
+    status: string;
+    runUrl: string;
+}
+/** Dataset rows and the optional OUTPUT record for a successful run. */
+export interface StructMintRunResult<TItem, TOutput> {
+    runId: string;
+    status: string;
+    items: TItem[];
+    output: TOutput | null;
+}
+/** An error after Apify returned a run ID, which can be used to recover the result. */
+export declare class StructMintRunError extends Error {
+    readonly runId: string;
+    readonly status?: string | undefined;
+    /**
+     * Creates an error for an existing run.
+     * @param message The recovery failure or run status.
+     * @param runId ID of the existing Apify run.
+     * @param status Last known Apify run status, if available.
+     * @param options Optional underlying cause.
+     */
+    constructor(message: string, runId: string, status?: string | undefined, options?: ErrorOptions);
 }
 /**
  * Zero-dependency typed client for StructMint Actors via Apify REST API v2.
@@ -33,21 +59,49 @@ export declare class StructMintClient {
      */
     runSync<TOutput = Record<string, unknown>>(slug: StructMintActorSlug, input: Record<string, unknown>, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd" | "memoryMbytes">): Promise<TOutput[]>;
     /**
-     * Launches a StructMint Actor run via `/runs?waitForFinish=60` so callers receive BOTH
-     * dataset items and the `OUTPUT` key-value record (required for cursor pagination such as
-     * `output?.data?.nextCursor` on `corporate-entity-graph-lookup`).
+     * Starts one Actor run and returns its ID before waiting for processing.
      * @param slug Canonical StructMint Actor slug.
      * @param input JSON input matching the Actor's schema.
-     * @param options Optional spend guard, wait timeout (1..60s), and memory override.
-     * @returns Run ID, final status, dataset items, and parsed `OUTPUT` key-value JSON when available.
-     * @throws {Error} when the launch or status check fails, or when the run has not succeeded within the wait window.
+     * @param options Optional spending cap and memory override.
+     * @returns The run ID, current status, and Apify Console link.
+     * @throws {Error} If Apify does not confirm a run ID.
      */
-    runWithOutput<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(slug: StructMintActorSlug, input: Record<string, unknown>, options?: StructMintRunOptions): Promise<{
-        runId: string;
-        status: string;
-        items: TItem[];
-        output: TOutput | null;
-    }>;
+    startRun(slug: StructMintActorSlug, input: Record<string, unknown>, options?: Pick<StructMintRunOptions, "maxTotalChargeUsd" | "memoryMbytes">): Promise<StructMintRunReceipt>;
+    /**
+     * Starts an Actor, waits for the same run and returns its data.
+     * @param slug Canonical StructMint Actor slug.
+     * @param input JSON input matching the Actor's schema.
+     * @param options Optional spending cap, first status check timeout and memory override.
+     * @returns Dataset rows and the available OUTPUT record.
+     * @throws {StructMintRunError} If a confirmed run is pending, failed, or its results cannot be read.
+     * @throws {Error} If Apify does not confirm the launch.
+     */
+    runWithOutput<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(slug: StructMintActorSlug, input: Record<string, unknown>, options?: StructMintRunOptions): Promise<StructMintRunResult<TItem, TOutput>>;
+    /**
+     * Reads results for an existing run without waiting for it or creating a new run.
+     * @param runId ID returned by startRun, a previous error, or Apify Console.
+     * @returns Dataset rows and the available OUTPUT record if the run succeeded.
+     * @throws {TypeError} If the run ID is invalid.
+     * @throws {StructMintRunError} If the run is pending, failed, or its results cannot be read.
+     */
+    getRunResult<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(runId: string): Promise<StructMintRunResult<TItem, TOutput>>;
+    /**
+     * Reads one status response for a known run ID.
+     * @param runId ID of the existing Apify run.
+     * @param waitSecs Maximum seconds to wait for terminal status.
+     * @param previousStatus Last status seen, if any.
+     * @returns The status reported by Apify.
+     * @throws {StructMintRunError} If the response cannot confirm the requested run.
+     */
+    private readRunStatus;
+    /**
+     * Reads the storages of a successful run.
+     * @param runId ID of the existing Apify run.
+     * @param status Latest status reported by Apify.
+     * @returns Dataset rows and OUTPUT, with a null OUTPUT when no record was written.
+     * @throws {StructMintRunError} If the run is unsuccessful or a storage read fails.
+     */
+    private readRunResult;
     /**
      * Reads a file such as OUTPUT.xlsx or ARCHIVE.zip from an existing Actor run.
      * @param runId ID of the existing Apify run.
@@ -70,12 +124,7 @@ export declare class StructMintClient {
         watchStateKey?: string;
         maxJobs?: number;
         maxPagesPerSource?: number;
-    }, options?: StructMintRunOptions): Promise<{
-        runId: string;
-        status: string;
-        items: Record<string, unknown>[];
-        output: Record<string, unknown> | null;
-    }>;
+    }, options?: StructMintRunOptions): Promise<StructMintRunResult<Record<string, unknown>, Record<string, unknown>>>;
     /** Extracts public Lever ATS job postings, remote velocity, and engineering share ($0 start). */
     extractLeverJobs(input: {
         companySlugs: string[];
@@ -127,12 +176,7 @@ export declare class StructMintClient {
         dateTo?: string;
         cursor?: string;
         maxResults?: number;
-    }, options?: StructMintRunOptions): Promise<{
-        runId: string;
-        status: string;
-        items: Record<string, unknown>[];
-        output: Record<string, unknown> | null;
-    }>;
+    }, options?: StructMintRunOptions): Promise<StructMintRunResult<Record<string, unknown>, Record<string, unknown>>>;
     /** Validates and grades B2B email lists + DNS MX/SPF/DMARC health. */
     verifyEmails(input: {
         emails: string[];
