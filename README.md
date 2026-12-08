@@ -14,7 +14,7 @@
 
 > **Works with Apify's Free `$5/mo` Platform Allowance (approximate volume equivalents — ~2,000 OCR pages · ~1,400 Lighthouse audits · ~900 min local Whisper `tiny`/`base` · ~625 AI 2x/4x upscales — varying by selected Actor, model/tier, and run start overhead) · Zero Personal PII · Transparent Pay-Per-Event Pricing · Built-in `?maxTotalChargeUsd` Guards · [Live 0-Token MCP Tester](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/) · [Hugging Face Space Playground](https://huggingface.co/spaces/Structmint/b2b-automation-mcp-playground)**
 
-Production-ready **MIT open-source Remote Streamable HTTP (`https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp` · SEP-1649 [`/.well-known/mcp/server-card.json`](https://structmint-mcp.denkiz-aurora-web.workers.dev/.well-known/mcp/server-card.json)) & zero-dependency `npx` stdio MCP server** ([`packages/mcp-server/`](./packages/mcp-server/), root [`Dockerfile`](./Dockerfile), and [`glama.json`](./glama.json), rated **`92%` Discovery & `A` Tool Quality (`8/8` Grade `A` tools, `v0.1.1`) on [Glama](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit)**, **Healthy (`100%` Profile, `3.9/5` Grade A)** on [Glama Connectors](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp), published in the **[Official MCP Registry (`v1.2.0`)](https://registry.modelcontextprotocol.io/v0/servers?search=structmint)**, **[MCP Catalog](https://mcpcatalog.dev/servers/structmint-automation-mcp)**, **[Agensi (`v2.1.0`)](https://www.agensi.io/skills/structmint-media-pdf-automation)**, **[ClawHub (`4/4` Public Skills)](https://clawhub.ai/stqnbapxao-source/skills/structmint-automation)**, **[agentskill.sh (`4/4` Live, `Security 100`)](https://agentskill.sh/@stqnbapxao-source)**, **[SkillsDirectory (`Grade A 100/100`)](https://www.skillsdirectory.com/skills/stqnbapxao-source-structmint-pdf-ocr-tables)**, and **[Grok Build Directory](https://grok-build.directory/plugins/structmint-media-pdf-audio-sheets-mcp)**), **Official [Dify Marketplace Plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation)** (`structmint/structmint_automation`), **`n8n` & `Make` automation templates**, **Zero-PII JSONL sample datasets**, and a **compiled TypeScript SDK** (`@structmint/b2b-automation-kit`) for [**apify.com/structmint**](https://apify.com/structmint).
+Production-ready **MIT open-source Remote Streamable HTTP (`https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp` · SEP-1649 [`/.well-known/mcp/server-card.json`](https://structmint-mcp.denkiz-aurora-web.workers.dev/.well-known/mcp/server-card.json)) & zero-dependency `npx` stdio MCP server** ([`packages/mcp-server/`](./packages/mcp-server/), root [`Dockerfile`](./Dockerfile), and [`glama.json`](./glama.json), rated **`92%` Discovery & `A` Tool Quality (`8/8` Grade `A` tools, `v0.1.1`) on [Glama](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit)**, **Healthy (`100%` Profile, `3.9/5` Grade A)** on [Glama Connectors](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp), published in the **[Official MCP Registry (`v1.2.2`)](https://registry.modelcontextprotocol.io/v0/servers?search=structmint)**, **[MCP Catalog](https://mcpcatalog.dev/servers/structmint-automation-mcp)**, **[Agensi (`v2.1.0`)](https://www.agensi.io/skills/structmint-media-pdf-automation)**, **[ClawHub (`4/4` Public Skills)](https://clawhub.ai/stqnbapxao-source/skills/structmint-automation)**, **[agentskill.sh (`4/4` Live, `Security 100`)](https://agentskill.sh/@stqnbapxao-source)**, **[SkillsDirectory (`Grade A 100/100`)](https://www.skillsdirectory.com/skills/stqnbapxao-source-structmint-pdf-ocr-tables)**, and **[Grok Build Directory](https://grok-build.directory/plugins/structmint-media-pdf-audio-sheets-mcp)**), **Official [Dify Marketplace Plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation)** (`structmint/structmint_automation`), **`n8n` & `Make` automation templates**, **Zero-PII JSONL sample datasets**, and a **compiled TypeScript SDK** (`@structmint/b2b-automation-kit`) for [**apify.com/structmint**](https://apify.com/structmint).
 
 ---
 
@@ -201,7 +201,7 @@ Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor
 Pull the published image. Docker selects the Linux AMD64 or ARM64 variant for your machine.
 
 ```bash
-docker pull ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.1
+docker pull ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.3
 ```
 
 Then configure your MCP client:
@@ -217,7 +217,7 @@ Then configure your MCP client:
         "--rm",
         "-e",
         "APIFY_TOKEN",
-        "ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.1"
+        "ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.3"
       ],
       "env": {
         "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
