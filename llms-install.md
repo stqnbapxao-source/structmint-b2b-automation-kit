@@ -2,9 +2,11 @@
 
 Use this guide to install and configure the **StructMint Automation & Media MCP Server** (`io.github.stqnbapxao-source/structmint-media-pdf-mcp`), exposing **8 pay-per-event automation tools** on Apify with built-in `maxTotalChargeUsd` spend protection (Apify Free accounts include `$5/month` free usage credit — create an API token at `https://console.apify.com/settings/integrations`).
 
-## Option 1: Docker (Recommended — Zero Local Dependencies)
+Choose one configuration and add the server entry under `mcpServers`. In Cline, open **MCP Servers → Configure → Configure MCP Servers**. For a CLI install, use the Cline MCP settings file. Replace the token placeholder in your private client configuration. An empty `autoApprove` list keeps each tool call subject to your review. [Cline MCP configuration](https://github.com/cline/cline/blob/main/docs/mcp/mcp-overview.mdx)
 
-Use the signed public OCI container image (`ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.0`):
+## Option 1 — Docker
+
+Use the published OCI image `ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.5`. Docker selects the Linux AMD64 or ARM64 image for your machine.
 
 ```json
 {
@@ -17,7 +19,7 @@ Use the signed public OCI container image (`ghcr.io/stqnbapxao-source/structmint
         "--rm",
         "-e",
         "APIFY_TOKEN",
-        "ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.0"
+        "ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.5"
       ],
       "env": {
         "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
@@ -29,24 +31,26 @@ Use the signed public OCI container image (`ghcr.io/stqnbapxao-source/structmint
 }
 ```
 
-## Option 2: Remote Streamable HTTP via Apify MCP (Zero Local Setup)
+## Option 2 — Remote Streamable HTTP via Apify MCP
 
-Connect directly without installing Node.js or Docker:
+Connect to Apify using your own API token in the Authorization header. Cline requires `"type": "streamableHttp"` for this endpoint.
 
 ```json
 {
   "mcpServers": {
     "structmint-media-pdf-mcp": {
+      "type": "streamableHttp",
       "url": "https://mcp.apify.com/?tools=structmint/google-sheets-dataset-sync,structmint/pdf-image-ocr-text-extractor,structmint/ai-image-upscaler-2x-4x-batch,structmint/pagespeed-lighthouse-cwv-auditor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/dataset-lead-dedupe-normalizer",
       "headers": {
         "Authorization": "Bearer YOUR_APIFY_TOKEN"
-      }
+      },
+      "autoApprove": []
     }
   }
 }
 ```
 
-## Option 3: Local Node.js 20+ Source Build
+## Option 3 — Local Node.js 20+ source build
 
 ```bash
 git clone https://github.com/stqnbapxao-source/structmint-b2b-automation-kit.git
@@ -54,7 +58,7 @@ cd structmint-b2b-automation-kit/packages/mcp-server
 npm ci && npm run build
 ```
 
-Then configure your MCP client:
+Set the absolute path to the built entry point in your client configuration.
 
 ```json
 {
@@ -74,7 +78,11 @@ Then configure your MCP client:
 }
 ```
 
-## Included 8 Tools (`tools/list` Works Without Credentials)
+## Verify the connection
+
+Check that the eight StructMint tools appear before running a sample. The Apify-hosted connection also lists tools to check or abort a run and read stored results. Docker and source builds allow discovery before you add an Apify token. A tool call can start a billable Actor run. Keep the run ID from the StructMint server and open the existing run if its output is still pending. [Try a sample input](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#apify-samples)
+
+## Tools
 
 1. `structmint_sync_google_sheets` — Import/export/upsert datasets and JSON with Google Sheets (RS256 Service Account or Apps Script, nested flattening, HTTP 429 retry).
 2. `structmint_pdf_image_ocr_text_extractor` — Hybrid local RapidOCR (ONNX) + digital PDF text-layer OCR (`auto` mode skips OCR on digital pages, auto `90/180/270` deg orientation fix).
