@@ -423,6 +423,12 @@
           <label for="pdf-edition-key-columns">Row key columns, one per line (optional)</label>
           <textarea id="pdf-edition-key-columns" name="keyColumns" rows="2" spellcheck="false"></textarea>
           <p class="estimate-notes">If a code repeats across sections, enter <code>section</code> and the column name for the local code.</p>
+          <label for="pdf-edition-table-strategy">Table layout</label>
+          <select id="pdf-edition-table-strategy" name="tableStrategy">
+            <option value="auto">Automatic</option>
+            <option value="text">Aligned text with no grid lines</option>
+          </select>
+          <p class="estimate-notes">If a text-based PDF shows columns separated only by spaces, choose the aligned-text layout.</p>
           <fieldset>
             <legend>Comparison options</legend>
             <label><input type="checkbox" name="ignoreFootnotes"> Ignore renumbered footnote markers on numeric cells</label>
