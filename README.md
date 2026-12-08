@@ -464,6 +464,8 @@ When switching an existing comparison to n8n or Make, set `watchNamespace` to th
 
 If the Actor already started and a Sheet write failed or timed out, inspect the destination tab and compare the intended rows with `OUTPUT.csv` before trying again. Google may have accepted a write before the error reached Apify. For append, resend only rows you have verified are missing. For upsert, check that existing rows have the expected keys before running again.
 
+For a full-tab replacement on the current Actor, keep `watchMode` off, review the complete `OUTPUT.csv` in a dry run, and check that the run cap covers every row before enabling writes. Treat a cap-sized subset as an incomplete replacement. For recurring updates that should keep other rows, choose `upsert` with a stable key.
+
 For example, use the string `00105` in the `sku` column as `primaryKeyColumn` in both batches. The `url` can change with tracking while the matching SKU stays the same. This template sends `valueInputOption: RAW` so Sheets stores a string SKU as text. `USER_ENTERED` can turn `00105` into numeric `105`. If you need Google Sheets to evaluate formulas from the source, select `USER_ENTERED` only after testing the key column as plain text. [Google Sheets value input options](https://developers.google.com/workspace/sheets/api/reference/rest/v4/ValueInputOption).
 
 In a test tab, run one row with a text SKU of `00105`, change a non-key value, and run it again. Check for `rowsUpdated: 1` and `rowsInserted: 0` in the second `OUTPUT`. If the tab already contains numeric `105` for this SKU, check the original source and restore the verified text key before switching a live sync. Also check for blank or repeated keys.
