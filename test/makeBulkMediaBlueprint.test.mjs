@@ -110,3 +110,15 @@ test("empty batches keep a summary and only downloaded rows reach the per-file m
   assert.equal(manifest.mapper.variables.find(({ name }) => name === "zipArchiveUrl").value, "{{4.zipArchiveUrl}}");
   assert.equal(manifest.mapper.variables.find(({ name }) => name === "targetUrl").value, "{{ifempty(6.cloudUrl; 6.kvsUrl)}}");
 });
+
+test("private bucket references are mapped directly from the existing run dataset", () => {
+  const manifest = reader.flow.find(node => node.id === 7);
+  const datasetRow = {
+    cloudProvider: "r2", cloudBucket: "private-catalog", cloudKey: "catalog/áo xanh.webp",
+    cloudUrl: "https://example.com/private", kvsUrl: "https://example.com/apify/record",
+  };
+  const variables = Object.fromEntries(manifest.mapper.variables.map(({ name, value }) => [name, value]));
+  for (const [field, expected] of Object.entries(datasetRow)) {
+    assert.equal(valueAt(variables[field], { 6: datasetRow }), expected);
+  }
+});

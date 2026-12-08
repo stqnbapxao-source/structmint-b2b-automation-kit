@@ -15,6 +15,8 @@ Import the [Bulk Media launcher](./bulk-file-media-downloader-make-blueprint.jso
 2. Open **Keep ZIP and batch summary** for `zipArchiveUrl`, `zipArchiveKey`, `outputStatus`, `downloadedCount` and `budgetSkippedCount`. Check these even when there are no new file rows. A partial run may still produce a ZIP. If the archive URL is unavailable, use the run's **Key-value store** in Apify Console or [read its record with authorization](https://docs.apify.com/api/v2/actor-run-key-value-store-record-get).
 3. **Map one newly downloaded file** emits one bundle per new download. Connect your destination there for per-file records, or attach it after the batch summary for one record per run. Use the run ID and ZIP entry path as the key when updating an existing file record.
 
+For private storage, pass `cloudBucket` and the exact `cloudKey` to your authorized S3-compatible connection. The `kvsUrl` field provides the separate Apify URL when the run saved a copy there. You can read a run started in Apify Console using the same reader. [Try an upload from Actor input](../../README.md#send-one-file-to-s3-r2-or-backblaze-b2)
+
 For unattended results, replace the input step in the reader with [Apify → Watch Actor Runs](https://docs.apify.com/integrations/make#asynchronous-run-using-the-trigger-module) or **Watch Task Runs**, then map its run ID in the three GET URLs. When replacing an existing launcher, disable its schedule and let any active run finish. Preserve the last run's watch checkpoint by copying `watchNamespace` from its stored `INPUT`, or `watchStateKey` if the legacy key is the only value. Use one launcher or task schedule for each namespace.
 
 ## Long podcast transcription

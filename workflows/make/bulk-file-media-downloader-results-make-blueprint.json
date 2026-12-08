@@ -235,6 +235,26 @@
             "value": "{{ifempty(6.cloudUrl; 6.kvsUrl)}}"
           },
           {
+            "name": "cloudProvider",
+            "value": "{{6.cloudProvider}}"
+          },
+          {
+            "name": "cloudBucket",
+            "value": "{{6.cloudBucket}}"
+          },
+          {
+            "name": "cloudKey",
+            "value": "{{6.cloudKey}}"
+          },
+          {
+            "name": "cloudUrl",
+            "value": "{{6.cloudUrl}}"
+          },
+          {
+            "name": "kvsUrl",
+            "value": "{{6.kvsUrl}}"
+          },
+          {
             "name": "zipEntryPath",
             "value": "{{6.zipEntryPath}}"
           },

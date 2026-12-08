@@ -125,12 +125,21 @@ test('the ZIP comes from OUTPUT while partial batches retain every downloaded fi
   };
   const rows = [
     { status: 'downloaded', filename: 'one.webp', zipEntryPath: 'one.webp', kvsUrl: 'https://example.com/one.webp' },
-    { status: 'downloaded', filename: 'two.pdf', zipEntryPath: 'files/two.pdf', cloudUrl: 'https://example.com/two.pdf' },
+    { status: 'downloaded', filename: 'two.pdf', zipEntryPath: 'files/two.pdf',
+      cloudProvider: 'r2', cloudBucket: 'private-catalog', cloudKey: 'catalog/áo xanh.pdf',
+      cloudUrl: 'https://example.com/two.pdf', kvsUrl: 'https://example.com/apify/two.pdf' },
     { status: 'budget_skipped', filename: 'three.webp' },
   ];
   const result = executeCode('Prepare Asset Manifest Row', { body: rows }, outputs).map(item => item.json);
   assert.deepEqual(result.map(row => row.filename), ['one.webp', 'two.pdf']);
   assert.deepEqual(result.map(row => row.targetUrl), ['https://example.com/one.webp', 'https://example.com/two.pdf']);
+  assert.equal(result[0].cloudBucket, null);
+  assert.equal(result[0].kvsUrl, 'https://example.com/one.webp');
+  assert.equal(result[1].cloudProvider, 'r2');
+  assert.equal(result[1].cloudBucket, 'private-catalog');
+  assert.equal(result[1].cloudKey, 'catalog/áo xanh.pdf');
+  assert.equal(result[1].cloudUrl, 'https://example.com/two.pdf');
+  assert.equal(result[1].kvsUrl, 'https://example.com/apify/two.pdf');
   for (const row of result) {
     assert.equal(row.runId, runId);
     assert.equal(row.zipArchiveUrl, 'https://example.com/ARCHIVE.zip');

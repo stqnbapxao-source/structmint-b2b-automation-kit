@@ -101,6 +101,8 @@ Open [Bulk Media input](https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFr
 
 Set the maximum Actor charge to **$0.02** in Run options for this one-file trial. In Output, check for `status: downloaded` and use `cloudKey` to locate the WebP in your bucket. Before scaling up, estimate Actor charges for the planned batch size and check your storage provider's charges. For recurring watch runs, set a unique `watchNamespace` to keep the catalog's watch state separate. [Bulk Media cost calculator](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-media-cost)
 
+To send the existing result to your workflow, enter the run ID in **Manual Recovery Config** in n8n or in **Enter the existing Apify run ID** in Make. Both return `cloudBucket` and `cloudKey` for access using your bucket credential. [n8n Bulk Media template](./workflows/n8n/10-bulk-media-downloader-webp-to-r2-s3.json) · [Make result reader](./workflows/make/bulk-file-media-downloader-results-make-blueprint.json)
+
 ---
 
 ## Store availability — Flagship Media, Audio, Document & B2B Automation Actors
