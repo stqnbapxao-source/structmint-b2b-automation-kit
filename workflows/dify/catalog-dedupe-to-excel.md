@@ -1,0 +1,31 @@
+# Merge a catalog CSV in Dify and download the Excel file
+
+Use the [StructMint Automation plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation) in a private Dify Workflow. The **Dataset Merge, Dedupe & Export** tool accepts CSV text directly, so you can test without publishing your spreadsheet. Authorize the tool with an Apify credential for the account where you want the run and its output stored.
+
+## Run the two-row sample
+
+Add **Dataset Merge, Dedupe & Export** as a [Tool node](https://docs.dify.ai/en/cloud/use-dify/nodes/tools). Paste the CSV into **Inline CSV Text** or connect that field to a text input node. Leave the other data sources empty for this example.
+
+```csv
+sku,name,weight_g
+00105,Cotton Tee,
+00105,Cotton Tee,220
+```
+
+| Tool setting | Value |
+| --- | --- |
+| Deduplication Key Fields | `sku` |
+| Deduplication Mode | **Universal Dataset Mode** (`generic`) |
+| Duplicate Merge Rule | **Most Complete (Backfill Blanks)** (`most-complete`) |
+| Export Format | **JSON + Downloadable Excel (.xlsx)** (`xlsx`) |
+| Max Spend Cap (USD) | `0.01` |
+
+Run the workflow once. The sample should return one Dataset row with SKU `00105` and `weight_g` `220`. If you need the rows in the rest of the Workflow, select the tool's `items` output. [Preview a sample workbook](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/sample-outputs/catalog-sku-merged.xlsx).
+
+## Download the workbook from the same run
+
+1. Open [Dataset Merge & Dedupe in Apify Console](https://console.apify.com/actors/iWnUQnzjymvDBjVAV) using the account connected to the Dify tool. In **Runs**, match the run start to the Workflow execution and check its **Input** tab. Save the run URL before making any retry decision.
+2. When the run reaches **Succeeded**, open **Storage → Key-value store** and download `OUTPUT.xlsx` from that run. Check the header and confirm that SKU `00105` is text.
+3. If Dify timed out, check the same Apify run. When the run is still processing, wait and open that URL again. If Apify shows a failure, inspect the run status, log and existing files before submitting anything again. [Apify key-value stores](https://docs.apify.com/storage/key-value-store).
+
+Dify reports `item_count` for the rows returned in its Dataset response. The charge cap can limit those rows while the workbook contains more. In the [larger published example](https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/dedupe-10k-output.xlsx), the Dataset had 1,166 rows and the Excel export had 7,200 data rows. Use the workbook to check the Excel row count. [Estimate the cost of returning Dataset rows](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#dedupe-cost) before applying the Workflow to a larger catalog.
