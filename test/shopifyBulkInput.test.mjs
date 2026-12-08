@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { readCsvRows } from '../docs/csv-rows.mjs';
 import { buildShopifyArchiveMap, prepareShopifyBulkInput } from '../docs/shopify-bulk-input.mjs';
 
 test('the Shopify sample preserves both image URLs and prepares one WebP ZIP run', () => {
@@ -215,6 +216,31 @@ test('preserves missing references and neutralizes formula-like CSV values', () 
   assert.equal(mapped.unmatched, 1);
   assert.match(mapped.csv, /"'=1\+1","00105","image src","[^"]+","","not_in_dataset"/);
   assert.throws(() => buildShopifyArchiveMap(csv, { items: [] }), /JSON array/);
+});
+
+test('keeps each product image position and alt text without attaching them to variant references', () => {
+  const back = 'https://cdn.shopify.com/back.jpg';
+  const front = 'https://cdn.shopify.com/front.jpg';
+  const csv = 'URL handle,Variant SKU,Product image URL,Image position,Image alt text,Variant image URL\n'
+    + `tee,00105,${back},2,"Back view, size ""L""",${front}\n`
+    + `tee,,${front},1,Front view,\n`;
+  const map = buildShopifyArchiveMap(csv, { archives: [
+    { name: 'batch-one.json', rows: [{ sourceUrl: back, status: 'downloaded', zipEntryPath: 'back.jpg', imageOptimized: false }] },
+    { name: 'batch-two.json', rows: [{ sourceUrl: front, status: 'downloaded', zipEntryPath: 'front.jpg', imageOptimized: false }] },
+  ] }, 'original');
+  const [header, ...rows] = readCsvRows(map.csv);
+  assert.deepEqual(header, ['Handle', 'SKU', 'Image column', 'Source URL', 'ZIP entry', 'Status', 'Dataset export', 'Image position', 'Image alt text']);
+  assert.deepEqual(rows.map(row => [row[1], row[2], ...row.slice(6)]), [
+    ['00105', 'product image url', '1. batch-one.json', '2', 'Back view, size "L"'],
+    ['00105', 'variant image url', '2. batch-two.json', '', ''],
+    ['', 'product image url', '2. batch-two.json', '1', 'Front view'],
+  ]);
+  assert.equal(map.matched, 3);
+
+  const legacy = buildShopifyArchiveMap(`Handle,Image Src,Image Alt Text\ntee,${back},=1+1\n`, []);
+  const legacyRows = readCsvRows(legacy.csv);
+  assert.equal(legacyRows[0].at(-1), 'Image alt text');
+  assert.equal(legacyRows[1].at(-1), "'=1+1");
 });
 
 test('maps the downloadable Shopify sample dataset and CSV to the sample ZIP paths', () => {

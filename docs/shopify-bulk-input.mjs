@@ -1,6 +1,7 @@
 import { readCsvRows } from './csv-rows.mjs';
 
-const IMAGE_HEADERS = new Set(['product image url', 'variant image url', 'image src', 'variant image']);
+const PRODUCT_IMAGE_HEADERS = new Set(['product image url', 'image src']);
+const IMAGE_HEADERS = new Set([...PRODUCT_IMAGE_HEADERS, 'variant image url', 'variant image']);
 const MAX_FILES = 50_000;
 
 /**
@@ -190,8 +191,13 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null) {
   const sku = headers.findIndex(key => key === 'sku' || key === 'variant sku');
   if (handle === -1 && sku === -1) throw new Error('Include a Shopify handle or SKU column in your original CSV.');
 
+  const imageMetadata = [
+    { label: 'Image position', index: headers.indexOf('image position') },
+    { label: 'Image alt text', index: headers.indexOf('image alt text') },
+  ].filter(field => field.index !== -1);
   const output = [['Handle', 'SKU', 'Image column', 'Source URL', 'ZIP entry', 'Status']];
   if (named) output[0].push('Dataset export');
+  output[0].push(...imageMetadata.map(field => field.label));
   let matched = 0;
   let unmatched = 0;
   for (const row of rows) {
@@ -204,6 +210,8 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null) {
       else unmatched++;
       const reference = [row[handle] ?? '', row[sku] ?? '', headers[column], sourceUrl, zipEntry, record?.status ?? 'not_in_dataset'];
       if (named) reference.push(record?.archive ?? '');
+      const isProductImage = PRODUCT_IMAGE_HEADERS.has(headers[column]);
+      for (const field of imageMetadata) reference.push(isProductImage ? (row[field.index] ?? '') : '');
       output.push(reference);
     }
   }

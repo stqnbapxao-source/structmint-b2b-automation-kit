@@ -63,7 +63,7 @@ For a recurring catalog, save the Dataset Merger input as a task. In that task's
 
 For a ZIP of the images, open the [Shopify CSV tool](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv). Choose original files for a backup or WebP for web delivery. The tool reads your export in the browser, keeps one copy of each image URL and builds JSON for one Bulk Media run. Paste that JSON into the Actor input and check the run cap before starting.
 
-For later batches, keep the Output JSON export next to its ZIP and select all earlier exports in the tool. It skips images covered by those ZIPs and lets you download one product-to-ZIP CSV that identifies the matching export for each image.
+For later batches, keep the Output JSON export next to its ZIP and select all earlier exports in the tool. It skips images covered by those ZIPs and lets you download one product-to-ZIP CSV that identifies the matching export for each image. The map keeps product image positions and alt text when those columns are present in Shopify's original export. Save the original Products CSV alongside your ZIP files and use the map to find each image before restoring media in Shopify.
 
 To estimate a larger batch, use **Estimate from a completed sample run** in the [Bulk Media calculator](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-media-cost). It uses the sample run's converted-file count and measured bytes for Apify storage and cloud uploads. Use a sample with the planned conversion and storage settings. Enter the expected download count, select the pricing tier and run memory, and review the estimate before setting the run cap.
 
