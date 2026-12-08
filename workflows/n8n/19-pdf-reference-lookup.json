@@ -1,0 +1,227 @@
+{
+  "name": "StructMint — Match a PDF Reference from an Existing Run",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Match a PDF row by its text reference\n1. Use a completed StructMint PDF Table Watch run containing one public PDF. For the documented synthetic schedule, use reference `003` and the headers `Code` and `Rate`.\n2. In **PDF Run and Lookup**, enter the existing run ID and the lookup values. Preserve references as text to keep leading zeros.\n3. Select the same Apify Header Auth credential (Authorization: Bearer <your Apify token>) in both HTTP nodes.\n4. Run the workflow and inspect **Match PDF Reference**. It reads the existing run and does not start an Actor or write to Sheets.\n\nTo add a destination, use an IF for `MATCHED`. In Google Sheets, use **Append or Update Row** with a unique text key. Include the report identity in the key if references repeat across reports. Outcome `REVIEW_SOURCE` or `REVIEW_MATCH` needs review.",
+        "width": 520,
+        "height": 330
+      },
+      "id": "61d8d143-54d9-4f00-ac2d-4cd9ef801db6",
+      "name": "PDF Reference Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -360
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "2451154c-acd1-4a30-a88e-85711258d85c",
+      "name": "Run Check Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cac6e876-f1b4-4938-a724-e91513a2bf29",
+              "name": "existingRunId",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "d4ac16e0-ead8-42fe-8371-68594a22a798",
+              "name": "reference",
+              "value": "003",
+              "type": "string"
+            },
+            {
+              "id": "692343fc-2d7a-42cb-960d-273672bbc352",
+              "name": "referenceColumn",
+              "value": "Code",
+              "type": "string"
+            },
+            {
+              "id": "47a49b9b-dff8-4992-bebd-d9f64a22f085",
+              "name": "valueColumn",
+              "value": "Rate",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "435e9701-3743-460c-8a4e-191fa976d5e9",
+      "name": "PDF Run and Lookup",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { existingRunId, reference, referenceColumn, valueColumn } = $input.first().json;\nconst runId = typeof existingRunId === 'string' ? existingRunId.trim() : '';\nif (!/^[A-Za-z0-9]{10,64}$/.test(runId)) {\n  throw new Error('Paste the existing PDF Table Watch run ID.');\n}\nif (typeof reference !== 'string' || !reference.trim()) {\n  throw new Error('Set a text reference, for example 003.');\n}\nif ([referenceColumn, valueColumn].some(column => typeof column !== 'string' || !column.trim())) {\n  throw new Error('Set the exact PDF table headers for the reference and value columns.');\n}\nreturn [{ json: {\n  runId, runUrl: 'https://console.apify.com/view/runs/' + runId,\n  reference: reference.trim(), referenceColumn: referenceColumn.trim(), valueColumn: valueColumn.trim(),\n} }];"
+      },
+      "id": "5ca7d138-a605-4972-a2e9-cd08651cb451",
+      "name": "Validate Lookup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "6b020c22-06c4-4a77-8f12-aaf9743ab818",
+      "name": "Read Apify Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const lookup = $('Validate Lookup').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== lookup.runId || run.actId !== 'DCkQiVeERzDAvz1VC') {\n  throw new Error('Use a run from StructMint PDF Table Watch: ' + lookup.runUrl);\n}\nif (run.status !== 'SUCCEEDED') {\n  throw new Error('Use a successful PDF Table Watch run: ' + lookup.runUrl);\n}\nreturn [{ json: lookup }];"
+      },
+      "id": "f092bed2-8e4c-407f-9621-ca35b3fdc124",
+      "name": "Verify PDF Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId + '/dataset/items?format=json&limit=2' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "84fa879a-faad-4748-89eb-f0bd755d958d",
+      "name": "Read PDF Dataset",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { runId, runUrl, reference, referenceColumn, valueColumn } = $('Verify PDF Run').first().json;\nconst documents = $input.first().json.body;\nconst result = { runId, runUrl, reference };\nif (!Array.isArray(documents) || documents.length !== 1) {\n  return [{ json: { ...result, status: 'REVIEW_SOURCE', reason: 'EXPECTED_ONE_DOCUMENT' } }];\n}\nconst document = documents[0];\nif (document?.extractionComplete !== true || document.wasPageTruncated || document.hasScannedOnlyPages ||\n    document.scannedPagesDetected?.length || typeof document.sourceUrl !== 'string' || !document.sourceUrl ||\n    !Array.isArray(document.tables) ||\n    document.tables.some(table => !Array.isArray(table?.records) || table.records.some(row => !row || typeof row !== 'object' || Array.isArray(row)))) {\n  return [{ json: { ...result, status: 'REVIEW_SOURCE', reason: 'INCOMPLETE_OR_UNREADABLE_DOCUMENT' } }];\n}\nconst records = document.tables.flatMap(table => table.records.map(row => ({ row, page: table.pageNumber })));\nconst comparable = records.filter(({ row }) => Object.hasOwn(row, referenceColumn));\nif (!comparable.length) {\n  return [{ json: { ...result, status: 'REVIEW_SOURCE', reason: 'REFERENCE_COLUMN_MISSING' } }];\n}\nconst matches = comparable.filter(({ row }) => row[referenceColumn] === reference);\nif (matches.length !== 1) {\n  return [{ json: { ...result, status: 'REVIEW_MATCH', count: matches.length } }];\n}\nconst { row, page } = matches[0];\nconst value = Object.hasOwn(row, valueColumn) ? row[valueColumn] : undefined;\nif (typeof value !== 'string' || !value.trim() || !Number.isInteger(page) || page < 1) {\n  return [{ json: { ...result, status: 'REVIEW_SOURCE', reason: 'MISSING_VALUE_OR_PAGE' } }];\n}\nreturn [{ json: { ...result, status: 'MATCHED', value, page, sourceUrl: document.sourceUrl } }];"
+      },
+      "id": "e667b57c-6522-4d35-ab5d-4e65cf9d0e1a",
+      "name": "Match PDF Reference",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run Check Manually": {
+      "main": [
+        [
+          {
+            "node": "PDF Run and Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF Run and Lookup": {
+      "main": [
+        [
+          {
+            "node": "Validate Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Lookup": {
+      "main": [
+        [
+          {
+            "node": "Read Apify Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Apify Run": {
+      "main": [
+        [
+          {
+            "node": "Verify PDF Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify PDF Run": {
+      "main": [
+        [
+          {
+            "node": "Read PDF Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDF Dataset": {
+      "main": [
+        [
+          {
+            "node": "Match PDF Reference",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

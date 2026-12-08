@@ -398,35 +398,9 @@ Set a run charge limit after checking the episode duration with the [audio cost 
 Use the [synthetic fee schedule](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/borderless-fees-before.pdf) to test against the reference `003`. The PDF actor accepts public document URLs. Keep private payment records in your approved document-processing workflow and use a synthetic file for this example.
 
 1. Run [PDF Table Watch](https://apify.com/structmint/pdf-structured-tables-watch) on the one sample PDF with `tableStrategy: "text"`. Keep the successful run ID.
-2. In n8n, put the lookup value in an **Edit Fields** node named **Lookup** as a string called `reference`. For a formula-driven lookup, map the evaluated value from Google Sheets and keep the reference column as text. In an **HTTP Request** node with Apify Header Auth, read `GET https://api.apify.com/v2/actor-runs/<run-id>/dataset/items?format=json`. Set the response format to JSON and turn on **Include Response Headers and Status** so the document array is in `body`.
-3. Add a **Code** node in **Run Once for All Items** mode. It matches the `Code` column exactly and keeps the PDF URL and page number with the match.
-
-```js
-const reference = $('Lookup').first().json.reference;
-if (typeof reference !== 'string' || !reference.trim()) {
-  throw new Error('Set reference to a non-empty text value, for example 003.');
-}
-const key = reference.trim();
-const documents = $input.first().json.body;
-const document = Array.isArray(documents) && documents.length === 1 ? documents[0] : null;
-if (document?.extractionComplete !== true || document.hasScannedOnlyPages || document.scannedPagesDetected?.length) {
-  return [{ json: { status: 'REVIEW_SOURCE', reference: key } }];
-}
-const matches = document.tables.flatMap(table =>
-  table.records.filter(row => row.Code === key)
-    .map(row => ({ rate: row.Rate, page: table.pageNumber })),
-);
-if (matches.length !== 1) {
-  return [{ json: { status: 'REVIEW_MATCH', reference: key, count: matches.length } }];
-}
-return [{
-  json: {
-    status: 'MATCHED', reference: key, ...matches[0], sourceUrl: document.sourceUrl,
-  },
-}];
-```
-
-4. Check that the sample returns reference `003` and rate `19.00`. Use an **If** node to send only `MATCHED` rows to [Google Sheets → Append or Update Row](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.googlesheets/sheet-operations/#append-or-update-row). Use a unique text key in the destination, such as the reference for a sheet containing one report. If a reference can repeat across reports, build the destination key from the report and reference. Review the other outcomes before writing a row.
+2. Import [PDF Reference Lookup](./workflows/n8n/19-pdf-reference-lookup.json). Enter the run ID under **PDF Run and Lookup** and select the same Apify Header Auth credential in both HTTP nodes. The workflow only reads the existing result.
+3. Run manually with the default reference `003` and headers `Code` and `Rate`. Check that **Match PDF Reference** returns `MATCHED`, value `19.00`, and the source URL and page. Use the exact table headers for a different layout. For a formula-driven lookup, map the evaluated Google Sheets value as text so leading zeros survive.
+4. Add an **If** node to send only `MATCHED` rows to [Google Sheets → Append or Update Row](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.googlesheets/sheet-operations/#append-or-update-row). Use a unique text key in the destination, such as the reference for a sheet containing one report. If a reference can repeat across reports, build the destination key from the report and reference. Route zero or multiple matches, incomplete extraction, and scan-only pages to review.
 
 ### Held Wave-3 Reference Templates (Requires Wave-3 Utilities)
 - [`02-domain-rdap-ssl-and-tech-stack-enrichment.json`](./workflows/n8n/02-domain-rdap-ssl-and-tech-stack-enrichment.json)
