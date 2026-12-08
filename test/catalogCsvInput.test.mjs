@@ -141,6 +141,22 @@ test('copies normalized Dify CSV without selected keys and clears it after input
   assert.match(controls.get('#catalog-csv-status').textContent, /2 input rows across 2 files/);
   await copy.listeners.click();
   assert.equal(csv.value, 'sku,Title,Price\r\n00105,Tee,\r\n00105,,19.99');
+
+  const files = form.elements.csvFile.files;
+  form.elements.csvText.value = 'sku;Price\n00201;12,50';
+  form.elements.csvSeparator.value = 'semicolon';
+  controls.get('#catalog-csv-sample').listeners.click();
+  const input = JSON.parse(controls.get('#catalog-csv-json').value);
+  assert.deepEqual(input.dedupeKeys, ['Supplier', 'sku']);
+  assert.match(controls.get('#catalog-csv-status').textContent, /Sample from two suppliers\. The preview keeps 2 of 3 rows/);
+  assert.equal(controls.get('#dedupe-cost-form input[name="rows"]').value, 2);
+  assert.equal(form.elements.csvText.value, 'sku;Price\n00201;12,50');
+  assert.equal(form.elements.csvSeparator.value, 'semicolon');
+  assert.equal(form.elements.csvFile.files, files);
+
+  await form.listeners.submit(submit);
+  assert.match(controls.get('#catalog-csv-status').textContent, /1 input row\./);
+  assert.equal(controls.get('#catalog-csv-json').value, '');
 });
 
 test('reports malformed and ambiguous CSV before an Actor input can be copied', () => {

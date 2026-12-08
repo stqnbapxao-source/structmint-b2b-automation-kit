@@ -6,6 +6,10 @@ const MAX_MATCH_COLUMNS = 20;
 const DIFY_CATALOG_MAX_LENGTH = 20_000;
 const encoder = new TextEncoder();
 const separators = { comma: ',', semicolon: ';', tab: '\t' };
+const sampleSupplierFiles = [
+  'Supplier,sku,Title\nNorth,00105,"Cotton Tee, Blue"',
+  'sku,Price,Supplier\n00105,19.99,North\n00105,20.99,South',
+];
 
 /**
  * Serialize spreadsheet rows to the comma-separated text supported by the Actor.
@@ -161,11 +165,12 @@ export function mountCatalogCsvInput(page) {
   const actions = page.querySelector('#catalog-csv-actions');
   const status = page.querySelector('#catalog-csv-status');
   const copy = page.querySelector('#catalog-csv-copy');
+  const sample = page.querySelector('#catalog-csv-sample');
   const difyCopy = page.querySelector('#catalog-csv-dify-copy');
   const difyFallback = page.querySelector('#catalog-csv-dify-fallback');
   const difyCsv = page.querySelector('#catalog-csv-dify-text');
   const estimateRows = page.querySelector('#dedupe-cost-form input[name="rows"]');
-  if (!form || !fields || !keys || !json || !actions || !status || !copy
+  if (!form || !fields || !keys || !json || !actions || !status || !copy || !sample
     || !difyCopy || !difyFallback || !difyCsv || !estimateRows) return;
 
   let catalog;
@@ -194,6 +199,37 @@ export function mountCatalogCsvInput(page) {
     estimateRows.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  /**
+   * Display a prepared catalog's match columns and starting estimate.
+   * @param {ReturnType<typeof inspectCatalogCsv>} prepared Validated, Actor-ready catalog.
+   * @param {number} fileCount Number of sources used to prepare the catalog.
+   * @param {string[]} selected Columns to check in the form initially.
+   * @returns {void}
+   */
+  function showCatalog(prepared, fileCount, selected = []) {
+    catalog = prepared;
+    const choices = page.createDocumentFragment();
+    for (const column of catalog.columns) {
+      const label = page.createElement('label');
+      const checkbox = page.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.value = column;
+      checkbox.checked = selected.includes(column);
+      label.append(checkbox, ' ', column);
+      choices.append(label);
+    }
+    keys.replaceChildren(choices);
+    const rows = catalog.rowCount.toLocaleString('en-US');
+    const rowLabel = catalog.rowCount === 1 ? 'input row' : 'input rows';
+    const scope = fileCount > 1 ? ` across ${fileCount.toLocaleString('en-US')} files` : '';
+    updateEstimate(catalog.rowCount);
+    fields.hidden = false;
+    difyCopy.disabled = catalog.csv.length > DIFY_CATALOG_MAX_LENGTH;
+    status.textContent = `${rows} ${rowLabel}${scope}. The table estimates the charge if all rows are kept.`;
+    if (difyCopy.disabled) status.textContent += ' Split the CSV to fit the Dify sample limit of 20,000 characters.';
+    keys.querySelector('input').focus();
+  }
+
   form.elements.csvFile.addEventListener('change', clearPreview);
   form.elements.csvText.addEventListener('input', clearPreview);
   form.elements.csvSeparator.addEventListener('change', clearPreview);
@@ -210,36 +246,22 @@ export function mountCatalogCsvInput(page) {
       }
       const sources = usePasted ? [pasted] : await Promise.all(files.map(file => file.text()));
       if (current !== revision) return;
-      catalog = combineCatalogCsv(sources, separators[form.elements.csvSeparator.value]);
-      const choices = page.createDocumentFragment();
-      for (const column of catalog.columns) {
-        const label = page.createElement('label');
-        const checkbox = page.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.value = column;
-        label.append(checkbox, ' ', column);
-        choices.append(label);
-      }
-      keys.replaceChildren(choices);
-      const rows = catalog.rowCount.toLocaleString('en-US');
-      updateEstimate(catalog.rowCount);
-      fields.hidden = false;
-      difyCopy.disabled = catalog.csv.length > DIFY_CATALOG_MAX_LENGTH;
-      const scope = sources.length > 1 ? ` across ${sources.length.toLocaleString('en-US')} files` : '';
-      status.textContent = `${rows} input rows${scope}. The table estimates the charge if all rows are kept.`;
-      if (difyCopy.disabled) status.textContent += ' Split the CSV to fit the Dify sample limit of 20,000 characters.';
-      keys.querySelector('input').focus();
+      showCatalog(combineCatalogCsv(sources, separators[form.elements.csvSeparator.value]), sources.length);
     } catch (error) {
       if (current === revision) status.textContent = error.message;
     }
   });
 
-  keys.addEventListener('change', () => {
+  /**
+   * Build the JSON and update the expected row count for the chosen columns.
+   * @param {string[]} selection Checked catalog headers.
+   * @returns {void}
+   */
+  function showMatchingPreview(selection) {
     json.value = '';
     actions.hidden = true;
     if (!catalog) return;
     updateEstimate(catalog.rowCount);
-    const selection = Array.from(keys.querySelectorAll('input:checked'), checkbox => checkbox.value);
     if (!selection.length) {
       status.textContent = 'Choose the columns that should match together.';
       return;
@@ -253,6 +275,22 @@ export function mountCatalogCsvInput(page) {
       if (partialKeyRows) notes.push(`Rows with a partly blank key can still merge (${partialKeyRows.toLocaleString('en-US')}).`);
       if (blankKeyRows) notes.push(`Rows with an entirely blank key stay separate (${blankKeyRows.toLocaleString('en-US')}).`);
       status.textContent = notes.join(' ');
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+
+  keys.addEventListener('change', () => {
+    showMatchingPreview(Array.from(keys.querySelectorAll('input:checked'), checkbox => checkbox.value));
+  });
+
+  sample.addEventListener('click', () => {
+    clearPreview();
+    const selected = ['Supplier', 'sku'];
+    try {
+      showCatalog(combineCatalogCsv(sampleSupplierFiles), sampleSupplierFiles.length, selected);
+      showMatchingPreview(selected);
+      if (!actions.hidden) status.textContent = `Sample from two suppliers. ${status.textContent} Set a $0.01 cap for this sample in Apify.`;
     } catch (error) {
       status.textContent = error.message;
     }

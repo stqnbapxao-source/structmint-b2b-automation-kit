@@ -46,7 +46,7 @@ Connect Bulk Media, Dataset Merger, Audio, or Sheets Sync after an upstream Apif
 
 Download the [sample Excel, CSV, WebP ZIP, and Whisper captions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sample-outputs) produced from the public demo inputs.
 
-[Prepare your own CSV files for Excel](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-csv) in the browser. For supplier exports, select the files together. Columns align by header name even if they appear in a different order. Choose the columns that must match together and preview the output rows and Actor charges before copying the input. Select `Supplier` and `sku` if suppliers can reuse the same identifier, or `sku` and `Image Src` to keep distinct photos for the same SKU.
+[Prepare your own CSV files for Excel](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-csv) in the browser. **Try two sample supplier CSVs** shows how one SKU remains separate between suppliers before you start an Actor. For your own supplier exports, select the files together. Columns align by header name even if they appear in a different order. Choose the columns that must match together and preview the output rows and Actor charges before copying the input. Select `Supplier` and `sku` if suppliers can reuse the same identifier, or `sku` and `Image Src` to keep distinct photos for the same SKU.
 
 ### Turn a catalog CSV into a WebP ZIP
 
