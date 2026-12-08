@@ -153,6 +153,20 @@ export function catalogWorkbookJson(catalog, selection) {
 }
 
 /**
+ * Build a credential-free asynchronous Make launch URL with the customer's chosen cap.
+ * @param {number} capUsd Maximum charge in USD, as a whole number of cents.
+ * @returns {string} Launch endpoint, or an empty string for invalid or absent caps.
+ */
+export function catalogLaunchUrl(capUsd) {
+  const cents = Math.round(capUsd * 100);
+  if (!Number.isSafeInteger(cents) || cents < 1 || cents / 100 !== capUsd) return '';
+  const url = new URL('https://api.apify.com/v2/actors/structmint~dataset-lead-dedupe-normalizer/runs');
+  url.searchParams.set('waitForFinish', '0');
+  url.searchParams.set('maxTotalChargeUsd', capUsd.toFixed(2));
+  return url.href;
+}
+
+/**
  * Connect the local CSV form to the existing Dataset Merger cost estimator.
  * @param {Document} page Page containing the CSV and estimate forms.
  * @returns {void}
@@ -170,11 +184,29 @@ export function mountCatalogCsvInput(page) {
   const difyFallback = page.querySelector('#catalog-csv-dify-fallback');
   const difyCsv = page.querySelector('#catalog-csv-dify-text');
   const estimateRows = page.querySelector('#dedupe-cost-form input[name="rows"]');
+  const estimateCap = page.querySelector('#dedupe-cost-form input[name="capUsd"]');
+  const capNote = page.querySelector('#catalog-csv-cap-note');
+  const makeOptions = page.querySelector('#catalog-csv-make');
+  const makeUrl = page.querySelector('#catalog-csv-make-url');
+  const makeCopy = page.querySelector('#catalog-csv-make-copy');
+  const makeStatus = page.querySelector('#catalog-csv-make-status');
   if (!form || !fields || !keys || !json || !actions || !status || !copy || !sample
-    || !difyCopy || !difyFallback || !difyCsv || !estimateRows) return;
+    || !difyCopy || !difyFallback || !difyCsv || !estimateRows || !estimateCap || !capNote
+    || !makeOptions || !makeUrl || !makeCopy || !makeStatus) return;
 
   let catalog;
   let revision = 0;
+
+  /** Show the current cap beside the Actor JSON and clear stale Make URLs. @returns {void} */
+  function updateRunCap() {
+    const cap = estimateCap.validity?.valid ? estimateCap.valueAsNumber : NaN;
+    makeUrl.value = json.value ? catalogLaunchUrl(cap) : '';
+    makeOptions.hidden = !makeUrl.value;
+    makeStatus.textContent = '';
+    capNote.textContent = makeUrl.value
+      ? `In Apify Run options, set Maximum cost per run to $${cap.toFixed(2)}. The Make URL uses the same limit.`
+      : 'Set a maximum cost per run above to prepare a Make URL. For the supplier sample, use $0.01.';
+  }
 
   /** Clear the last preview when the source changes. @returns {void} */
   function clearPreview() {
@@ -187,6 +219,7 @@ export function mountCatalogCsvInput(page) {
     difyFallback.hidden = true;
     difyCsv.value = '';
     status.textContent = '';
+    updateRunCap();
   }
 
   /**
@@ -233,6 +266,7 @@ export function mountCatalogCsvInput(page) {
   form.elements.csvFile.addEventListener('change', clearPreview);
   form.elements.csvText.addEventListener('input', clearPreview);
   form.elements.csvSeparator.addEventListener('change', clearPreview);
+  estimateCap.addEventListener('input', updateRunCap);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     clearPreview();
@@ -260,6 +294,7 @@ export function mountCatalogCsvInput(page) {
   function showMatchingPreview(selection) {
     json.value = '';
     actions.hidden = true;
+    updateRunCap();
     if (!catalog) return;
     updateEstimate(catalog.rowCount);
     if (!selection.length) {
@@ -271,6 +306,7 @@ export function mountCatalogCsvInput(page) {
       const { outputRows, partialKeyRows, blankKeyRows } = previewCatalogMatches(catalog, selection);
       updateEstimate(outputRows);
       actions.hidden = false;
+      updateRunCap();
       const notes = [`The preview keeps ${outputRows.toLocaleString('en-US')} of ${catalog.rowCount.toLocaleString('en-US')} rows.`];
       if (partialKeyRows) notes.push(`Rows with a partly blank key can still merge (${partialKeyRows.toLocaleString('en-US')}).`);
       if (blankKeyRows) notes.push(`Rows with an entirely blank key stay separate (${blankKeyRows.toLocaleString('en-US')}).`);
@@ -290,7 +326,7 @@ export function mountCatalogCsvInput(page) {
     try {
       showCatalog(combineCatalogCsv(sampleSupplierFiles), sampleSupplierFiles.length, selected);
       showMatchingPreview(selected);
-      if (!actions.hidden) status.textContent = `Sample from two suppliers. ${status.textContent} Set a $0.01 cap for this sample in Apify.`;
+      if (!actions.hidden) status.textContent = `Sample from two suppliers. ${status.textContent}`;
     } catch (error) {
       status.textContent = error.message;
     }
@@ -306,6 +342,20 @@ export function mountCatalogCsvInput(page) {
       json.focus();
       json.select();
       status.textContent = 'Select and copy the JSON, then paste it into the Apify Actor.';
+    }
+  });
+
+  makeCopy.addEventListener('click', async () => {
+    const url = makeUrl.value;
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      if (makeUrl.value === url) makeStatus.textContent = 'Make URL copied.';
+    } catch {
+      if (makeUrl.value !== url) return;
+      makeUrl.focus();
+      makeUrl.select();
+      makeStatus.textContent = 'Make URL selected. Use your device’s Copy command.';
     }
   });
 

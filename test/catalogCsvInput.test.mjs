@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { catalogWorkbookJson, combineCatalogCsv, inspectCatalogCsv, mountCatalogCsvInput, previewCatalogMatches } from '../docs/catalog-csv-input.mjs';
+import { catalogLaunchUrl, catalogWorkbookJson, combineCatalogCsv, inspectCatalogCsv, mountCatalogCsvInput, previewCatalogMatches } from '../docs/catalog-csv-input.mjs';
 
 test('prepares a workbook with exact column names, original CSV text and no sample records', () => {
   const csv = '\uFEFFItem Code, title ,price\r\n00105,"Tee, Blue\nCotton",\r\n00105,Blue,19.99\r\n,,\r\n';
@@ -71,6 +71,15 @@ test('rejects ambiguous supplier columns and limits the combined row count and p
   assert.throws(() => combineCatalogCsv([bulk, bulk]), /combined CSV exceeds 50,000/);
   const headers = Array.from({ length: 400 }, (_, i) => `extra_${i}`).join(',');
   assert.throws(() => combineCatalogCsv([bulk, `${headers}\nvalue`]), /combined CSV exceeds 9 MiB/);
+});
+
+test('builds an asynchronous Dataset Merger launch URL only with an exact chosen cap', () => {
+  const url = new URL(catalogLaunchUrl(2.17));
+  assert.equal(url.origin, 'https://api.apify.com');
+  assert.equal(url.pathname, '/v2/actors/structmint~dataset-lead-dedupe-normalizer/runs');
+  assert.deepEqual([...url.searchParams], [['waitForFinish', '0'], ['maxTotalChargeUsd', '2.17']]);
+  assert.equal(new URL(catalogLaunchUrl(0.01)).searchParams.get('maxTotalChargeUsd'), '0.01');
+  for (const cap of [0, NaN, 0.015, -1, Infinity]) assert.equal(catalogLaunchUrl(cap), '');
 });
 
 test('copies normalized Dify CSV without selected keys and clears it after input changes', async () => {
@@ -154,9 +163,30 @@ test('copies normalized Dify CSV without selected keys and clears it after input
   assert.equal(form.elements.csvSeparator.value, 'semicolon');
   assert.equal(form.elements.csvFile.files, files);
 
+  const cap = controls.get('#dedupe-cost-form input[name="capUsd"]');
+  const make = controls.get('#catalog-csv-make');
+  const makeUrl = controls.get('#catalog-csv-make-url');
+  assert.equal(make.hidden, true);
+  assert.equal(makeUrl.value, '');
+  cap.validity = { valid: true };
+  cap.valueAsNumber = 2.17;
+  cap.listeners.input();
+  assert.equal(make.hidden, false);
+  assert.match(controls.get('#catalog-csv-cap-note').textContent, /\$2\.17/);
+  assert.equal(makeUrl.value, catalogLaunchUrl(2.17));
+  await controls.get('#catalog-csv-make-copy').listeners.click();
+  assert.equal(makeUrl.selected, true);
+  cap.validity.valid = false;
+  cap.listeners.input();
+  assert.equal(makeUrl.value, '');
+  assert.equal(make.hidden, true);
+  cap.validity.valid = true;
+  cap.listeners.input();
+
   await form.listeners.submit(submit);
   assert.match(controls.get('#catalog-csv-status').textContent, /1 input row\./);
   assert.equal(controls.get('#catalog-csv-json').value, '');
+  assert.equal(makeUrl.value, '');
 });
 
 test('reports malformed and ambiguous CSV before an Actor input can be copied', () => {

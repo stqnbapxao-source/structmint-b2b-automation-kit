@@ -704,10 +704,22 @@
             <label for="catalog-csv-json">Dataset Merger input JSON</label>
             <textarea id="catalog-csv-json" rows="7" readonly spellcheck="false"></textarea>
             <p class="estimate-notes">Open the Actor's <strong>JSON</strong> tab and replace the entire input with the copied JSON.</p>
+            <p id="catalog-csv-cap-note" class="estimate-notes"></p>
             <div class="cta-row">
               <button class="btn" id="catalog-csv-copy" type="button">Copy workbook JSON</button>
               <a class="btn primary" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV" target="_blank" rel="noopener">Open Dataset Merger input</a>
             </div>
+            <details class="sample-json" id="catalog-csv-make" hidden>
+              <summary>Use this input in Make</summary>
+              <div class="estimate-fields">
+                <label for="catalog-csv-make-url">Make asynchronous launcher URL
+                  <input id="catalog-csv-make-url" type="text" readonly spellcheck="false">
+                </label>
+              </div>
+              <p class="estimate-notes">Paste this URL and the copied workbook JSON into the launcher's HTTP module. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/make/README.md#catalog-csv-to-excel">Set up the Make launcher</a>.</p>
+              <button class="btn" id="catalog-csv-make-copy" type="button">Copy Make URL</button>
+              <p id="catalog-csv-make-status" role="status"></p>
+            </details>
           </div>
         </div>
       </div>
@@ -748,7 +760,7 @@
         renderDedupeCost();
       </script>
       <script type="module">
-        import { mountCatalogCsvInput } from './catalog-csv-input.mjs?v=5';
+        import { mountCatalogCsvInput } from './catalog-csv-input.mjs?v=6';
         mountCatalogCsvInput(document);
       </script>
     </section>
