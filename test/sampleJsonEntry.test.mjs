@@ -175,3 +175,19 @@ test('the Google Sheets result links the downloaded preview to its prefilled Act
   const csv = readFileSync(new URL('../docs/sample-outputs/google-sheets-preview.csv', import.meta.url), 'utf8');
   assert.equal(csv, 'id,title,pricing.amount,pricing.currency\r\nsku-001,Sample Record,19.99,USD\r\n');
 });
+
+test('each sample result links to the input that produces it', () => {
+  const apify = 'https://apify.com/structmint/';
+  const samples = [
+    ['catalog-example-output', 'catalog-sku-merged.xlsx', apify + 'dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx'],
+    ['zip-example-output', 'catalog-webp-preview.zip', '#shopify-csv'],
+    ['audio-example-output', 'whisper-sample.vtt', apify + 'audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber'],
+    ['pdf-example-output', 'pdf-fee-schedule-table.csv', apify + 'pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv'],
+  ];
+  for (const [id, file, input] of samples) {
+    const sample = html.split(`<li id="${id}">`)[1]?.split('</li>')[0];
+    assert.ok(sample?.includes(`href="./sample-outputs/${file}" download`), id);
+    assert.ok(sample.includes(`href="${input}"`), id);
+  }
+  assert.match(html, /id="shopify-csv"[\s\S]*?id="shopify-csv-sample"[^>]*>Try the sample CSV/);
+});

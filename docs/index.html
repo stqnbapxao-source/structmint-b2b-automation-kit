@@ -368,23 +368,25 @@
       </details>
       <h3 id="sample-outputs">Download sample results</h3>
       <ul class="sample-outputs" aria-labelledby="sample-outputs">
-        <li><strong>Catalog merge</strong> &middot; Two rows merge into one. The Excel file keeps SKU <code>00105</code> as text.
-          <a href="./sample-outputs/catalog-sku-merged.xlsx" download>Excel</a>
+        <li id="catalog-example-output"><strong>Catalog merge</strong> &middot; The Excel file keeps SKU <code>00105</code> as text when two rows merge into one.
+          <a href="./sample-outputs/catalog-sku-merged.xlsx" download>Download Excel</a>
           <span aria-hidden="true">&middot;</span>
-          <a href="./sample-outputs/catalog-sku-merged.csv" download>CSV</a>
+          <a href="./sample-outputs/catalog-sku-merged.csv" download>Download CSV</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge these SKU rows on Apify</a>. Choose <strong>Dataset + Both CSV &amp; Excel</strong> under <strong>Output Export Format</strong> to export both files.
         </li>
         <li id="sheets-example-output"><strong>Google Sheets preview</strong> &middot; One sample record becomes a CSV row with <code>pricing.amount</code> and <code>pricing.currency</code> columns. The CSV below was generated locally from the prefilled example.
           <a href="./sample-outputs/google-sheets-preview.csv" download>Download the Sheets preview CSV</a> or
           <a href="https://apify.com/structmint/google-sheets-dataset-sync/examples/gsheets-export-apify-dataset-upsert-sync">open the prefilled example on Apify</a>. Keep <code>dryRun</code> enabled to preview without Google credentials or a Sheet write.
         </li>
-        <li><strong>Catalog image ZIP</strong> &middot; Two WebP files from the <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#turn-a-catalog-csv-into-a-webp-zip">catalog CSV walkthrough</a>.
-          <a href="./sample-outputs/catalog-webp-preview.zip" download>ZIP</a>
+        <li id="zip-example-output"><strong>Catalog image ZIP</strong> &middot; Two WebP files from a three-row Shopify CSV.
+          <a href="./sample-outputs/catalog-webp-preview.zip" download>Download ZIP</a> or <a href="#shopify-csv">prepare the same ZIP</a> with <strong>Try the sample CSV</strong>.
         </li>
-        <li><strong>Audio captions</strong> &middot; Three cues from the 12-second clip. The raw Whisper captions preserve the model's wording.
-          <a href="./sample-outputs/whisper-sample.vtt" download>WebVTT</a>
+        <li id="audio-example-output"><strong>Audio captions</strong> &middot; Three cues from the 12-second clip.
+          <a href="./sample-outputs/whisper-sample.vtt" download>Download WebVTT</a> or <a href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">transcribe the clip on Apify</a> with built-in Whisper.
         </li>
-        <li><strong>PDF table</strong> &middot; Four rows from page 1 of the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf">sample fee schedule</a>.
-          <a href="./sample-outputs/pdf-fee-schedule-table.csv" download>Download sample table CSV</a>
+        <li id="pdf-example-output"><strong>PDF table</strong> &middot; Four rows from page 1 of the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf">sample fee schedule</a>.
+          <a href="./sample-outputs/pdf-fee-schedule-table.csv" download>Download table CSV</a> or <a href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">extract this table on Apify</a>.
         </li>
         <li id="pdf-report-diff-sample"><strong>PDF edition comparison</strong> &middot; The local comparison of the synthetic <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/samples/public-cloud-fee-schedule-q4-2026.pdf">Q4 2026</a> and <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/samples/public-cloud-fee-schedule-q1-2027.pdf">Q1 2027</a> fee schedules found eight changed cells, one row added and one removed.
           <a href="./sample-outputs/pdf-fee-schedule-cell-changes.csv" download>Download before-and-after cells</a> or <a href="#pdf-compare-sample">run the same comparison on Apify</a>. For recurring comparisons on public reports, enable cell-value storage in the <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/09-pdf-structured-tables-change-watch.json">n8n template</a> and seed a fresh baseline.
@@ -1411,7 +1413,7 @@
           <div>
             <h3>Dataset Merger, Deduplicator &amp; CSV / Excel Exporter</h3>
             <p>Merge multiple Apify Datasets, JSON, JSONL, or CSV files with custom or fuzzy B2B keys, normalize domains/fields, and export clean <code>OUTPUT.csv</code> and native <code>OUTPUT.xlsx</code>.</p>
-            <div class="metric"><strong>Verified 10,000-row run:</strong> 10,000 raw &rarr; 6,000 clean rows + <code>OUTPUT.csv</code> (613 KB) + native <code>OUTPUT.xlsx</code> (177 KB) in 2.82s at 18 MB RAM. <strong>SKU sample estimate:</strong> $0.00035 on Free or Bronze at 512 MB for one cleaned output row and Actor start. For your own files, only cleaned output rows incur the row fee. CSV and Excel are included. <a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/pricing">Dataset Merger pricing</a>.</div>
+            <div class="metric"><strong>Verified 10,000-row run:</strong> 7,200 data rows in both <code>OUTPUT.csv</code> and the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/dedupe-10k-output.xlsx">downloadable Excel workbook</a>. <strong>SKU sample estimate:</strong> $0.00035 on Free or Bronze at 512 MB for one cleaned output row and Actor start. For your own files, only cleaned output rows incur the row fee. CSV and Excel are included. <a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/pricing">Dataset Merger pricing</a>.</div>
           </div>
           <div class="card-links">
             <a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Try the SKU sample &rarr;</a>
