@@ -24,10 +24,10 @@ const privateTask = { id: taskId, actId, isPublic: false };
  * @returns {object} First output JSON item.
  * @throws {Error} If the workflow Code node rejects the input.
  */
-function runCode(node, { items, upstream }) {
+function runCode(node, { items, upstream, named = {} }) {
   return JSON.parse(JSON.stringify(runInNewContext(`(() => { ${node.parameters.jsCode} })()`, {
     $input: { all: () => items, first: () => items[0] },
-    $: () => ({ first: () => ({ json: upstream }) }),
+    $: name => ({ isExecuted: Object.hasOwn(named, name), first: () => ({ json: named[name] ?? upstream }) }),
   })[0].json));
 }
 
@@ -60,23 +60,28 @@ test('starts one capped task run for a checked private task without copying Goog
   assert.equal(url.searchParams.get('restartOnError'), 'false');
 });
 
-test('manual recovery validates the existing run and follows only authenticated GET routes', () => {
+test('manual recovery validates the existing run and follows only authenticated reads', () => {
   const runId = 'ExistingSheetsRun';
   const branch = nodes.get('Existing Apify Run?').parameters.conditions.conditions[0].leftValue.slice(3, -2);
   assert.equal(runInNewContext(branch, { $json: { existingRunId: '   ' } }), false);
   assert.equal(runInNewContext(branch, { $json: { existingRunId: runId } }), true);
   assert.equal(workflow.connections['Manual Recovery Config'].main[0][0].node, 'Existing Apify Run?');
   assert.equal(workflow.connections['Existing Apify Run?'].main[1][0].node, config.name);
-  const path = ['Read Existing Sheets Run', 'Verify Existing Sheets Run', 'Read Sheets OUTPUT', 'Read Sheets Result'];
+  const path = ['Read Existing Sheets Run', 'Verify Existing Sheets Run', 'Read Sheets OUTPUT', 'Check Saved CSV?'];
   assert.equal(workflow.connections['Existing Apify Run?'].main[0][0].node, path[0]);
-  for (const [index, name] of path.entries()) {
+  for (const [index, name] of path.slice(0, -1).entries()) {
     const successors = (workflow.connections[name]?.main ?? []).flat().map(edge => edge.node);
     assert.deepEqual(successors, path.slice(index + 1, index + 2));
   }
+  assert.deepEqual(workflow.connections['Check Saved CSV?'].main.map(branch => branch[0].node),
+    ['Check CSV Record', 'Read Sheets Result']);
+  assert.equal(workflow.connections['Check CSV Record'].main[0][0].node, 'Read Sheets Result');
+  assert.equal(workflow.connections['Read Sheets Result'], undefined);
   assert.ok(path.every(name => nodes.get(name).parameters.method !== 'POST'));
-  for (const name of ['Read Existing Sheets Run', 'Read Sheets OUTPUT']) {
+  for (const name of ['Read Existing Sheets Run', 'Read Sheets OUTPUT', 'Check CSV Record']) {
     assert.equal(nodes.get(name).parameters.genericAuthType, 'httpHeaderAuth');
   }
+  assert.equal(nodes.get('Check CSV Record').parameters.method, 'HEAD');
   const url = nodes.get('Read Existing Sheets Run').parameters.url.slice(3, -2);
   assert.equal(runInNewContext(url, { $json: { existingRunId: ` ${runId} ` } }),
     `https://api.apify.com/v2/actor-runs/${runId}`);
@@ -84,9 +89,10 @@ test('manual recovery validates the existing run and follows only authenticated 
 
   const verify = nodes.get('Verify Existing Sheets Run');
   const upstream = { existingRunId: runId };
-  const metadata = { id: runId, actId, status: 'SUCCEEDED', actorTaskId: taskId };
+  const metadata = { id: runId, actId, status: 'SUCCEEDED', actorTaskId: taskId, defaultKeyValueStoreId: 'StorageId' };
   const recovered = runCode(verify, { upstream, items: [{ json: { data: metadata } }] });
   assert.equal(recovered.taskId, taskId);
+  assert.equal(recovered.defaultStoreId, 'StorageId');
   assert.equal(recovered.summaryRecordUrl, `https://api.apify.com/v2/actor-runs/${runId}/key-value-store/records/OUTPUT`);
   for (const data of [{ ...metadata, actId: 'WrongActor' }, { ...metadata, id: 'DifferentRun' }]) {
     assert.throws(() => runCode(verify, { upstream, items: [{ json: { data } }] }), /Google Sheets Dataset Sync run/);
@@ -101,12 +107,14 @@ test('distinguishes preview, import, export, partial and uncertain recovery outc
     csvUrl: 'https://example.test/private', csvKey: 'OUTPUT.csv', sampleRows: [{ email: 'private@example.test' }] };
   const read = (body, statusCode = 200, runStatus = 'SUCCEEDED') => runCode(result, {
     upstream: { summaryRecordUrl, runStatus },
-    items: [{ json: { body, statusCode } }],
+    items: [],
+    named: { 'Read Sheets OUTPUT': { body, statusCode } },
   });
   const preview = read({ ...completed, status: 'DRY_RUN', dryRun: true, rowsInserted: 0, rowsUpdated: 0 });
   assert.equal(preview.resultState, 'PREVIEW');
   assert.equal(preview.rowsInserted, 0);
   assert.equal(preview.csvRecordUrl, summaryRecordUrl + '.csv');
+  assert.equal(preview.csvEvidence, 'OUTPUT');
   assert.equal(preview.csvUrl, undefined);
   assert.equal(preview.sampleRows, undefined);
   assert.equal(read(completed).resultState, 'EXPORTED');
@@ -118,6 +126,51 @@ test('distinguishes preview, import, export, partial and uncertain recovery outc
     assert.equal(unknown.csvRecordUrl, null);
     assert.equal(unknown.rowsInserted, null);
     assert.match(unknown.nextAction, /before resubmitting/);
+  }
+});
+
+test('finds the same run’s CSV after an uncertain write without treating it as a completed sync', () => {
+  const summaryRecordUrl = 'https://api.apify.com/v2/actor-runs/ExistingSheetsRun/key-value-store/records/OUTPUT';
+  const hostRun = { runStatus: 'FAILED', defaultStoreId: 'StorageId', summaryRecordUrl };
+  const condition = nodes.get('Check Saved CSV?').parameters.conditions.conditions[0].leftValue.slice(3, -2);
+  const shouldProbe = (run, response) => runInNewContext(condition, {
+    $: () => ({ first: () => ({ json: run }) }), $json: response,
+  });
+  assert.equal(shouldProbe(hostRun, { statusCode: 200, body: { status: 'FAILED' } }), true);
+  assert.equal(shouldProbe(hostRun, { statusCode: 404 }), true);
+  assert.equal(shouldProbe(hostRun, { statusCode: 200, body: { csvKey: 'OUTPUT.csv' } }), false);
+  assert.equal(shouldProbe({ ...hostRun, runStatus: 'RUNNING' }, { statusCode: 404 }), false);
+  assert.equal(shouldProbe({ ...hostRun, defaultStoreId: null }, { statusCode: 404 }), false);
+  const url = nodes.get('Check CSV Record').parameters.url.slice(3, -2);
+  assert.equal(runInNewContext(url, { $: () => ({ first: () => ({ json: hostRun }) }) }),
+    'https://api.apify.com/v2/key-value-stores/StorageId/records/OUTPUT.csv');
+
+  const read = probe => runCode(nodes.get('Read Sheets Result'), {
+    upstream: hostRun, items: [],
+    named: {
+      'Read Sheets OUTPUT': { statusCode: 200, body: {
+        status: 'FAILED', errorCode: 'SHEET_WRITE_OUTCOME_UNKNOWN', writeOutcome: 'UNKNOWN', writeBatchNumber: 2,
+      } },
+      'Check CSV Record': probe,
+    },
+  });
+  const found = read({ statusCode: 200, headers: { 'content-type': 'text/csv; charset=utf-8' } });
+  assert.equal(found.resultState, 'UNVERIFIED');
+  assert.equal(found.errorCode, 'SHEET_WRITE_OUTCOME_UNKNOWN');
+  assert.equal(found.writeOutcome, 'UNKNOWN');
+  assert.equal(found.writeBatchNumber, 2);
+  assert.equal(found.csvRecordUrl, summaryRecordUrl + '.csv');
+  assert.equal(found.csvEvidence, 'HEAD');
+  assert.equal(found.rowsInserted, null);
+  for (const response of [
+    { statusCode: 404 },
+    { statusCode: 503 },
+    { statusCode: 200, headers: { 'content-type': 'text/html' } },
+  ]) {
+    const missing = read(response);
+    assert.equal(missing.csvRecordUrl, null);
+    assert.equal(missing.csvEvidence, null);
+    assert.equal(missing.csvHeadStatus, response.statusCode);
   }
 });
 
