@@ -3,60 +3,82 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Scanned PDF & Receipt OCR to Markdown & RAG Chunks\n\n### How it works\nExtracts text from both digital and scanned PDFs or smartphone photos using fast PyMuPDF text-layer detection + local RapidOCR ONNX (including 180-degree rotation recovery).\n\n1. Prepares public PDF or receipt image URLs.\n2. Calls **StructMint PDF & Image OCR Extractor** (`?maxTotalChargeUsd=0.10`) with Markdown and RAG chunk export.\n\n### Setup steps\n- [ ] Set `APIFY_API_TOKEN` in n8n environment variables.\n- [ ] Click **Test workflow** with the prefilled `scanned.pdf` fixture, then swap in your own PDF/receipt URLs.",
-        "height": 480,
-        "width": 520
+        "content": "## Extract text from scanned PDFs or receipt images\n\n- Select the same **Header Auth** credential on all three Apify HTTP nodes. Use `Authorization` as its name and `Bearer <your Apify token>` as its value.\n- The manual test starts one Actor run with a $0.10 charge cap. The sample is a three-page scan.\n- To recover an existing run, enter its ID in **Manual Recovery Config**. When a launch result is unknown, check Apify run history before starting over.\n- **OCR Results** returns the Dataset rows with the run link. For the combined Markdown, open **Storage → Key-value store → OUTPUT.md** in the same Apify run.",
+        "height": 300,
+        "width": 695
       },
       "id": "sticky-overview-14",
-      "name": "Sticky Note \u2014 Overview",
+      "name": "OCR Sample Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -380,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "color": 7,
-        "content": "## 1. Set Target PDF / Receipt URLs\nPrefilled with a verified public 3-page scanned PDF test fixture.",
-        "height": 340,
-        "width": 400
-      },
-      "id": "sticky-config-14",
-      "name": "Sticky Note \u2014 Config",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        180,
-        100
-      ]
-    },
-    {
-      "parameters": {
-        "color": 7,
-        "content": "## 2. Extract Clean Markdown & RAG Chunks\nHybrid text-layer fast-path + RapidOCR under `?maxTotalChargeUsd=0.10`.",
-        "height": 340,
-        "width": 260
-      },
-      "id": "sticky-run-14",
-      "name": "Sticky Note \u2014 Run",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        610,
-        100
+        -420,
+        -110
       ]
     },
     {
       "parameters": {},
       "id": "manual-ocr-trigger",
-      "name": "Manual or Webhook Trigger",
+      "name": "Run OCR Sample Manually",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        220,
-        300
+        -360,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "existing-run-id",
+              "name": "existingRunId",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "manual-recovery-config",
+      "name": "Manual Recovery Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -150,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "use-existing-run",
+              "leftValue": "={{ $json.existingRunId.trim().length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "existing-run-check",
+      "name": "Existing Apify Run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        40,
+        260
       ]
     },
     {
@@ -77,47 +99,195 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        440,
-        300
+        260,
+        410
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/actors/structmint~pdf-image-ocr-text-extractor/run-sync-get-dataset-items?maxTotalChargeUsd=0.10",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
+        "url": "https://api.apify.com/v2/actors/structmint~pdf-image-ocr-text-extractor/runs?waitForFinish=0&maxTotalChargeUsd=0.10",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ urlsText: $json.urlsText, ocrMode: 'auto', outputFormat: 'markdown', autoRotate: true, includeRagChunks: true, maxPagesPerPdf: 25 }) }}",
+        "jsonBody": "={{ JSON.stringify({ urlsText: $json.urlsText, ocrMode: 'auto', autoRotate: true, includeMarkdown: true, includeRagChunks: true, saveFilesToKvs: true, maxPagesPerPdf: 25 }) }}",
         "options": {
-          "timeout": 120000
+          "timeout": 30000
         }
       },
       "id": "apify-ocr-extract",
-      "name": "Run Hybrid RapidOCR Extractor",
+      "name": "Start OCR Run",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        680,
-        300
+        490,
+        410
+      ],
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $input.first().json;\nconst runId = source.data?.id ?? source.existingRunId?.trim();\nif (typeof runId !== 'string' || !/^[A-Za-z0-9]+$/.test(runId)) {\n  throw new Error('Enter a valid Apify run ID, or check Apify run history before retrying a launch without a receipt.');\n}\nreturn [{ json: {\n  runId,\n  runUrl: 'https://console.apify.com/view/runs/' + runId,\n  pollUntil: Date.now() + 10 * 60 * 1000\n} }];"
+      },
+      "id": "keep-run-receipt",
+      "name": "Keep Apify Run ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        710,
+        260
       ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId }}",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "get-run-status",
+      "name": "Read Apify Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        930,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { runId, runUrl, pollUntil } = $('Keep Apify Run ID').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== runId) {\n  throw new Error('Apify did not return the expected run. Check ' + runUrl);\n}\nif (run.actId !== 'lpNKRMJGdNxaqLLgP') {\n  throw new Error('Use a run from StructMint PDF & Image OCR Extractor: ' + runUrl);\n}\n\nif (run.status === 'SUCCEEDED') {\n  return [{ json: { runId, runUrl, shouldPoll: false } }];\n}\n\nif (['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)) {\n  if (Date.now() < pollUntil) {\n    return [{ json: { runId, runUrl, shouldPoll: true } }];\n  }\n  throw new Error('Stopped waiting for Apify (' + run.status + '). Check results at ' + runUrl + ' before starting another run.');\n}\n\nthrow new Error('Apify returned ' + (run.status || 'an unknown status') + '. Review ' + runUrl + ' before starting another run.');"
+      },
+      "id": "check-run-status",
+      "name": "Check Apify Run Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1150,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "run-pending",
+              "leftValue": "={{ $json.shouldPoll }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "poll-again",
+      "name": "Still Running?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1370,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 10,
+        "unit": "seconds"
+      },
+      "id": "wait-before-poll",
+      "name": "Wait Before Checking Again",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1590,
+        130
+      ],
+      "webhookId": "b775ea14-bec7-46af-98bf-4dbe15cb7027"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId + '/dataset/items?format=json' }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "read-ocr-dataset",
+      "name": "Read OCR Dataset",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1590,
+        390
+      ]
+    },
+    {
+      "id": "ocr-results",
+      "name": "OCR Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        390
+      ],
+      "parameters": {
+        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst rows = $input.first().json.body;\nif (!Array.isArray(rows) || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {\n  throw new Error('Could not read the OCR Dataset. Check ' + runUrl);\n}\nif (rows.length === 0) {\n  return [{ json: { runId, runUrl, resultState: 'NO_DATASET_ITEMS' } }];\n}\nreturn rows.map(row => ({ json: { ...row, runId, runUrl } }));"
+      }
     }
   ],
   "connections": {
-    "Manual or Webhook Trigger": {
+    "Run OCR Sample Manually": {
       "main": [
+        [
+          {
+            "node": "Manual Recovery Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Recovery Config": {
+      "main": [
+        [
+          {
+            "node": "Existing Apify Run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing Apify Run?": {
+      "main": [
+        [
+          {
+            "node": "Keep Apify Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Target PDF / Receipt URLs",
@@ -131,7 +301,91 @@
       "main": [
         [
           {
-            "node": "Run Hybrid RapidOCR Extractor",
+            "node": "Start OCR Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start OCR Run": {
+      "main": [
+        [
+          {
+            "node": "Keep Apify Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Apify Run ID": {
+      "main": [
+        [
+          {
+            "node": "Read Apify Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Apify Run Status": {
+      "main": [
+        [
+          {
+            "node": "Check Apify Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Apify Run Status": {
+      "main": [
+        [
+          {
+            "node": "Still Running?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still Running?": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Checking Again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read OCR Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Checking Again": {
+      "main": [
+        [
+          {
+            "node": "Read Apify Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read OCR Dataset": {
+      "main": [
+        [
+          {
+            "node": "OCR Results",
             "type": "main",
             "index": 0
           }
@@ -144,5 +398,6 @@
   },
   "meta": {
     "templateCredsSetupCompleted": false
-  }
+  },
+  "active": false
 }
