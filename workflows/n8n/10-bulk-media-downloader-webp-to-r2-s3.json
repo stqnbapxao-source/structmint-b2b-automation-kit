@@ -3,54 +3,77 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\n### How it works\nThis workflow runs daily to download images and PDFs from a URL list, optimize raster images to WebP, deduplicate by SHA-256 hash so already-seen files cost **$0** on subsequent runs, and export a streaming `ARCHIVE.zip` plus individual optimized files.\n\n1. Schedules once daily at 07:30 and prepares your URL list and watch key.\n2. Calls **StructMint Bulk File & Media Downloader** on Apify with `onlyNew: true` and a `?maxTotalChargeUsd=0.25` spend guard.\n3. Filters only newly downloaded assets and builds a structured manifest row ready for Cloudflare R2, AWS S3, or Notion/Sheets.\n\n### Setup steps\n- [ ] Copy your Apify API token (`https://console.apify.com/settings/integrations`) and set `APIFY_API_TOKEN` in n8n environment variables.\n- [ ] Replace `sampleUrls` in **Media Source Config** with your static URLs or upstream dataset feed (optional: enable S3/R2 fields in the HTTP JSON body).\n- [ ] Click **Test workflow** to run once, then activate the schedule trigger.",
-        "height": 560,
-        "width": 560
+        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\nConvert images, keep PDFs and download the ZIP or individual files. Watch mode skips assets already seen under the same watch key. A run-start fee can still apply when no files are new.\n\n### Set up\n1. Provide `APIFY_API_TOKEN` in self-hosted n8n. If your instance blocks `$env`, replace the Authorization header in all four HTTP nodes with an n8n Header Auth credential named `Authorization` and value `Bearer <your Apify token>`.\n2. Edit URLs and the watch key in **Media Source Config**. For cloud sync, configure the Actor's S3/R2 inputs in **Start Bulk Media Run**. The sample stores files in Apify.\n3. Use **Run Sample Manually** once. Before enabling the 07:30 schedule, check the workflow timezone and disable any old copy of the same schedule.\n\nAfter the test, open **Read Run Output** for ZIP details, counts and billing. **Prepare Asset Manifest Row** emits one item per new file. If a request fails or polling stops, use the ID in **Keep Apify Run ID** to check the run before retrying. If the launch returned no ID, check [Apify run history](https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs) first.",
+        "height": 550,
+        "width": 660
       },
       "id": "sticky-overview-10",
       "name": "Sticky Note — Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-440, 100]
+      "position": [
+        -500,
+        -40
+      ]
     },
     {
       "parameters": {
         "color": 7,
-        "content": "## 1. Schedule & configure sources\nRuns daily and defines source asset URLs plus a persistent `watchStateKey` for SHA-256 deduplication.",
-        "height": 360,
-        "width": 420
+        "content": "## 1. Schedule and sources\nThe manual button and daily 07:30 schedule each start one run. Use one active schedule per source and a stable watch key.\n\nThe default per-run cap is **USD 0.25**. Estimate your batch before changing it. Incomplete batches can have budget-skipped files.",
+        "height": 550,
+        "width": 460
       },
       "id": "sticky-config-10",
       "name": "Sticky Note — Config",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [160, 100]
+      "position": [
+        190,
+        -40
+      ]
     },
     {
       "parameters": {
         "color": 7,
-        "content": "## 2. Download & optimize\nRuns WebP conversion and ZIP/cloud sync under `?maxTotalChargeUsd=0.25`.",
-        "height": 360,
-        "width": 220
+        "content": "## 2. Start once and track the same run\nThe launch returns an Apify run ID. While Apify is processing, this workflow checks that ID for up to about 10 minutes. If it stops waiting, the run can still finish on Apify. Open the run by ID to recover results.",
+        "height": 550,
+        "width": 1170
       },
       "id": "sticky-run-10",
       "name": "Sticky Note — Download & Convert",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [610, 100]
+      "position": [
+        670,
+        -40
+      ]
     },
     {
       "parameters": {
         "color": 7,
-        "content": "## 3. Filter & format manifest\nSkips unchanged assets (`status !== downloaded`) and formats file hashes, byte savings, and archive links.",
-        "height": 360,
-        "width": 440
+        "content": "## 3. Read ZIP, counts and new files\nZIP links and billing diagnostics come from the run's `OUTPUT` record. Open it even when there are zero new files. The final node emits downloaded assets only. Check `actorOutputStatus`, `budgetLimitReached` and `budgetSkippedCount` before treating the batch as complete. Access to stored files can require Apify credentials.",
+        "height": 550,
+        "width": 710
       },
       "id": "sticky-output-10",
       "name": "Sticky Note — Output",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [860, 100]
+      "position": [
+        1860,
+        -40
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "manual-media-sync",
+      "name": "Run Sample Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        230,
+        345
+      ]
     },
     {
       "parameters": {
@@ -69,7 +92,10 @@
       "name": "Daily Media Sync (07:30)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [200, 300]
+      "position": [
+        230,
+        185
+      ]
     },
     {
       "parameters": {
@@ -86,6 +112,12 @@
               "name": "watchStateKey",
               "value": "daily-catalog-media-sync",
               "type": "string"
+            },
+            {
+              "id": "run-cap",
+              "name": "maxTotalChargeUsd",
+              "value": 0.25,
+              "type": "number"
             }
           ]
         }
@@ -94,12 +126,15 @@
       "name": "Media Source Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [420, 300]
+      "position": [
+        470,
+        240
+      ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/actors/structmint~bulk-file-media-downloader/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
+        "url": "={{ (() => { const cap = $json.maxTotalChargeUsd; if (!Number.isFinite(cap) || cap <= 0) throw new Error('Media Source Config requires a positive USD cap.'); return 'https://api.apify.com/v2/actors/structmint~bulk-file-media-downloader/runs?waitForFinish=0&maxTotalChargeUsd=' + cap; })() }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -117,14 +152,69 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ urls: $json.sampleUrls, concurrency: 6, optimizeImages: true, imageFormat: 'webp', imageQuality: 82, maxWidth: 1600, stripMetadata: true, storeInKvs: true, createZipArchive: true, deduplicateByHash: true, watchMode: true, onlyNew: true, watchStateKey: $json.watchStateKey }) }}",
         "options": {
-          "timeout": 180000
+          "timeout": 30000
         }
       },
       "id": "apify-bulk-downloader",
-      "name": "Download, Optimize WebP & Archive",
+      "name": "Start Bulk Media Run",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [660, 300]
+      "position": [
+        720,
+        240
+      ],
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const runId = $input.first().json.data?.id;\nif (typeof runId !== 'string' || !/^[A-Za-z0-9]+$/.test(runId)) {\n  throw new Error('Apify returned no run ID. Check Apify run history before retrying this launch.');\n}\nreturn [{ json: {\n  runId,\n  runUrl: 'https://console.apify.com/view/runs/' + runId,\n  pollUntil: Date.now() + 10 * 60 * 1000\n} }];"
+      },
+      "id": "keep-run-receipt",
+      "name": "Keep Apify Run ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        950,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId + '?waitForFinish=45' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 55000
+        }
+      },
+      "id": "get-run-status",
+      "name": "Read Apify Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { runId, runUrl, pollUntil } = $('Keep Apify Run ID').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== runId) {\n  throw new Error('Apify did not return the expected run. Check ' + runUrl);\n}\n\nif (run.status === 'SUCCEEDED') {\n  return [{ json: { runId, runUrl, shouldPoll: false } }];\n}\n\nif (['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)) {\n  if (Date.now() < pollUntil) {\n    return [{ json: { runId, runUrl, shouldPoll: true } }];\n  }\n  throw new Error('Stopped waiting for Apify (' + run.status + '). Check results at ' + runUrl + ' before starting another run.');\n}\n\nthrow new Error('Apify returned ' + (run.status || 'an unknown status') + '. Review ' + runUrl + ' before starting another run.');"
+      },
+      "id": "check-run-status",
+      "name": "Check Apify Run Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        240
+      ]
     },
     {
       "parameters": {
@@ -136,47 +226,242 @@
           },
           "conditions": [
             {
-              "id": "only-downloaded",
-              "leftValue": "={{ $json.status }}",
-              "rightValue": "downloaded",
+              "id": "run-pending",
+              "leftValue": "={{ $json.shouldPoll }}",
+              "rightValue": "",
               "operator": {
-                "type": "string",
-                "operation": "equals"
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
               }
             }
           ],
           "combinator": "and"
         }
       },
-      "id": "filter-new-assets",
-      "name": "Only Newly Downloaded Assets",
+      "id": "poll-again",
+      "name": "Still Running?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [900, 300]
+      "position": [
+        1620,
+        240
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const output = [];\nfor (const entry of $input.all()) {\n  const item = entry.json || {};\n  output.push({\n    json: {\n      filename: item.filename,\n      mimeType: item.mimeType,\n      originalBytes: item.originalBytes,\n      finalBytes: item.finalBytes,\n      bytesSaved: item.bytesSaved,\n      sha256: item.sha256,\n      targetUrl: item.cloudUrl || item.kvsUrl,\n      zipArchiveUrl: item.zipArchiveUrl || null,\n      sourceUrl: item.sourceUrl\n    }\n  });\n}\nreturn output;"
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "wait-before-poll",
+      "name": "Wait Before Checking Again",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1620,
+        390
+      ],
+      "webhookId": "47782549-b28e-4372-b2db-c4faa3cfa1ee"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId + '/key-value-store/records/OUTPUT' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "get-run-output",
+      "name": "Read Run Output",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1900,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $('Keep Apify Run ID').first().json.runId + '/dataset/items?format=json' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "get-run-dataset",
+      "name": "Read Dataset Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2130,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst summary = $('Read Run Output').first().json;\nconst rows = $input.first().json.body;\n\nif (!['SUCCEEDED', 'PARTIAL', 'FAILED'].includes(summary.status) || !Array.isArray(rows)) {\n  throw new Error('Apify results could not be read. Review ' + runUrl);\n}\n\nconst downloaded = rows.filter(row => row.status === 'downloaded');\nif (downloaded.length !== summary.downloadedCount) {\n  throw new Error('The dataset and OUTPUT report different download totals. Review ' + runUrl);\n}\nif (summary.status === 'FAILED') {\n  throw new Error('The Actor reported failure. Review OUTPUT and the log at ' + runUrl);\n}\n\nreturn downloaded.map(row => ({\n  json: {\n    filename: row.filename,\n    mimeType: row.mimeType,\n    originalBytes: row.originalBytes,\n    finalBytes: row.finalBytes,\n    bytesSaved: row.bytesSaved,\n    sha256: row.sha256,\n    targetUrl: row.cloudUrl || row.kvsUrl,\n    zipEntryPath: row.zipEntryPath ?? null,\n    zipArchiveUrl: summary.zipArchiveUrl ?? null,\n    zipArchiveKey: summary.zipArchiveKey ?? null,\n    sourceUrl: row.sourceUrl,\n    runId,\n    runUrl,\n    actorOutputStatus: summary.status,\n    budgetLimitReached: summary.budgetLimitReached,\n    budgetSkippedCount: summary.budgetSkippedCount\n  }\n}));"
       },
       "id": "format-manifest",
       "name": "Prepare Asset Manifest Row",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1140, 240]
+      "position": [
+        2360,
+        240
+      ]
     }
   ],
   "connections": {
     "Daily Media Sync (07:30)": {
-      "main": [[{ "node": "Media Source Config", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Media Source Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Sample Manually": {
+      "main": [
+        [
+          {
+            "node": "Media Source Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Media Source Config": {
-      "main": [[{ "node": "Download, Optimize WebP & Archive", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Start Bulk Media Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "Download, Optimize WebP & Archive": {
-      "main": [[{ "node": "Only Newly Downloaded Assets", "type": "main", "index": 0 }]]
+    "Start Bulk Media Run": {
+      "main": [
+        [
+          {
+            "node": "Keep Apify Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "Only Newly Downloaded Assets": {
-      "main": [[{ "node": "Prepare Asset Manifest Row", "type": "main", "index": 0 }], []]
+    "Keep Apify Run ID": {
+      "main": [
+        [
+          {
+            "node": "Read Apify Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Apify Run Status": {
+      "main": [
+        [
+          {
+            "node": "Check Apify Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Apify Run Status": {
+      "main": [
+        [
+          {
+            "node": "Still Running?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still Running?": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Checking Again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Run Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Checking Again": {
+      "main": [
+        [
+          {
+            "node": "Read Apify Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Run Output": {
+      "main": [
+        [
+          {
+            "node": "Read Dataset Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Dataset Rows": {
+      "main": [
+        [
+          {
+            "node": "Prepare Asset Manifest Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
@@ -184,5 +469,6 @@
   },
   "meta": {
     "templateCredsSetupCompleted": false
-  }
+  },
+  "active": false
 }

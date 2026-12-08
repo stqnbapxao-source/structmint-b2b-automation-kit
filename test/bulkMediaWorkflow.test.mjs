@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+const workflow = JSON.parse(readFileSync(new URL(
+  '../workflows/n8n/10-bulk-media-downloader-webp-to-r2-s3.json', import.meta.url,
+), 'utf8'));
+const nodes = Object.fromEntries(workflow.nodes.map(node => [node.name, node]));
+const runId = 'exampleRunId';
+
+/**
+ * Execute a workflow Code node against n8n-shaped inputs and a fixed clock.
+ * @param {string} name Code node name.
+ * @param {object} value Current input JSON.
+ * @param {Record<string, object>} outputs Prior node outputs by name.
+ * @param {number} now Time in milliseconds since epoch.
+ * @returns {object[]} n8n output items.
+ * @throws {Error} Any error reported by the Code node.
+ */
+function executeCode(name, value, outputs = {}, now = 0) {
+  const result = runInNewContext(`(() => { ${nodes[name].parameters.jsCode} })()`, {
+    $input: { first: () => ({ json: value }) },
+    $: name => ({ first: () => ({ json: outputs[name] }) }),
+    Date: { now: () => now },
+  });
+  return JSON.parse(JSON.stringify(result));
+}
+
+test('the manual and scheduled entry points share one capped, non-retrying launch', () => {
+  const launch = nodes['Start Bulk Media Run'];
+  const runUrlExpression = launch.parameters.url.match(/^=\{\{\s*(.*?)\s*\}\}$/)[1];
+  const config = nodes['Media Source Config'].parameters.assignments.assignments;
+  const cap = config.find(item => item.name === 'maxTotalChargeUsd').value;
+  const url = new URL(runInNewContext(runUrlExpression, { $json: { maxTotalChargeUsd: cap } }));
+  assert.equal(url.pathname, '/v2/actors/structmint~bulk-file-media-downloader/runs');
+  assert.equal(url.searchParams.get('waitForFinish'), '0');
+  assert.equal(url.searchParams.get('maxTotalChargeUsd'), '0.25');
+  assert.throws(() => runInNewContext(runUrlExpression, { $json: {} }), /positive USD cap/);
+  assert.equal(launch.retryOnFail, false);
+  assert.equal(workflow.active, false);
+  assert.equal(workflow.nodes.filter(node => node.parameters.method === 'POST').length, 1);
+  for (const trigger of ['Run Sample Manually', 'Daily Media Sync (07:30)']) {
+    assert.equal(workflow.connections[trigger].main[0][0].node, 'Media Source Config');
+  }
+  assert.equal(workflow.connections['Still Running?'].main[0][0].node, 'Wait Before Checking Again');
+  assert.equal(workflow.connections['Wait Before Checking Again'].main[0][0].node, 'Read Apify Run Status');
+  assert.equal(workflow.connections['Still Running?'].main[1][0].node, 'Read Run Output');
+});
+
+test('polling retains the ID through pending and terminal states', () => {
+  const [receipt] = executeCode('Keep Apify Run ID', { data: { id: runId } }, {}, 1_000);
+  const outputs = { 'Keep Apify Run ID': receipt.json };
+  assert.equal(receipt.json.pollUntil, 601_000);
+  assert.throws(() => executeCode('Keep Apify Run ID', {}), /history before retrying/);
+  const [pending] = executeCode('Check Apify Run Status', { data: { id: runId, status: 'RUNNING' } }, outputs);
+  assert.equal(pending.json.runId, runId);
+  assert.equal(pending.json.shouldPoll, true);
+  const [complete] = executeCode('Check Apify Run Status', { data: { id: runId, status: 'SUCCEEDED' } }, outputs, 650_000);
+  assert.equal(complete.json.shouldPoll, false);
+  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: runId, status: 'RUNNING' } }, outputs, 601_000), /Stopped waiting.*exampleRunId/);
+  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: runId, status: 'ABORTED' } }, outputs), /ABORTED.*exampleRunId/);
+  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: 'other', status: 'SUCCEEDED' } }, outputs), /expected run/);
+});
+
+test('the ZIP comes from OUTPUT while partial batches retain every downloaded file', () => {
+  const outputs = {
+    'Keep Apify Run ID': { runId, runUrl: 'https://console.apify.com/view/runs/' + runId },
+    'Read Run Output': {
+      status: 'PARTIAL', downloadedCount: 2, budgetLimitReached: true, budgetSkippedCount: 1,
+      zipArchiveKey: 'ARCHIVE.zip', zipArchiveUrl: 'https://example.com/ARCHIVE.zip',
+    },
+  };
+  const rows = [
+    { status: 'downloaded', filename: 'one.webp', zipEntryPath: 'one.webp', kvsUrl: 'https://example.com/one.webp' },
+    { status: 'downloaded', filename: 'two.pdf', zipEntryPath: 'files/two.pdf', cloudUrl: 'https://example.com/two.pdf' },
+    { status: 'budget_skipped', filename: 'three.webp' },
+  ];
+  const result = executeCode('Prepare Asset Manifest Row', { body: rows }, outputs).map(item => item.json);
+  assert.deepEqual(result.map(row => row.filename), ['one.webp', 'two.pdf']);
+  assert.deepEqual(result.map(row => row.targetUrl), ['https://example.com/one.webp', 'https://example.com/two.pdf']);
+  for (const row of result) {
+    assert.equal(row.runId, runId);
+    assert.equal(row.zipArchiveUrl, 'https://example.com/ARCHIVE.zip');
+    assert.equal(row.zipArchiveKey, 'ARCHIVE.zip');
+    assert.equal(row.actorOutputStatus, 'PARTIAL');
+    assert.equal(row.budgetLimitReached, true);
+    assert.equal(row.budgetSkippedCount, 1);
+  }
+  assert.throws(() => executeCode('Prepare Asset Manifest Row', { body: rows.slice(1) }, outputs), /different download totals/);
+  outputs['Read Run Output'] = { status: 'SUCCEEDED', downloadedCount: 0 };
+  assert.deepEqual(executeCode('Prepare Asset Manifest Row', { body: [] }, outputs), []);
+  outputs['Read Run Output'].status = 'FAILED';
+  assert.throws(() => executeCode('Prepare Asset Manifest Row', { body: [] }, outputs), /reported failure/);
+});
