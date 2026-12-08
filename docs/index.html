@@ -107,6 +107,22 @@
     .sample-json-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .sample-json-actions button { cursor: pointer; }
     .sample-json-actions button[hidden] { display: none; }
+    .shopify-csv-panel { margin-top: 22px; }
+    .shopify-csv-panel label { display: block; margin-bottom: 6px; font-weight: 600; }
+    .shopify-csv-panel textarea {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      background: var(--surface);
+      color: var(--ink);
+      font: 13px/1.45 ui-monospace, monospace;
+    }
+    .shopify-csv-panel input { max-width: 100%; margin-bottom: 14px; }
+    .shopify-csv-panel .cta-row { margin-top: 10px; }
+    .shopify-csv-panel button { cursor: pointer; }
     h2 { font-size: 22px; margin: 40px 0 14px; letter-spacing: -0.01em; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
     .card {
@@ -338,9 +354,39 @@
         <div class="cta-row">
           <a class="btn primary" href="https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL">Run your own image batch</a>
           <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Try the one-image WebP sample</a>
-          <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#shopify-product-images-from-csv">Use a Shopify product CSV</a>
+          <a class="btn" href="#shopify-csv">Use a Shopify product CSV</a>
         </div>
       </div>
+      <div class="shopify-csv-panel" id="shopify-csv">
+        <h3>Shopify CSV to WebP ZIP</h3>
+        <p>Prepare Bulk Media input from the product and variant image columns. Your CSV stays in this browser.</p>
+        <form id="shopify-csv-form" hidden>
+          <label for="shopify-csv-file">Choose a Shopify CSV file</label>
+          <input id="shopify-csv-file" name="productCsv" type="file" accept=".csv,text/csv">
+          <label for="shopify-csv-pasted">Or paste CSV with its header row</label>
+          <textarea id="shopify-csv-pasted" name="pastedCsv" rows="4" spellcheck="false"></textarea>
+          <div class="cta-row">
+            <button type="submit" class="btn primary">Prepare Bulk Media input</button>
+            <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/catalog-product-images.csv">Get the sample CSV</a>
+          </div>
+        </form>
+        <p id="shopify-csv-status" role="status"></p>
+        <div id="shopify-csv-result" hidden>
+          <label for="shopify-csv-json">Bulk Media input JSON</label>
+          <textarea id="shopify-csv-json" rows="7" readonly spellcheck="false"></textarea>
+          <p>Paste this into the Actor’s <strong>JSON</strong> input and check <strong>Maximum cost per run</strong>.</p>
+          <div class="cta-row">
+            <button id="shopify-csv-copy" type="button" class="btn">Copy Bulk Media JSON</button>
+            <button id="shopify-csv-estimate" type="button" class="btn">Use file counts in estimate</button>
+            <a class="btn" href="https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL" target="_blank" rel="noopener">Open Bulk Media input</a>
+          </div>
+        </div>
+        <noscript><p>Copy the image URL column into Bulk Media with one URL per line.</p></noscript>
+      </div>
+      <script type="module">
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs';
+        setupShopifyBulkInput(document);
+      </script>
       <script id="bulk-media-cost-script">
         const bulkMediaPrices = {
           free:   { start: 50, download: 1800, optimize: 1500, store: 2500, upload: 5000 },
