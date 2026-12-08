@@ -98,14 +98,21 @@ function indexArchiveExports(source, archiveMode = null) {
  * @param {number|null} [batchLimit=null] Limit on unique image URLs selected in export order, or null for the whole catalog.
  * @param {unknown} [previousDataset=null] One prior dataset or {archives: [{name, rows}]} for ZIPs the user has kept.
  * @param {'webp'|'original'} [archiveMode='webp'] Convert to WebP or archive the downloaded file as served.
+ * @param {number|null} [maxTotalChargeUsd=null] Optional Actor event cap in whole cents.
  * @returns {{input: object|null, count: number, deferred: number, completed: number, otherFormat: number, duplicates: number, invalid: number}} Actor input and URL counts. Input is null when all images already have a matching ZIP entry.
- * @throws {Error} If the CSV or dataset is invalid, the datasets do not share an image URL, or the batch exceeds the Actor's limit.
+ * @throws {Error} If the CSV, prior dataset, batch size, archive mode, or optional Actor event cap is invalid.
  */
-export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset = null, archiveMode = 'webp') {
+export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset = null, archiveMode = 'webp', maxTotalChargeUsd = null) {
   if (batchLimit !== null && (!Number.isInteger(batchLimit) || batchLimit < 1 || batchLimit > MAX_FILES)) {
     throw new Error('Choose a batch size from 1 to 50,000 image URLs.');
   }
   if (archiveMode !== 'webp' && archiveMode !== 'original') throw new Error('Choose WebP or original files.');
+  if (maxTotalChargeUsd !== null && (
+    !Number.isFinite(maxTotalChargeUsd) || maxTotalChargeUsd < 0.01 || maxTotalChargeUsd > 1000
+    || Math.round(maxTotalChargeUsd * 100) / 100 !== maxTotalChargeUsd
+  )) {
+    throw new Error('Enter an Actor charge limit from $0.01 to $1,000 in whole cents.');
+  }
   const { rows, columns } = readShopifyRows(csv);
   const urls = new Set();
   let invalid = 0;
@@ -156,6 +163,7 @@ export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset 
       createZipArchive: true,
       storeInKvs: true,
       maxFiles: selected.length,
+      ...(maxTotalChargeUsd === null ? {} : { maxTotalChargeUsd }),
     } : null,
     count: selected.length,
     deferred: remaining.length - selected.length,
@@ -233,7 +241,7 @@ export function setupShopifyBulkInput(page) {
   const estimate = page.querySelector('#shopify-csv-estimate');
   const sample = page.querySelector('#shopify-csv-sample');
   const sampleFile = page.querySelector('#shopify-csv-sample-file');
-  const { batchSize, customBatchSize } = form.elements;
+  const { batchSize, customBatchSize, eventCapUsd } = form.elements;
   const customLimit = page.querySelector('#shopify-csv-custom-limit');
   const mappingForm = page.querySelector('#shopify-archive-map-form');
   const mappingStatus = page.querySelector('#shopify-map-status');
@@ -304,7 +312,9 @@ export function setupShopifyBulkInput(page) {
       const selectedLimit = batchSize.value;
       const limit = selectedLimit === 'custom' ? customBatchSize.value : selectedLimit;
       const mode = form.elements.archiveMode.value;
-      const prepared = prepareShopifyBulkInput(csv, selectedLimit === '' ? null : Number(limit), previousDataset, mode);
+      const prepared = prepareShopifyBulkInput(
+        csv, selectedLimit === '' ? null : Number(limit), previousDataset, mode, Number(eventCapUsd.value),
+      );
       if (!prepared.input) {
         status.textContent = `The selected ZIP exports cover all ${prepared.completed.toLocaleString('en-US')} unique images in this catalog.`;
         return;

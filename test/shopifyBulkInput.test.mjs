@@ -147,6 +147,16 @@ test('prepares a custom-sized batch after excluding files already archived', () 
   assert.throws(() => prepareShopifyBulkInput(csv, 50001), /batch size/);
 });
 
+test('passes the chosen Actor event cap for both archive modes and rejects invalid amounts', () => {
+  const csv = 'Image Src\nhttps://cdn.shopify.com/sample.jpg\n';
+  assert.equal(prepareShopifyBulkInput(csv, 1, null, 'webp', 0.25).input.maxTotalChargeUsd, 0.25);
+  assert.equal(prepareShopifyBulkInput(csv, 1, null, 'original', 1.13).input.maxTotalChargeUsd, 1.13);
+  assert.equal(prepareShopifyBulkInput(csv, 1).input.maxTotalChargeUsd, undefined);
+  for (const limit of [0, 0.004, 0.251, 1000.01, NaN, Infinity]) {
+    assert.throws(() => prepareShopifyBulkInput(csv, 1, null, 'webp', limit), /charge limit/);
+  }
+});
+
 test('suppresses a redundant Actor input when the previous ZIP covers the catalog', () => {
   const sample = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8');
   const dataset = JSON.parse(readFileSync(new URL('../docs/sample-outputs/catalog-webp-dataset.json', import.meta.url), 'utf8'));

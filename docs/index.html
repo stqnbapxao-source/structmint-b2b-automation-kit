@@ -689,6 +689,8 @@
             <label for="shopify-csv-custom-batch-size">Custom image count</label>
             <input id="shopify-csv-custom-batch-size" type="number" name="customBatchSize" min="1" max="50000" step="1" required disabled>
           </div>
+          <label for="shopify-csv-event-cap">Maximum Actor charge (USD)</label>
+          <input id="shopify-csv-event-cap" name="eventCapUsd" type="number" value="0.25" min="0.01" max="1000" step="0.01" required>
           <details>
             <summary>Continue after earlier ZIP runs</summary>
             <p>Keep each ZIP with its Apify run’s <strong>Output</strong> export in <strong>All fields → JSON</strong>. Select the exports for ZIPs you have kept in the chosen mode. Original backups count unconverted files. WebP coverage uses the recorded file type or the ZIP filename in older exports. Review files such as SVGs before retrying.</p>
@@ -705,7 +707,7 @@
         <div id="shopify-csv-result" hidden>
           <label for="shopify-csv-json">Bulk Media input JSON</label>
           <textarea id="shopify-csv-json" rows="7" readonly spellcheck="false"></textarea>
-          <p>Replace the Actor’s entire <strong>JSON</strong> input with this configuration. It sets the file count. Set your USD budget in <strong>Maximum cost per run</strong> before starting.</p>
+          <p>Replace the Actor’s entire <strong>JSON</strong> input with this configuration. The JSON includes the file count and Actor event cap. Set the same amount in <strong>Run options → Maximum cost per run</strong>. If the cap is reached, review the <code>budget_skipped</code> files before preparing the next batch.</p>
           <div class="cta-row">
             <button id="shopify-csv-copy" type="button" class="btn">Copy Bulk Media JSON</button>
             <button id="shopify-csv-estimate" type="button" class="btn">Use file counts in estimate</button>
