@@ -449,13 +449,36 @@
         setupPdfEditionInput(document.querySelector('#pdf-edition-form'));
       </script>
       <h3 id="request-a-sample">Request a free sample run</h3>
-      <p>Choose the matching GitHub issue and comment with a small public sample, the size of your full batch, and the result you need. Use data you can share publicly and remove personal information and credentials.</p>
-      <ul class="sample-outputs" aria-labelledby="request-a-sample">
-        <li><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/2">Product images</a> &middot; Send 5–10 public image URLs or a small catalog CSV.</li>
-        <li><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/4">CSV or Excel deduplication</a> &middot; Send sample rows and tell us which columns should match.</li>
-        <li><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/3">Podcast or audio transcription</a> &middot; Send a public audio or RSS link and tell us which output format you need.</li>
-        <li><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/1">PDF tables</a> &middot; Send a public PDF and identify the table you need to extract or compare.</li>
-      </ul>
+      <div id="sample-request-choices">
+        <p>Comment in the matching GitHub issue with a small public or synthetic sample, your batch size, and the result you need. Use the request template to fill in all three fields. Remove personal information and credentials before posting.</p>
+        <ul class="sample-outputs" aria-labelledby="request-a-sample">
+          <li id="request-bulk-sample">
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/2">Product images</a> &middot; Send 5–10 public image URLs or a small catalog CSV.
+            <button type="button" class="btn" data-sample-request="bulk" aria-label="Copy product images request template" hidden>Copy request</button>
+          </li>
+          <li>
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/4">CSV or Excel deduplication</a> &middot; Send sample rows and tell us which columns should match.
+            <button type="button" class="btn" data-sample-request="dedupe" aria-label="Copy CSV or Excel deduplication request template" hidden>Copy request</button>
+          </li>
+          <li>
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/3">Podcast or audio transcription</a> &middot; Send a public audio or RSS link and tell us which output format you need.
+            <button type="button" class="btn" data-sample-request="audio" aria-label="Copy audio transcription request template" hidden>Copy request</button>
+          </li>
+          <li>
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/1">PDF tables</a> &middot; Send a public PDF and identify the table you need to extract or compare.
+            <button type="button" class="btn" data-sample-request="pdf" aria-label="Copy PDF tables request template" hidden>Copy request</button>
+          </li>
+        </ul>
+        <p id="sample-request-status" role="status"></p>
+        <div id="sample-request-fallback" hidden>
+          <label for="sample-request-text">Request template</label>
+          <textarea id="sample-request-text" rows="4" readonly></textarea>
+        </div>
+      </div>
+      <script type="module">
+        import { setupSampleRequestChoices } from './sample-request.mjs';
+        setupSampleRequestChoices(document.querySelector('#sample-request-choices'));
+      </script>
       <h3 id="own-run-files">Download files from your run</h3>
       <p>Open your completed run in Apify Console. Go to <strong>Storage &rarr; Key-value store</strong> and use the download icon next to the file. The <strong>Output</strong> tab shows the dataset preview.</p>
       <ul class="sample-outputs" aria-labelledby="own-run-files">
@@ -638,7 +661,7 @@
         <h3>Shopify CSV to image ZIP</h3>
         <p>Prepare Bulk Media input from the product and variant image columns. Back up the files served by those URLs or convert the images to WebP. Your CSV stays in this browser.</p>
         <p>The three-row sample produces two WebP images in one ZIP. Estimated Free-tier Actor charge at 1 GB with Apify storage is <strong>$0.00915</strong>. <a href="./sample-outputs/catalog-webp-preview.zip" download>Download the sample ZIP</a>.</p>
-        <p><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/2">Request a free sample run</a> with 5&ndash;10 public image URLs.</p>
+        <p><a href="#request-bulk-sample">Request a free sample run</a> with 5&ndash;10 public image URLs.</p>
         <form id="shopify-csv-form" hidden>
           <label for="shopify-csv-file">Choose a Shopify CSV file</label>
           <input id="shopify-csv-file" name="productCsv" type="file" accept=".csv,text/csv">
