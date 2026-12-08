@@ -89,6 +89,24 @@
     .sample-outputs { margin: 0; padding-left: 21px; font-size: 14px; }
     .sample-outputs li + li { margin-top: 8px; }
     .sample-outputs a[download] { font-weight: 600; white-space: nowrap; }
+    .sample-json { margin-top: 16px; }
+    .sample-json summary { cursor: pointer; font-weight: 600; }
+    .sample-json-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; }
+    .sample-json-list label { display: block; font-weight: 600; margin-bottom: 6px; }
+    .sample-json-list textarea {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      background: var(--surface);
+      color: var(--ink);
+      font: 13px/1.45 ui-monospace, monospace;
+    }
+    .sample-json-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .sample-json-actions button { cursor: pointer; }
+    .sample-json-actions button[hidden] { display: none; }
     h2 { font-size: 22px; margin: 40px 0 14px; letter-spacing: -0.01em; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
     .card {
@@ -173,6 +191,84 @@
         <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Transcribe a 12-second audio clip</a>
         <a class="btn" href="#bulk-media-cost">Estimate a media batch</a>
       </div>
+      <details class="sample-json">
+        <summary>Run a sample once with JSON</summary>
+        <p>Copy a sample and open its Actor input. Select <strong>JSON</strong>, paste the input, then check <strong>Maximum cost per run</strong> before starting.</p>
+        <div class="sample-json-list">
+          <div>
+            <label for="catalog-sample-input">Catalog merge</label>
+            <textarea id="catalog-sample-input" rows="6" readonly>{
+  "exportFormat": "xlsx",
+  "mode": "generic",
+  "deduplicateFields": ["sku"],
+  "records": [
+    {"sku": "00105", "name": "Cotton Tee", "category": "Apparel"},
+    {"sku": "00105", "name": "  cotton tee ", "weight_g": 220}
+  ],
+  "dedupeKeys": ["sku"]
+}</textarea>
+            <div class="sample-json-actions">
+              <button type="button" class="btn" data-copy-input="catalog-sample-input" aria-label="Copy catalog merge JSON" hidden>Copy JSON</button>
+              <a class="btn" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV" target="_blank" rel="noopener" aria-label="Open catalog merger input">Open Actor input</a>
+            </div>
+          </div>
+          <div>
+            <label for="webp-sample-input">Product image to WebP</label>
+            <textarea id="webp-sample-input" rows="6" readonly>{
+  "urlsText": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png",
+  "optimizeImages": true,
+  "imageFormat": "webp",
+  "imageMaxWidth": 1200,
+  "createZipArchive": true,
+  "maxFiles": 100,
+  "maxWidth": 1200
+}</textarea>
+            <div class="sample-json-actions">
+              <button type="button" class="btn" data-copy-input="webp-sample-input" aria-label="Copy WebP conversion JSON" hidden>Copy JSON</button>
+              <a class="btn" href="https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL" target="_blank" rel="noopener" aria-label="Open WebP downloader input">Open Actor input</a>
+            </div>
+          </div>
+          <div>
+            <label for="audio-sample-input">12-second audio clip</label>
+            <textarea id="audio-sample-input" rows="6" readonly>{
+  "mediaUrls": ["https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-clip.mp3"],
+  "byokProvider": "none",
+  "modelSize": "base",
+  "includeSrt": true,
+  "includeVtt": true,
+  "includeMarkdown": true,
+  "includeRagChunks": false
+}</textarea>
+            <div class="sample-json-actions">
+              <button type="button" class="btn" data-copy-input="audio-sample-input" aria-label="Copy audio clip JSON" hidden>Copy JSON</button>
+              <a class="btn" href="https://console.apify.com/actors/Dc3moxoOnHkdwRRAI?addFromActorId=Dc3moxoOnHkdwRRAI" target="_blank" rel="noopener" aria-label="Open audio transcriber input">Open Actor input</a>
+            </div>
+          </div>
+        </div>
+        <p id="sample-json-status" role="status"></p>
+      </details>
+      <script id="sample-json-script">
+        const sampleCopyStatus = document.querySelector('#sample-json-status');
+        for (const button of document.querySelectorAll('[data-copy-input]')) {
+          const input = document.getElementById(button.dataset.copyInput);
+          button.hidden = false;
+          /**
+           * Copy the selected example and fall back to selecting its JSON.
+           * @returns {Promise<void>} Settles after updating the status message.
+           */
+          async function copySampleInput() {
+            try {
+              await navigator.clipboard.writeText(input.value);
+              sampleCopyStatus.textContent = 'Sample JSON copied.';
+            } catch {
+              input.focus();
+              input.select();
+              sampleCopyStatus.textContent = 'Sample JSON selected. Use your device’s Copy command.';
+            }
+          }
+          button.addEventListener('click', copySampleInput);
+        }
+      </script>
       <h3 id="sample-outputs">Download sample results</h3>
       <ul class="sample-outputs" aria-labelledby="sample-outputs">
         <li><strong>Catalog merge</strong> &middot; Two rows merge into one. The Excel file keeps SKU <code>00105</code> as text.

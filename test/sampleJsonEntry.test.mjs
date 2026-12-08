@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+const section = html.match(/<details class="sample-json">([\s\S]*?)<\/details>/)[1];
+const script = html.match(/<script id="sample-json-script">([\s\S]*?)<\/script>/)[1];
+
+test('each valid sample input points to its Actor form and retains the intended sample options', () => {
+  const inputs = [...section.matchAll(/<textarea id="([^"]+)" rows="6" readonly>([\s\S]+?)<\/textarea>/g)];
+  const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));
+  assert.deepEqual(Object.keys(json), ['catalog-sample-input', 'webp-sample-input', 'audio-sample-input']);
+  assert.deepEqual(json['catalog-sample-input'].records.map(record => record.sku), ['00105', '00105']);
+  assert.equal(json['catalog-sample-input'].exportFormat, 'xlsx');
+  assert.equal(json['webp-sample-input'].imageFormat, 'webp');
+  assert.equal(json['webp-sample-input'].createZipArchive, true);
+  assert.equal(json['audio-sample-input'].byokProvider, 'none');
+  assert.equal(json['audio-sample-input'].includeVtt, true);
+  const forms = [...section.matchAll(/href="(https:\/\/console\.apify\.com\/actors\/[^"]+)"/g)].map(([, link]) => new URL(link));
+  assert.deepEqual(forms.map(url => url.pathname), ['/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI']);
+  assert.ok(forms.every(url => url.pathname.endsWith(`/${url.searchParams.get('addFromActorId')}`)));
+});
+
+test('Copy JSON updates the status and selects the sample if the clipboard is unavailable', async () => {
+  const status = { textContent: '' };
+  const input = { value: '{"exportFormat":"xlsx"}', focus: () => { input.focused = true; }, select: () => { input.selected = true; } };
+  const button = { dataset: { copyInput: 'catalog-sample-input' }, hidden: true, addEventListener: (event, copy) => { button.click = copy; } };
+  const navigator = { clipboard: { writeText: async value => { navigator.copied = value; } } };
+  runInNewContext(script, {
+    document: { querySelector: () => status, querySelectorAll: () => [button], getElementById: () => input },
+    navigator,
+  });
+  assert.equal(button.hidden, false);
+  await button.click();
+  assert.equal(navigator.copied, input.value);
+  assert.equal(status.textContent, 'Sample JSON copied.');
+  delete navigator.clipboard;
+  await button.click();
+  assert.ok(input.focused && input.selected);
+  assert.match(status.textContent, /selected/);
+});
