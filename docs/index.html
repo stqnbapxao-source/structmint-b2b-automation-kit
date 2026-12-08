@@ -113,6 +113,17 @@
     th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
     th { background: #f3f5f7; font-weight: 600; font-size: 13px; color: var(--muted); }
     tr:last-child td { border-bottom: none; }
+    .estimate-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: clamp(14px, 3vw, 24px); }
+    .estimate-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 12px 16px; }
+    .estimate-fields label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+    .estimate-fields input, .estimate-fields select { width: 100%; min-width: 0; padding: 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; }
+    .estimate-fields :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .estimate-total { margin: 16px 0 10px; }
+    .estimate-total output { margin-left: 6px; font-size: 22px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .estimate-table :is(th, td) { padding: 8px clamp(4px, 1.6vw, 14px); }
+    .estimate-table :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .estimate-notes { font-size: 14px; color: var(--muted); }
+    .estimate-error { color: #9d2525; font-size: 14px; }
     pre {
       background: var(--code-bg);
       color: var(--code-fg);
@@ -156,7 +167,128 @@
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
         <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Transcribe a 12-second audio clip</a>
+        <a class="btn" href="#bulk-media-cost">Estimate a media batch</a>
       </div>
+    </section>
+
+    <section id="bulk-media-cost" aria-labelledby="bulk-media-cost-title">
+      <h2 id="bulk-media-cost-title">Bulk image batch cost</h2>
+      <div class="estimate-panel">
+        <p class="estimate-notes" id="estimate-notes">Estimate the Actor event charges for one run. Enter the expected output size after conversion. Apify storage and cloud upload are counted separately in started 10 MiB blocks.</p>
+        <form id="bulk-media-cost-form" aria-describedby="estimate-notes" hidden>
+          <div class="estimate-fields">
+            <label>Apify pricing tier
+              <select name="tier">
+                <option value="free">Free</option>
+                <option value="bronze">Bronze</option>
+                <option value="silver">Silver</option>
+                <option value="gold">Gold, Platinum or Diamond</option>
+              </select>
+            </label>
+            <label>Files downloaded
+              <input type="number" name="downloaded" min="0" max="50000" step="1" value="100" required>
+            </label>
+            <label>Images converted or resized
+              <input type="number" name="optimized" min="0" max="50000" step="1" value="100" required>
+            </label>
+            <label>Output saved to Apify (MiB)
+              <input type="number" name="storedMiB" min="0" step="any" value="20" required>
+            </label>
+            <label>Output uploaded to S3/R2/B2 (MiB)
+              <input type="number" name="uploadedMiB" min="0" step="any" value="0" required>
+            </label>
+            <label>Run memory
+              <select name="memoryGb">
+                <option value="1">1 GB or less</option>
+                <option value="2">2 GB</option>
+                <option value="4">4 GB</option>
+                <option value="8">8 GB</option>
+              </select>
+            </label>
+          </div>
+        </form>
+        <noscript><p class="estimate-notes">The example below covers 100 converted files and 20 MiB saved to Apify at Free rates.</p></noscript>
+        <p id="bulk-media-cost-error" class="estimate-error" role="status" hidden></p>
+        <p class="estimate-total">Estimated Actor charge <output id="bulk-media-cost-total" aria-live="polite">$0.33505</output></p>
+        <table class="estimate-table" aria-label="Estimated Bulk Media Actor charges in USD">
+          <thead><tr><th scope="col">Event</th><th scope="col">Units</th><th scope="col">Rate</th><th scope="col">Cost</th></tr></thead>
+          <tbody>
+            <tr data-event="start"><th scope="row">Run start</th><td>1</td><td>$0.00005</td><td>$0.00005</td></tr>
+            <tr data-event="download"><th scope="row">File download</th><td>100</td><td>$0.00180</td><td>$0.18000</td></tr>
+            <tr data-event="optimize"><th scope="row">Image conversion</th><td>100</td><td>$0.00150</td><td>$0.15000</td></tr>
+            <tr data-event="store"><th scope="row">10 MiB stored</th><td>2</td><td>$0.00250</td><td>$0.00500</td></tr>
+            <tr data-event="upload"><th scope="row">10 MiB uploaded</th><td>0</td><td>$0.00500</td><td>$0.00000</td></tr>
+          </tbody>
+        </table>
+        <p class="estimate-notes">Prices verified December 8, 2026. This estimate covers Bulk Media Actor events. Check your maximum charge in Apify before starting and any fees from your storage provider.</p>
+        <div class="cta-row">
+          <a class="btn primary" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Try the one-image WebP sample</a>
+          <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/pricing">Check current Apify pricing</a>
+        </div>
+      </div>
+      <script id="bulk-media-cost-script">
+        const bulkMediaPrices = {
+          free:   { start: 50, download: 1800, optimize: 1500, store: 2500, upload: 5000 },
+          bronze: { start: 50, download: 1800, optimize: 1400, store: 2400, upload: 4600 },
+          silver: { start: 50, download: 1600, optimize: 1300, store: 2300, upload: 4300 },
+          gold:   { start: 50, download: 1400, optimize: 1200, store: 2200, upload: 4000 },
+        };
+        const bulkMediaCostForm = document.querySelector('#bulk-media-cost-form');
+        const bulkMediaCostTotal = document.querySelector('#bulk-media-cost-total');
+        const bulkMediaCostError = document.querySelector('#bulk-media-cost-error');
+        const bulkMediaChargeRows = document.querySelectorAll('#bulk-media-cost [data-event]');
+
+        /**
+         * Formats a whole number of USD microdollars as an event price.
+         * @param {number} microdollars Price in millionths of one US dollar.
+         * @returns {string} USD amount with five decimal places.
+         */
+        function formatBulkMediaCharge(microdollars) {
+          return '$' + (microdollars / 1_000_000).toFixed(5);
+        }
+
+        /**
+         * Reads the one-run budget inputs and updates the billable units and event charges.
+         * @returns {void}
+         */
+        function renderBulkMediaCost() {
+          const { tier, memoryGb, downloaded, optimized, storedMiB, uploadedMiB } = bulkMediaCostForm.elements;
+          const counts = {
+            start: Number(memoryGb.value),
+            download: downloaded.valueAsNumber,
+            optimize: optimized.valueAsNumber,
+            store: Math.ceil(storedMiB.valueAsNumber / 10),
+            upload: Math.ceil(uploadedMiB.valueAsNumber / 10),
+          };
+          const prices = bulkMediaPrices[tier.value];
+          const validNumbers = bulkMediaCostForm.checkValidity() && Object.values(counts).every(Number.isSafeInteger);
+          const validImageCount = counts.optimize <= counts.download;
+          const valid = validNumbers && validImageCount;
+
+          bulkMediaCostError.hidden = valid;
+          if (!validNumbers) {
+            bulkMediaCostError.textContent = 'Enter nonnegative sizes and whole file counts from 0 to 50,000.';
+          } else if (!validImageCount) {
+            bulkMediaCostError.textContent = 'Enter no more converted images than downloaded files.';
+          }
+
+          let total = 0;
+          for (const row of bulkMediaChargeRows) {
+            const event = row.dataset.event;
+            const subtotal = counts[event] * prices[event];
+            row.cells[1].textContent = valid ? counts[event].toLocaleString('en-US') : '—';
+            row.cells[2].textContent = formatBulkMediaCharge(prices[event]);
+            row.cells[3].textContent = valid ? formatBulkMediaCharge(subtotal) : '—';
+            total += subtotal;
+          }
+          bulkMediaCostTotal.textContent = valid ? formatBulkMediaCharge(total) : '—';
+        }
+
+        bulkMediaCostForm.hidden = false;
+        bulkMediaCostForm.addEventListener('input', renderBulkMediaCost);
+        bulkMediaCostForm.addEventListener('submit', (event) => event.preventDefault());
+        renderBulkMediaCost();
+      </script>
     </section>
 
     <section style="margin-bottom: 34px;">
@@ -231,9 +363,10 @@
           <div>
             <h3>Bulk File &amp; Image Downloader (R2, S3, ZIP &amp; WebP)</h3>
             <p>Paste newline URLs or connect any private Apify Dataset via Resource Picker, convert PNG/JPEG to WebP/AVIF with sharp, deduplicate via SHA-256, and stream straight to Cloudflare R2, AWS S3, Backblaze B2, or ZIP.</p>
-            <div class="metric"><strong>Verified 1024 MB run:</strong> 1.14s private Dataset &rarr; ZIP, PNG&rarr;WebP -96.1%, cumulative 10 MiB billing. <strong>Cost guide:</strong> ~$1.81 per 1,000 files to ZIP (~$0.33 per 100 optimized images to R2/S3); $0 on failed or duplicate files.</div>
+            <div class="metric"><strong>One-image WebP sample</strong> &middot; $0.00585 on Free or $0.00565 on Bronze for one download, one conversion and one storage block. Estimate download, conversion, storage and upload charges for your own batch.</div>
           </div>
           <div class="card-links">
+            <a href="#bulk-media-cost">Estimate a batch &rarr;</a>
             <a href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Try the WebP sample &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#turn-a-catalog-csv-into-a-webp-zip">Convert a catalog CSV &rarr;</a>
             <a href="https://apify.com/structmint/bulk-file-media-downloader">Run on Apify &rarr;</a>
