@@ -2,6 +2,12 @@
 
 Use an existing Apify run ID to get a transcript after a Dify tool call times out. The recovery workflow makes two read-only requests at most. You can run it again with the same ID while the Actor is still processing.
 
+## Check your plugin version
+
+The [Dify Marketplace plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation) version `0.2.0` waits for the transcription in the original tool call. If that call times out before returning a run ID, check the Apify run list before retrying the Dify node. A timed-out tool call can leave the original run processing, and retrying the node can start a second billable run.
+
+If you have installed version `0.2.1` and your Audio tool exposes `existing_run_id`, save `run_id` from the first call. For a `PENDING` or `RESULT_UNAVAILABLE` response, clear the new audio, RSS and dataset inputs and pass the saved ID in `existing_run_id`. If you have the run ID and can't use that field, follow the HTTP workflow below.
+
 ## Keep the run ID
 
 - **Already timed out?** In the [Actor's Apify Console](https://console.apify.com/actors/Dc3moxoOnHkdwRRAI), open **Runs** and match the start time and the input audio. Copy the ID from the end of the matching run URL. Check this list before submitting the same audio again.
