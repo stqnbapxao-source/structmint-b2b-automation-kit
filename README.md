@@ -265,21 +265,22 @@ See [Apify's remote client setup](https://docs.apify.com/mcp#streamable-http-wit
 
 Import the [OAuth configuration for capped runs](./mcp/apify_oauth_capped_runs.json) or add `https://mcp.apify.com?tools=fetch-actor-details,call-actor` as a remote connection. `call-actor` can run any Actor your signed-in Apify account can access. Select the intended StructMint Actor and confirm its price with `fetch-actor-details`.
 
-For one product image, use these arguments for `call-actor`. The `input` limits the work to one file and `callOptions.maxTotalChargeUsd` sets the run budget. Review the target and budget before starting. [Apify's run options](https://docs.apify.com/mcp#available-tools).
+Use these `call-actor` arguments to convert one PNG. The `input` limits the work to one file and `callOptions.maxTotalChargeUsd` sets the run budget. Review the target and budget before starting. [Recorded WebP ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/sample-outputs/one-webp-mcp-sample.zip) · [Apify run options](https://docs.apify.com/mcp#available-tools).
 
 ```json
 {
   "actor": "structmint/bulk-file-media-downloader",
   "input": {
-    "urlsText": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png",
+    "urlsText": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/pdf-structured-tables-watch.png",
     "extractFromWebpages": false,
     "optimizeImages": true,
     "imageFormat": "webp",
-    "maxWidth": 1200,
-    "storeInKvs": true,
+    "maxWidth": 480,
     "createZipArchive": true,
+    "storeInKvs": true,
     "maxFiles": 1
   },
+  "waitSecs": 0,
   "callOptions": {
     "memory": 1024,
     "maxTotalChargeUsd": 0.01
@@ -287,7 +288,7 @@ For one product image, use these arguments for `call-actor`. The `input` limits 
 }
 ```
 
-Save the returned run ID and pass it as `runId` to `get-actor-run`. When the run is `SUCCEEDED`, open `output.archive` if present, or download `ARCHIVE.zip` from the completed run's key-value store in [Apify Console](https://console.apify.com/actors/runs). Keep signed download URLs private. If the launch response times out before returning an ID, check the Actor's recent runs by time and input before submitting the same request.
+Save the returned run ID and check its status with `get-actor-run`. When it is `SUCCEEDED`, call `get-key-value-store-record` with `{"runId":"YOUR_RUN_ID","recordKey":"OUTPUT"}`. Open `zipArchiveUrl` from the returned JSON. You can also download `ARCHIVE.zip` from **Storage → Key-value store** in the [same Apify run](https://console.apify.com/actors/runs). Keep signed download URLs private. If the launch response times out before returning an ID, check the Actor's recent runs by time and input before submitting the same request.
 
 #### Use a prepaid Apify token
 

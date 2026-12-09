@@ -134,12 +134,10 @@ test('the main StructMint skill launches the same capped sample and keeps its ru
   const skillExample = JSON.parse(sample.match(/```json\r?\n([\s\S]*?)```/)[1]);
   const guide = readme.split('#### Apify OAuth with a run budget\n')[1];
   const guideExample = JSON.parse(guide.match(/```json\r?\n([\s\S]*?)```/)[1]);
-  const { waitSecs, ...launch } = skillExample;
-
-  assert.equal(waitSecs, 0);
-  assert.deepEqual(launch, guideExample);
+  assert.equal(skillExample.waitSecs, 0);
+  assert.deepEqual(skillExample, guideExample);
   assert.match(sample, /get-actor-run/);
-  assert.match(sample, /output\.archive/);
+  assert.match(sample, /get-key-value-store-record[^\n]*\{"runId":"YOUR_RUN_ID","recordKey":"OUTPUT"\}[^\n]*zipArchiveUrl/);
 });
 
 test('the Audio skill caps the 12-second clip and explains how to retrieve captions', () => {

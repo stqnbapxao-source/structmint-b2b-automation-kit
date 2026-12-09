@@ -40,9 +40,10 @@ test('the public sample landing offers a capped WebP run via MCP', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const guide = readme.split('#### Apify OAuth with a run budget\n')[1];
   const example = JSON.parse(guide.match(/```json\r?\n([\s\S]*?)```/)[1]);
-  assert.equal(example.input.imageFormat, 'webp');
-  assert.equal(example.input.maxFiles, 1);
-  assert.equal(example.callOptions.maxTotalChargeUsd, 0.01);
+  assert.deepEqual(example, sample);
+  const readResult = /get-key-value-store-record[^\n]*\{"runId":"YOUR_RUN_ID","recordKey":"OUTPUT"\}[^\n]*zipArchiveUrl/;
+  assert.match(guide, readResult);
+  assert.match(landing, readResult);
 });
 
 test('the same WebP sample also has copyable StructMint arguments with a top-level cap', async () => {

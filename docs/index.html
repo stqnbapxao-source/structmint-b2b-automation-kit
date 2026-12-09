@@ -266,7 +266,7 @@
           <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-with-a-run-budget">Set up the Apify connection</a>
         </div>
         <p id="bulk-webp-mcp-status" role="status"></p>
-        <p>Keep the run ID and check it with <code>get-actor-run</code>. Open its archive link or download <code>ARCHIVE.zip</code> from the same successful run in Apify Console.</p>
+        <p>Keep the run ID and check it with <code>get-actor-run</code>. Once it is <code>SUCCEEDED</code>, call <code>get-key-value-store-record</code> with <code>{"runId":"YOUR_RUN_ID","recordKey":"OUTPUT"}</code> and open <code>zipArchiveUrl</code> from the returned JSON. You can also <a href="#own-run-files">download <code>ARCHIVE.zip</code> from the same run in Apify Console</a>. Keep signed links private. If the launch times out before you get a run ID, check your recent runs before starting again.</p>
 
         <h3>StructMint gateway or local stdio</h3>
         <p>Use the StructMint gateway or the current local stdio package. Call <code>structmint_bulk_media_download</code> with these arguments. The input uses one public PNG, a <strong>$0.01 Actor charge cap</strong>, and Apify storage for the WebP ZIP.</p>
