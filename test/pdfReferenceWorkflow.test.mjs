@@ -22,31 +22,58 @@ const completeSummary = {
 /**
  * Executes an embedded n8n Code node with plain JSON and named upstream results.
  * @param {string} name Workflow node name.
- * @param {object} input Current input data.
+ * @param {object|object[]} input Current input data or a batch of n8n items.
  * @param {Record<string, object>} upstream Earlier nodes' outputs.
- * @returns {object} The first returned JSON item.
+ * @returns {object[]} The returned JSON items.
  */
-function execute(name, input, upstream = {}) {
+function executeAll(name, input, upstream = {}) {
+  const incoming = (Array.isArray(input) ? input : [input]).map(json => ({ json }));
   const node = workflow.nodes.find(entry => entry.name === name);
   const result = runInNewContext(`(() => {${node.parameters.jsCode}})()`, {
-    $input: { first: () => ({ json: input }) },
+    $input: { first: () => incoming[0], all: () => incoming },
     $: name => ({ first: () => ({ json: upstream[name] }) }),
   });
-  return JSON.parse(JSON.stringify(result[0].json));
+  return JSON.parse(JSON.stringify(result.map(item => item.json)));
+}
+
+/**
+ * Runs a node expected to produce exactly one item.
+ * @param {string} name Workflow node name.
+ * @param {object|object[]} input Input data.
+ * @param {Record<string, object>} upstream Earlier node outputs.
+ * @returns {object} The single JSON item.
+ */
+function execute(name, input, upstream = {}) {
+  const results = executeAll(name, input, upstream);
+  assert.equal(results.length, 1);
+  return results[0];
 }
 
 /**
  * Evaluates the lookup using a wrapped HTTP Dataset response.
  * @param {object[]} documents Apify Dataset items.
- * @param {object} [config] Lookup settings.
+ * @param {object|object[]} config Lookup settings for one or more references.
  * @param {object} [summaryResponse] Existing run summary HTTP response.
- * @returns {object} Lookup status and data.
+ * @returns {object[]} Lookup statuses and data.
  */
-function lookup(documents, config = settings, summaryResponse = { statusCode: 200, body: JSON.stringify(completeSummary) }) {
+function lookupAll(documents, config, summaryResponse = { statusCode: 200, body: JSON.stringify(completeSummary) }) {
   const validated = execute('Validate Lookup', config);
   const verified = execute('Verify PDF Run', { data: run }, { 'Validate Lookup': validated });
   const verifiedSummary = execute('Verify PDF Summary', summaryResponse, { 'Verify PDF Run': verified });
-  return execute('Match PDF Reference', { body: documents }, { 'Verify PDF Summary': verifiedSummary });
+  return executeAll('Match PDF Reference', { body: documents }, { 'Verify PDF Summary': verifiedSummary });
+}
+
+/**
+ * Evaluates the manual one-reference setup.
+ * @param {object[]} documents Apify Dataset items.
+ * @param {object} [config] Lookup settings.
+ * @param {object} [summaryResponse] Existing run summary HTTP response.
+ * @returns {object} The reference's lookup result.
+ */
+function lookup(documents, config = settings, summaryResponse) {
+  const results = lookupAll(documents, config, summaryResponse);
+  assert.equal(results.length, 1);
+  return results[0];
 }
 
 test('the inactive manual template reads only the confirmed run and at most two Dataset items', () => {
@@ -83,6 +110,36 @@ test('a unique match preserves the text reference and verbatim value with source
   assert.equal(lookup([document], { ...settings, reference: '3' }).value, '2.00');
   const custom = { ...document, tables: [{ pageNumber: 2, records: [{ Referencia: '0004', Importe: '5,20' }] }] };
   assert.equal(lookup([custom], { ...settings, reference: '0004', referenceColumn: 'Referencia', valueColumn: 'Importe' }).value, '5,20');
+});
+
+test('checks every Sheet reference against one verified PDF and routes repeated inputs to review', () => {
+  const config = ['003', '3', '003', '009', '999'].map(reference => ({ ...settings, reference }));
+  const withAnotherPayment = {
+    ...document,
+    tables: [table, { pageNumber: 2, records: [{ Code: '009', Rate: '21.00' }] }],
+  };
+  const results = lookupAll([withAnotherPayment], config);
+  assert.deepEqual(results.map(result => [result.reference, result.status]), [
+    ['003', 'REVIEW_MATCH'], ['3', 'MATCHED'], ['009', 'MATCHED'], ['999', 'REVIEW_MATCH'],
+  ]);
+  assert.equal(results[0].reason, 'REPEATED_LOOKUP_REFERENCE');
+  assert.equal(results[0].inputCount, 2);
+  assert.equal(results[0].value, undefined);
+  assert.equal(results[1].value, '2.00');
+  assert.equal(results[2].value, '21.00');
+  assert.equal(results[2].page, 2);
+  assert.equal(results[3].count, 0);
+  for (const result of lookupAll([withAnotherPayment], config, { statusCode: 404 })) {
+    assert.equal(result.status, 'REVIEW_SOURCE');
+    assert.equal(result.reason, 'PDF_SUMMARY_UNAVAILABLE');
+  }
+});
+
+test('rejects mixed PDF runs, mixed schemas, and numeric references anywhere in the input', () => {
+  for (const override of [{ existingRunId: 'DifferentRunID' }, { referenceColumn: 'Another Column' }]) {
+    assert.throws(() => execute('Validate Lookup', [settings, { ...settings, ...override }]), /same existing PDF run ID and table headers/);
+  }
+  assert.throws(() => execute('Validate Lookup', [settings, { ...settings, reference: 3 }]), /text reference for every item/);
 });
 
 test('absent and duplicate matches are distinguished from incomplete, scanned or malformed sources', () => {
