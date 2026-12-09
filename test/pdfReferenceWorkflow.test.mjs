@@ -112,6 +112,36 @@ test('a unique match preserves the text reference and verbatim value with source
   assert.equal(lookup([custom], { ...settings, reference: '0004', referenceColumn: 'Referencia', valueColumn: 'Importe' }).value, '5,20');
 });
 
+test('routes an otherwise valid match from a different PDF to source review', () => {
+  const expectedPdfUrl = 'https://example.org/fees-edition-b.pdf';
+  assert.equal(lookup([document]).value, '19.00');
+  const config = { ...settings, expectedPdfUrl };
+  const mismatched = lookup([document], config);
+  assert.equal(mismatched.status, 'REVIEW_SOURCE');
+  assert.equal(mismatched.reason, 'PDF_SOURCE_URL_MISMATCH');
+  assert.equal(mismatched.value, undefined);
+  assert.equal(mismatched.runId, runId);
+
+  const intended = {
+    ...document,
+    sourceUrl: expectedPdfUrl,
+    tables: [{ ...table, records: [{ Code: '003', Rate: '21.00' }] }],
+  };
+  const matched = lookup([intended], config);
+  assert.deepEqual([matched.status, matched.reference, matched.value, matched.sourceUrl], [
+    'MATCHED', '003', '21.00', expectedPdfUrl,
+  ]);
+});
+
+test('requires one expected PDF URL throughout a Sheets batch when configured', () => {
+  const config = { ...settings, expectedPdfUrl: sourceUrl };
+  assert.throws(() => execute('Validate Lookup', [config, {
+    ...settings, reference: '009', expectedPdfUrl: 'https://example.org/other.pdf',
+  }]), /same expected PDF URL/);
+  assert.throws(() => execute('Validate Lookup', [config, { ...settings, reference: '009' }]), /same expected PDF URL/);
+  assert.throws(() => execute('Validate Lookup', { ...settings, expectedPdfUrl: 7 }), /expected PDF URL must be text/);
+});
+
 test('checks every Sheet reference against one verified PDF and routes repeated inputs to review', () => {
   const config = ['003', '3', '003', '009', '999'].map(reference => ({ ...settings, reference }));
   const withAnotherPayment = {
