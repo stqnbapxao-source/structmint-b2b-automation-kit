@@ -16,35 +16,38 @@ const actorIssues = Object.fromEntries([...html.matchAll(
 function mount(clipboard) {
   const status = { textContent: '' };
   const fallback = { hidden: true };
-  const continuation = { hidden: true, href: '', textContent: '' };
+  const destinations = { hidden: true };
+  const continuation = { href: '', setAttribute(name, value) { this[name] = value; } };
+  const discussionLink = { href: '', textContent: '', setAttribute(name, value) { this[name] = value; } };
   const output = {
     value: '',
     focus() { this.focused = true; },
     select() { this.selected = true; },
   };
   const discussions = Object.fromEntries(
-    [...html.matchAll(/<a href="(https:\/\/[^"]+)">([^<]+)<\/a>[^\n]*\n\s*<button[^>]+data-sample-request="([^"]+)"/g)]
-      .map(([, href, textContent, type]) => [type, { href, textContent }]),
+    [...html.matchAll(/<a href="(https:\/\/[^"]+)">([^<]+)<\/a>[^\n]*\n\s*<button[^>]+data-sample-request="([^"]+)" data-request-channel="([^"]+)"/g)]
+      .map(([, href, textContent, type, channel]) => [type, { href, textContent, channel }]),
   );
   const buttons = Object.fromEntries(Object.keys(discussions).map(id => [id, {
-    hidden: true, dataset: { sampleRequest: id },
+    hidden: true, dataset: { sampleRequest: id, requestChannel: discussions[id].channel },
     closest() { return { querySelector: selector => selector === 'a[data-apify-request]' ? actorIssues[id] : discussions[id] }; },
     addEventListener(_event, callback) { this.click = callback; },
   }]));
   const controls = {
     '#sample-request-status': status, '#sample-request-fallback': fallback, '#sample-request-text': output,
-    '#sample-request-continue': continuation,
+    '#sample-request-destinations': destinations, '#sample-request-continue': continuation,
+    '#sample-request-discussion': discussionLink,
   };
   setupSampleRequestChoices({
     querySelector: selector => controls[selector],
     querySelectorAll: () => Object.values(buttons),
   }, clipboard);
-  return { status, fallback, output, buttons, continuation };
+  return { status, fallback, output, buttons, destinations, continuation, discussionLink, discussions };
 }
 
 test('keeps each request template paired with the existing Actor issue', () => {
   const section = html.split('id="sample-request-choices"')[1].split('id="sample-request-status"')[0];
-  const links = [...section.matchAll(/\/issues\/(\d+)"[\s\S]*?data-sample-request="([^"]+)"/g)];
+  const links = [...section.matchAll(/\/issues\/(\d+)"[\s\S]*?data-sample-request="([^"]+)" data-request-channel="([^"]+)"/g)];
   assert.deepEqual(links.map(([, issue, product]) => [product, issue]), [
     ['bulk', '2'], ['dedupe', '4'], ['audio', '3'], ['pdf', '1'],
   ]);
@@ -60,13 +63,18 @@ test('keeps each request template paired with the existing Actor issue', () => {
 
 test('copies the selected request with a sample, batch size and expected result', async () => {
   const texts = [];
-  const { buttons, status, fallback, continuation } = mount({ writeText: async text => texts.push(text) });
-  assert.equal(continuation.hidden, true);
+  const { buttons, status, fallback, destinations, continuation, discussionLink, discussions } = mount({
+    writeText: async text => texts.push(text),
+  });
+  assert.equal(destinations.hidden, true);
   for (const key of ['bulk', 'dedupe', 'audio', 'pdf']) {
     assert.equal(buttons[key].hidden, false);
     await buttons[key].click();
-    assert.equal(continuation.hidden, false);
+    assert.equal(destinations.hidden, false);
     assert.equal(continuation.href, actorIssues[key].href);
+    assert.equal(discussionLink.href, discussions[key].href);
+    assert.equal(discussionLink.textContent, 'Open GitHub discussion');
+    assert.match(discussionLink['aria-label'], new RegExp(discussions[key].textContent));
   }
   assert.equal(new Set(texts).size, 4);
   for (const text of texts) {
@@ -83,7 +91,7 @@ test('copies the selected request with a sample, batch size and expected result'
 });
 
 test('selects the same request template when clipboard access fails', async () => {
-  const { buttons, status, fallback, output, continuation } = mount({
+  const { buttons, status, fallback, output, destinations, continuation, discussionLink, discussions } = mount({
     writeText: async () => { throw new Error('clipboard denied'); },
   });
   await buttons.audio.click();
@@ -92,13 +100,15 @@ test('selects the same request template when clipboard access fails', async () =
   assert.equal(output.selected, true);
   assert.match(output.value, /audio or RSS URL/);
   assert.match(status.textContent, /Template selected/);
-  assert.equal(continuation.hidden, false);
+  assert.equal(destinations.hidden, false);
   assert.equal(continuation.href, actorIssues.audio.href);
-  assert.match(continuation.textContent, /Podcast or audio transcription/);
+  assert.match(continuation['aria-label'], /Podcast or audio transcription/);
+  assert.equal(discussionLink.href, discussions.audio.href);
+  assert.equal(discussionLink.textContent, 'Open GitHub discussion');
 });
 
 test('routes a synthetic Sheets sync case to Apify and keeps the existing Hashnode discussion', async () => {
-  const { buttons, status, fallback, output, continuation } = mount({
+  const { buttons, status, fallback, output, destinations, continuation, discussionLink, discussions } = mount({
     writeText: async () => { throw new Error('clipboard denied'); },
   });
   assert.match(html, /href="#sheets-support-request"/);
@@ -110,8 +120,10 @@ test('routes a synthetic Sheets sync case to Apify and keeps the existing Hashno
   assert.match(output.value, /append or upsert, and whether you retried a run/);
   assert.match(output.value, /rows should insert or update/);
   assert.match(status.textContent, /one new Apify issue or one comment/);
-  assert.equal(continuation.hidden, false);
+  assert.equal(destinations.hidden, false);
   assert.equal(continuation.href, actorIssues.sheets.href);
   assert.match(html, /https:\/\/hashnode\.com\/posts\/fixing-unattended-apify-to-google-sheets-[^"/]+\/6b176f2a3bd91a85ecfbe1af/);
-  assert.match(continuation.textContent, /Google Sheets sync/);
+  assert.match(continuation['aria-label'], /Google Sheets sync/);
+  assert.equal(discussionLink.href, discussions.sheets.href);
+  assert.equal(discussionLink.textContent, 'Open Hashnode discussion');
 });

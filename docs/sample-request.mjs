@@ -36,7 +36,9 @@ export function setupSampleRequestChoices(section, clipboard = navigator.clipboa
   const status = section.querySelector('#sample-request-status');
   const fallback = section.querySelector('#sample-request-fallback');
   const output = section.querySelector('#sample-request-text');
+  const destinations = section.querySelector('#sample-request-destinations');
   const continuation = section.querySelector('#sample-request-continue');
+  const discussionLink = section.querySelector('#sample-request-discussion');
 
   for (const button of section.querySelectorAll('[data-sample-request]')) {
     const fields = requests[button.dataset.sampleRequest];
@@ -57,8 +59,13 @@ export function setupSampleRequestChoices(section, clipboard = navigator.clipboa
         status.textContent = 'Template selected. Copy it, then paste it into one new Apify issue or one comment in the linked discussion.';
       }
       continuation.href = actorIssues.href;
-      continuation.textContent = `Open Apify Issues for ${discussion.textContent.trim()}`;
-      continuation.hidden = false;
+      const product = discussion.textContent.trim();
+      const channel = button.dataset.requestChannel;
+      continuation.setAttribute('aria-label', `Open Apify Issues for ${product}`);
+      discussionLink.href = discussion.href;
+      discussionLink.textContent = `Open ${channel} discussion`;
+      discussionLink.setAttribute('aria-label', `Open ${channel} discussion for ${product}`);
+      destinations.hidden = false;
       if (!fallback.hidden) {
         output.focus();
         output.select();

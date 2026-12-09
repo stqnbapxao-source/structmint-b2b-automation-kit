@@ -71,6 +71,7 @@
     h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.18; margin: 0 0 14px; letter-spacing: -0.02em; }
     .lead { font-size: 17px; color: var(--muted); max-width: 760px; margin: 0 0 22px; }
     .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+    #sample-request-destinations[hidden] { display: none; }
     header nav + nav { margin-top: 12px; }
     .btn {
       display: inline-flex;
@@ -612,27 +613,27 @@
         <ul class="sample-outputs" aria-labelledby="request-a-sample">
           <li id="request-bulk-sample">
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/2">Product images</a> &middot; Send 5–10 public image URLs or a small catalog CSV.
-            <button type="button" class="btn" data-sample-request="bulk" aria-label="Copy product images request template" hidden>Copy request</button>
+            <button type="button" class="btn" data-sample-request="bulk" data-request-channel="GitHub" aria-label="Copy product images request template" hidden>Copy request</button>
             <a data-apify-request href="https://apify.com/structmint/bulk-file-media-downloader/issues" aria-label="Product images on Apify Issues">Apify Issues</a>
           </li>
           <li>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/4">CSV or Excel deduplication</a> &middot; Send sample rows and tell us which columns should match.
-            <button type="button" class="btn" data-sample-request="dedupe" aria-label="Copy CSV or Excel deduplication request template" hidden>Copy request</button>
+            <button type="button" class="btn" data-sample-request="dedupe" data-request-channel="GitHub" aria-label="Copy CSV or Excel deduplication request template" hidden>Copy request</button>
             <a data-apify-request href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/issues" aria-label="CSV or Excel deduplication on Apify Issues">Apify Issues</a>
           </li>
           <li>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/3">Podcast or audio transcription</a> &middot; Send a public audio or RSS link and tell us which output format you need.
-            <button type="button" class="btn" data-sample-request="audio" aria-label="Copy audio transcription request template" hidden>Copy request</button>
+            <button type="button" class="btn" data-sample-request="audio" data-request-channel="GitHub" aria-label="Copy audio transcription request template" hidden>Copy request</button>
             <a data-apify-request href="https://apify.com/structmint/audio-podcast-transcriber/issues" aria-label="Audio transcription on Apify Issues">Apify Issues</a>
           </li>
           <li>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/1">PDF tables</a> &middot; Send a public PDF and identify the table you need to extract or compare.
-            <button type="button" class="btn" data-sample-request="pdf" aria-label="Copy PDF tables request template" hidden>Copy request</button>
+            <button type="button" class="btn" data-sample-request="pdf" data-request-channel="GitHub" aria-label="Copy PDF tables request template" hidden>Copy request</button>
             <a data-apify-request href="https://apify.com/structmint/pdf-structured-tables-watch/issues" aria-label="PDF tables on Apify Issues">Apify Issues</a>
           </li>
           <li id="sheets-support-request">
             <a href="https://hashnode.com/posts/fixing-unattended-apify-to-google-sheets-failures-oauth-expiry-429-write-quotas-append-overwrites-and-mcp-auth/6b176f2a3bd91a85ecfbe1af">Google Sheets sync</a> &middot; For duplicate or missing rows, share two synthetic rows and the expected result. Leave out private spreadsheet links and keys.
-            <button type="button" class="btn" data-sample-request="sheets" aria-label="Copy Google Sheets support template" hidden>Copy request</button>
+            <button type="button" class="btn" data-sample-request="sheets" data-request-channel="Hashnode" aria-label="Copy Google Sheets support template" hidden>Copy request</button>
             <a data-apify-request href="https://apify.com/structmint/google-sheets-dataset-sync/issues" aria-label="Google Sheets sync on Apify Issues">Apify Issues</a>
           </li>
         </ul>
@@ -641,10 +642,13 @@
           <label for="sample-request-text">Request template</label>
           <textarea id="sample-request-text" rows="4" readonly></textarea>
         </div>
-        <a id="sample-request-continue" hidden>Open Actor Issues</a>
+        <div class="cta-row" id="sample-request-destinations" role="group" aria-label="Where to paste your request" hidden>
+          <a class="btn" id="sample-request-continue">Open Apify Issues</a>
+          <a class="btn" id="sample-request-discussion">Open existing discussion</a>
+        </div>
       </div>
       <script type="module">
-        import { setupSampleRequestChoices } from './sample-request.mjs?v=4';
+        import { setupSampleRequestChoices } from './sample-request.mjs?v=5';
         setupSampleRequestChoices(document.querySelector('#sample-request-choices'));
       </script>
       <h3 id="own-run-files">Download files from your run</h3>
