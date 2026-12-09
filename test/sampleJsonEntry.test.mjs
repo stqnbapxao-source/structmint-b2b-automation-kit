@@ -124,7 +124,10 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(mixed.maxTotalChargeUsd, 0.02);
   assert.match(html, /href="#bulk-mixed-sample"/);
   assert.match(html, /Maximum cost per run<\/strong> to <strong>\$0\.01<\/strong> for the Apify Store samples/);
-  assert.match(html, /Use <strong>\$0\.02<\/strong> for the PNG and PDF ZIP or the two-PDF comparisons/);
+  assert.match(html, /Use <strong>\$0\.02<\/strong> for the two-PDF comparisons or the ZIP sample that converts a PNG to WebP/);
+  const firstSampleLinks = html.split('id="apify-samples"')[1].split('<details', 1)[0];
+  assert.match(firstSampleLinks, /href="https:\/\/apify\.com\/structmint\/bulk-file-media-downloader\/examples\/bulk-download-url-list-to-single-zip">Download a PNG and PDF in one ZIP</);
+  assert.match(firstSampleLinks, /href="https:\/\/apify\.com\/structmint\/audio-podcast-transcriber\/examples\/voice-note-ogg-mp3-to-text-and-srt">Transcribe a 12-second voice note</);
   assert.equal(json['audio-sample-input'].byokProvider, 'none');
   assert.equal(json['audio-sample-input'].includeVtt, true);
   assert.equal(json['audio-sample-input'].includeRagChunks, false);
