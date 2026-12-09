@@ -2,13 +2,23 @@
 
 > Pay-per-event Apify Actors, Cloudflare Remote Streamable HTTP MCP gateway (zero-auth discovery), zero-dependency stdio CLI, Agent Skill (`SKILL.md`), Official Dify Marketplace plugin (`structmint/structmint_automation`), and MIT n8n/Make workflows.
 
+## Try a capped Apify sample
+
+Each sample starts with public fixture data and a $0.01 maximum Actor charge per run. Open the sample, review the input and run options, then start it in your Apify account. Preview an existing output first if you want to check its format.
+
+- [Merge two catalog rows into Excel](https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx): 512 MB. The sample returns one row, keeps SKU `00105` as text, and writes `OUTPUT.xlsx` to the run's key-value store. [Preview the workbook](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-example-output).
+- [Resize one product image to WebP](https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif): 1 GB. The sample writes one WebP in `ARCHIVE.zip`. [Preview the ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-store-example-output).
+- [Transcribe the 12-second clip](https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber): 2 GB. The sample uses built-in Whisper Base and returns text and captions. [Preview the captions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-example-output).
+
+Use [Apify OAuth with a run budget](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-with-a-run-budget) to set `callOptions.maxTotalChargeUsd` on `call-actor`. Save the run ID, then [read the existing result](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#recover-an-excel-workbook-or-captions-with-apify-mcp). For a batch of your own, [request a sample with public input](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#request-a-sample).
+
 ## Agent & MCP Quickstart
 
 - [Remote Streamable HTTP MCP Endpoint](https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp): Streamable HTTP MCP endpoint (`HTTP 200` on `initialize` and `tools/list` with zero auth; pass `Authorization: Bearer APIFY_TOKEN` for `tools/call`)
 - [MCP Server Card JSON](https://structmint-mcp.denkiz-aurora-web.workers.dev/.well-known/mcp/server-card.json): SEP-1649 machine-readable MCP server discovery metadata (`HTTP 200`)
 - [Hugging Face MCP Playground](https://huggingface.co/spaces/Structmint/b2b-automation-mcp-playground): Live zero-token browser MCP endpoint playground (`Static` Space)
-- [Gateway Health Check](https://structmint-mcp.denkiz-aurora-web.workers.dev/health): Live worker version (`1.2.0`) and 8-tool manifest check
-- [Official MCP Registry Entry](https://registry.modelcontextprotocol.io/v0/servers?search=structmint): Canonical `io.github.stqnbapxao-source/structmint-media-pdf-mcp` listing (`v1.2.0`)
+- [Gateway Health Check](https://structmint-mcp.denkiz-aurora-web.workers.dev/health): Current deployed version and tool count
+- [Official MCP Registry Entry](https://registry.modelcontextprotocol.io/v0/servers?search=structmint): Published versions for `io.github.stqnbapxao-source/structmint-media-pdf-mcp`
 - [StructMint Automation Kit Repository](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit): Zero-dependency `npx` stdio MCP, `SKILL.md` (`npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit`), and Claude Code `/plugin marketplace add` manifest
 - [skills.sh Skill Page](https://www.skills.sh/stqnbapxao-source/structmint-b2b-automation-kit/structmint-automation): Verified `structmint-automation` Agent Skill page
 - [ClawHub — structmint-automation](https://clawhub.ai/stqnbapxao-source/skills/structmint-automation): Security-clean public ClawHub skill covering all 8 StructMint Pay-Per-Event MCP tools
