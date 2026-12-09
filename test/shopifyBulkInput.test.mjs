@@ -697,7 +697,7 @@ test('checks a retained ZIP before confirming completion or preparing another ba
   elements.previousZip.files = [correct];
   elements.previousDataset.files = [exported, exported];
   await dispatch('#shopify-csv-form', 'submit');
-  assert.match(status.textContent, /one previous run Output JSON/);
+  assert.match(status.textContent, /cannot uniquely match/);
   assert.equal(output.value, '');
 
   elements.previousDataset.files = [exported];
@@ -711,5 +711,53 @@ test('checks a retained ZIP before confirming completion or preparing another ba
   ]) }];
   await dispatch('#shopify-csv-form', 'submit');
   assert.match(status.textContent, /contains no ZIP paths.*All fields/);
+  assert.equal(output.value, '');
+});
+
+
+test('checks multiple retained ZIPs in any selection order without including archived or missing URLs', async () => {
+  const { dispatch, elements, nodes } = setupShopifyForm();
+  const sample = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8').trimEnd();
+  const rows = JSON.parse(readFileSync(new URL('../docs/sample-outputs/catalog-webp-dataset.json', import.meta.url), 'utf8'));
+  const publicOutput = { name: 'catalog-export.json', text: async () => JSON.stringify(rows) };
+  const singleRow = rows.find(row => row.status === 'downloaded' && row.zipEntryPath === 'pdf-structured-tables-watch.webp');
+  assert.ok(singleRow);
+  const archived = 'https://example.test/other-vendor-image.webp';
+  const smallerOutput = { name: 'vendor-export.json', text: async () => JSON.stringify([{ ...singleRow, sourceUrl: archived }]) };
+  const absent = 'https://example.test/unavailable.png';
+  const failedRun = { name: 'missing.json', text: async () => JSON.stringify([{ sourceUrl: absent, status: 'failed', httpStatus: 404 }]) };
+  const remaining = 'https://example.test/remaining.png';
+  const fullZip = new Blob([readFileSync(new URL('../docs/sample-outputs/catalog-webp-preview.zip', import.meta.url))]);
+  const shortZip = new Blob([readFileSync(new URL('../docs/sample-outputs/one-webp-mcp-sample.zip', import.meta.url))]);
+  elements.pastedCsv.value = sample + '\n' + [['from-another-run', archived], ['missing', absent], ['remaining', remaining]]
+    .map(row => row.join(',')).join('\n');
+  elements.archiveMode.value = 'webp';
+  elements.eventCapUsd.value = '0.05';
+  elements.previousDataset.files = [publicOutput, failedRun, smallerOutput];
+  elements.previousZip = { files: [shortZip, fullZip] };
+  const status = nodes.get('#shopify-csv-status');
+  const output = nodes.get('#shopify-csv-json');
+  const mcp = nodes.get('#shopify-csv-mcp-json');
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /Skipped 3 unique images.*1 URL returned 404.*2 ZIPs list all 3 reported file paths/);
+  assert.equal(JSON.parse(output.value).urlsText, remaining);
+  assert.equal(JSON.parse(mcp.value).callOptions.maxTotalChargeUsd, 0.05);
+
+  elements.previousZip.files = [shortZip];
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /No selected ZIP lists every path in catalog-export\.json/);
+  assert.equal(output.value, '');
+  assert.equal(mcp.value, '');
+
+  elements.previousZip.files = [fullZip, shortZip, shortZip];
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /cannot uniquely match vendor-export\.json/);
+  assert.equal(output.value, '');
+  assert.equal(mcp.value, '');
+
+  elements.previousDataset.files = [publicOutput, failedRun];
+  elements.previousZip.files = [shortZip, fullZip];
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /Some selected ZIPs have no matching Output JSON/);
   assert.equal(output.value, '');
 });

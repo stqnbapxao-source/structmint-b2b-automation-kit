@@ -109,25 +109,50 @@ function indexArchiveExports(source, archiveMode = null) {
 }
 
 /**
- * Confirm the retained ZIP's listing contains the file paths promised by its export.
- * @param {unknown} dataset Parsed Output JSON for one run.
- * @param {Set<string>} zipPaths Local ZIP file listing.
- * @returns {number} Number of distinct reported files found.
- * @throws {Error} If the export has no ZIP paths or a file is absent from the selected ZIP.
+ * Match each successful Output export with one retained ZIP by its reported paths.
+ * @param {{name: string, rows: object[]}[]} archives Parsed run exports.
+ * @param {Set<string>[]} zipListings File paths from the selected ZIPs.
+ * @returns {number} Total matched paths across the archive and export pairs.
+ * @throws {Error} If a ZIP is missing, unused, or matches more than one possible pair.
  */
-function checkRetainedZip(dataset, zipPaths) {
-  const byUrl = indexArchiveDataset(dataset);
-  const expected = new Set();
-  for (const url of byUrl.keys()) {
-    const file = archiveFileForUrl(byUrl, url);
-    if (file) expected.add(file.zipEntryPath);
+function checkRetainedArchives(archives, zipListings) {
+  if (!archives.length) throw new Error('Select the previous run Output JSON for each retained ZIP.');
+  const usedListings = new Set();
+  let checked = 0;
+  for (const { name, rows } of archives) {
+    const byUrl = indexArchiveDataset(rows);
+    const expected = new Set();
+    for (const url of byUrl.keys()) {
+      const file = archiveFileForUrl(byUrl, url);
+      if (file) expected.add(file.zipEntryPath);
+    }
+    if (!expected.size) {
+      if (rows.length > 0 && rows.every(row => row.status === 'failed')) continue;
+      throw new Error(`${name} contains no ZIP paths. Export All fields from the run that produced the ZIP.`);
+    }
+
+    const paths = [...expected];
+    const containing = zipListings.filter(listing => paths.every(path => listing.has(path)));
+    const exactMatches = containing.filter(listing => listing.size === expected.size);
+    const matches = exactMatches.length ? exactMatches : containing;
+    if (!matches.length) {
+      if (archives.length === 1 && zipListings.length === 1) {
+        const missing = paths.filter(path => !zipListings[0].has(path)).length;
+        throw new Error(`The selected ZIP is missing ${missing.toLocaleString('en-US')} of ${expected.size.toLocaleString('en-US')} files listed in the Output JSON. Open the earlier run and select its ZIP before continuing.`);
+      }
+      throw new Error(`No selected ZIP lists every path in ${name}. Find the ZIP for that run before continuing.`);
+    }
+    if (matches.length !== 1 || usedListings.has(matches[0])) {
+      throw new Error(`The file listing cannot uniquely match ${name} to one ZIP. Check the run IDs and choose one distinct ZIP and Output JSON for each run.`);
+    }
+
+    usedListings.add(matches[0]);
+    checked += expected.size;
   }
-  if (!expected.size) throw new Error('This Output JSON contains no ZIP paths. Export All fields from the run that produced this ZIP.');
-  const missing = [...expected].filter(path => !zipPaths.has(path)).length;
-  if (missing) {
-    throw new Error(`The selected ZIP is missing ${missing.toLocaleString('en-US')} of ${expected.size.toLocaleString('en-US')} files listed in the Output JSON. Open the earlier run and select its ZIP before continuing.`);
+  if (usedListings.size !== zipListings.length) {
+    throw new Error('Some selected ZIPs have no matching Output JSON. Select the exports for those ZIPs or remove the extra ZIPs.');
   }
-  return expected.size;
+  return checked;
 }
 
 /**
@@ -456,6 +481,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
       let previousDataset = null;
       let costSample = null;
       let checkedZipPaths = 0;
+      let checkedZipCount = 0;
       if (isSample) {
         setSampleLoading(true);
         status.textContent = 'Loading the public sample CSV…';
@@ -465,15 +491,16 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
       } else {
         const previousFiles = form.elements.previousDataset.files;
         const sampleSummary = form.elements.storageSample.files[0];
-        const retainedZip = form.elements.previousZip?.files[0];
-        if (retainedZip && previousFiles.length !== 1) {
-          throw new Error('Choose the one previous run Output JSON that belongs to this ZIP.');
+        const retainedZips = Array.from(form.elements.previousZip?.files ?? []);
+        if (retainedZips.length > previousFiles.length) {
+          throw new Error('Select the previous run Output JSON for each retained ZIP.');
         }
         csv = await readSource();
         if (previousFiles.length) previousDataset = await readArchiveExports(previousFiles);
-        if (retainedZip) {
-          const zipPaths = await readZipEntryPaths(retainedZip);
-          checkedZipPaths = checkRetainedZip(previousDataset.archives[0].rows, zipPaths);
+        if (retainedZips.length) {
+          const zipListings = await Promise.all(retainedZips.map(readZipEntryPaths));
+          checkedZipPaths = checkRetainedArchives(previousDataset.archives, zipListings);
+          checkedZipCount = retainedZips.length;
         }
         if (sampleSummary) {
           try {
@@ -497,8 +524,9 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
       const missing = prepared.unavailable
         ? ` ${prepared.unavailable.toLocaleString('en-US')} ${prepared.unavailable === 1 ? 'URL returned' : 'URLs returned'} 404 or 410 in an earlier run. Review the links before choosing to retry them.`
         : '';
+      const archiveLabel = checkedZipCount === 1 ? 'ZIP lists' : `${checkedZipCount.toLocaleString('en-US')} ZIPs list`;
       const zipNote = checkedZipPaths
-        ? ` The selected ZIP lists all ${checkedZipPaths.toLocaleString('en-US')} reported file paths.`
+        ? ` The selected ${archiveLabel} all ${checkedZipPaths.toLocaleString('en-US')} reported file paths.`
         : '';
       if (!prepared.input) {
         status.textContent = (missing
