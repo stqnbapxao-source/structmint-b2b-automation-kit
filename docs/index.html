@@ -1077,6 +1077,9 @@
             <p>Try with the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/catalog-product-images.csv">sample Shopify CSV</a> and <a href="./sample-outputs/catalog-webp-dataset.json" download>sample dataset JSON</a> to see how they match the sample ZIP.</p>
             <label for="shopify-map-dataset">Bulk Media dataset JSON files</label>
             <input id="shopify-map-dataset" name="bulkDataset" type="file" accept=".json,application/json" multiple required>
+            <label for="shopify-map-archive">ZIP to check (optional)</label>
+            <input id="shopify-map-archive" name="retainedZip" type="file" accept=".zip,application/zip" aria-describedby="shopify-map-archive-note">
+            <p id="shopify-map-archive-note">To check the paths in one ZIP you've downloaded, select its corresponding Dataset JSON and the ZIP. The check reads the ZIP's file listing on your device.</p>
             <label for="shopify-map-minimum">Minimum width and height in pixels (optional)</label>
             <input id="shopify-map-minimum" name="minimumPixels" type="number" min="1" step="1" placeholder="600" aria-describedby="shopify-map-size-help">
             <p id="shopify-map-size-help">Reviews the exported images using the dimensions reported by Bulk Media. Files without both dimensions are marked Unknown.</p>
@@ -1089,7 +1092,7 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=20';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=21';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script" type="module">

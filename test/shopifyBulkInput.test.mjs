@@ -645,3 +645,24 @@ test('checks both recorded dimensions of the matched file, including deduplicate
   ]);
   assert.throws(() => buildShopifyArchiveMap(csv, rows, 'webp', '', 0), /positive whole number/);
 });
+
+test('optionally distinguishes ZIP listings from paths reported in Dataset JSON', () => {
+  const csv = 'Handle,Variant SKU,Image Src\ntee,00105,https://example.net/a.png\ntee,00105,https://example.net/b.png\ntee,00105,https://example.net/c.png';
+  const dataset = [
+    { sourceUrl: 'https://example.net/a.png', status: 'downloaded', zipEntryPath: 'a.webp' },
+    { sourceUrl: 'https://example.net/b.png', status: 'downloaded', zipEntryPath: 'b.webp' },
+  ];
+  const legacy = buildShopifyArchiveMap(csv, dataset);
+  assert.equal(legacy.zipReview, undefined);
+  assert.doesNotMatch(legacy.csv, /ZIP listing/);
+  const checked = buildShopifyArchiveMap(csv, dataset, null, '', null, new Set(['a.webp', 'different.webp']));
+  assert.equal(checked.matched, 2);
+  assert.equal(checked.unmatched, 1);
+  assert.deepEqual(checked.zipReview, { present: 1, missing: 1 });
+  const rows = readCsvRows(checked.csv);
+  assert.deepEqual(rows.slice(1).map(row => row.slice(-3)), [
+    ['a.webp', 'downloaded', 'Listed in ZIP'],
+    ['b.webp', 'downloaded', 'Path missing from ZIP'],
+    ['', 'not_in_dataset', 'No path reported'],
+  ]);
+});
