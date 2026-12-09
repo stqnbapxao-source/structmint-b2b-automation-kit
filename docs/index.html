@@ -1144,6 +1144,7 @@
                 <option value="deepgram">Deepgram</option>
               </select>
             </label>
+            <p id="audio-openai-retirement" class="estimate-notes" hidden>OpenAI will retire <code>whisper-1</code>, the Actor’s default OpenAI BYOK model, on February 26, 2027. For a recurring job that delivers SRT or VTT, try built-in Whisper Base and verify the captions before switching the schedule. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#switch-an-openai-byok-audio-job-to-built-in-whisper">See the switch checklist</a>.</p>
             <div class="cta-row"><button class="btn" type="submit">Prepare Audio JSON</button></div>
             <p id="audio-run-status" role="status"></p>
             <div id="audio-run-result" hidden>
@@ -1192,6 +1193,7 @@
         const audioCostError = document.querySelector('#audio-cost-error');
         const audioChargeRows = document.querySelectorAll('#audio-cost [data-event]');
         const audioRunProvider = document.querySelector('#audio-run-provider');
+        const audioOpenAiRetirement = document.querySelector('#audio-openai-retirement');
         const audioRunStatus = document.querySelector('#audio-run-status');
         const audioRunResult = document.querySelector('#audio-run-result');
         const audioRunOptions = document.querySelector('#audio-run-options');
@@ -1217,7 +1219,7 @@
          * @returns {{valid: boolean, fileCount: number, durationLimit: number, total: number}} Rendered estimate data.
          */
         function renderAudioCost() {
-          const { durations, engine, maxDurationMinutes, tier, memoryGb, includeRag, runInput, makeUrl, audioSource } = audioCostForm.elements;
+          const { durations, engine, maxDurationMinutes, tier, memoryGb, includeRag, runInput, makeUrl, audioSource, provider } = audioCostForm.elements;
           const feedMode = audioSource.value === 'feed';
           audioRunUrlsLabel.textContent = feedMode
             ? 'Public RSS or Atom feed URL'
@@ -1226,6 +1228,7 @@
             ? 'Enter durations for the newest episodes you want to process. The number of durations sets the episode limit for this run.'
             : 'For a feed, choose the podcast source and enter the episode durations. For a short built-in sample, use Try one 12-second audio sample in Apify.';
           audioRunProvider.hidden = engine.value !== 'byok';
+          audioOpenAiRetirement.hidden = engine.value !== 'byok' || provider.value !== 'openai';
           audioRunResult.hidden = true;
           audioRunStatus.textContent = '';
           runInput.value = '';

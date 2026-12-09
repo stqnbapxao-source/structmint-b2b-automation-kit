@@ -34,6 +34,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
   const runResult = {};
   const runOptions = {};
   const runProvider = {};
+  const openAiRetirement = {};
   const runUrlsLabel = {};
   const runSourceNotes = {};
   const runCopy = { addEventListener: () => {} };
@@ -41,6 +42,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     ['#audio-cost-form', form], ['#audio-cost-total', total], ['#audio-cost-error', error],
     ['#audio-run-status', runStatus], ['#audio-run-result', runResult], ['#audio-run-options', runOptions],
     ['#audio-run-provider', runProvider], ['#audio-run-copy', runCopy],
+    ['#audio-openai-retirement', openAiRetirement],
     ['#audio-make-copy', runCopy],
     ['#audio-run-urls-label', runUrlsLabel], ['#audio-run-source-notes', runSourceNotes],
   ]);
@@ -63,6 +65,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     makeUrl: form.elements.makeUrl.value,
     runHidden: runResult.hidden,
     providerHidden: runProvider.hidden,
+    openAiRetirementHidden: openAiRetirement.hidden,
     runStatus: runStatus.textContent,
     runOptions: runOptions.textContent,
     runUrlsLabel: runUrlsLabel.textContent,
@@ -75,6 +78,18 @@ test('matches the no-key clip and the D-04 4 GB RAG quote at each tier', () => {
   for (const [tier, total] of [['free', '$0.34020'], ['bronze', '$0.33920'], ['silver', '$0.30870'], ['gold', '$0.27820']]) {
     assert.equal(estimate({ durations: '59:07', tier, memoryGb: '4', includeRag: true }).total, total);
   }
+});
+
+test('shows the OpenAI retirement note only for OpenAI BYOK without changing the quote', () => {
+  const options = { durations: '0:12', urls: 'https://example.test/episode.mp3' };
+  for (const provider of ['groq', 'openai', 'deepgram']) {
+    const result = estimate({ ...options, engine: 'byok', provider });
+    assert.equal(result.openAiRetirementHidden, provider !== 'openai');
+    assert.equal(result.total, '$0.00260');
+    assert.equal(result.input.byokProvider, provider);
+  }
+  assert.equal(estimate({ ...options, provider: 'openai' }).openAiRetirementHidden, true);
+  assert.match(page, /id="audio-openai-retirement"[^>]+hidden>.*February 26, 2027/);
 });
 
 test('rounds each file separately and prices BYOK, high accuracy, and opt-in packs', () => {
