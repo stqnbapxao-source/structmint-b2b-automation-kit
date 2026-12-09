@@ -1,5 +1,6 @@
 import { readCsvRows, serializeCommaRows } from './csv-rows.mjs?v=3';
 
+const DATASET_START_MICROS = 50;
 const MAX_INPUT_ROWS = 50_000;
 const MAX_INPUT_BYTES = 9 * 1024 * 1024;
 const MAX_MATCH_COLUMNS = 20;
@@ -151,6 +152,23 @@ export function catalogWorkbookJson(catalog, selection, priority = 'most-complet
 }
 
 /**
+ * Estimate Actor event charges and Dataset coverage at the selected tier.
+ * @param {number} rows Expected Dataset rows.
+ * @param {number} rowRateMicros Microdollars charged for each output row.
+ * @param {number} [capUsd=NaN] Optional run cap in dollars, in whole cents.
+ * @returns {{chargeMicros: number, minCapCents: number, covered: number}} Charge, cap rounded up to cents, and rows that fit.
+ */
+export function estimateCatalogDataset(rows, rowRateMicros, capUsd = NaN) {
+  const chargeMicros = DATASET_START_MICROS + rows * rowRateMicros;
+  const availableMicros = Math.max(0, Math.round(capUsd * 100) * 10000 - DATASET_START_MICROS);
+  return {
+    chargeMicros,
+    minCapCents: Math.ceil(chargeMicros / 10000),
+    covered: Math.min(rows, Math.floor(availableMicros / rowRateMicros)),
+  };
+}
+
+/**
  * Build a credential-free asynchronous Make launch URL with the customer's chosen cap.
  * @param {number} capUsd Maximum charge in USD, as a whole number of cents.
  * @returns {string} Launch endpoint, or an empty string for invalid or absent caps.
@@ -191,6 +209,9 @@ export function mountCatalogCsvInput(page) {
   const estimateRows = page.querySelector('#dedupe-cost-form input[name="rows"]');
   const estimateCap = page.querySelector('#dedupe-cost-form input[name="capUsd"]');
   const capNote = page.querySelector('#catalog-csv-cap-note');
+  const quoteTier = page.querySelector('#catalog-csv-tier');
+  const quoteNote = page.querySelector('#catalog-csv-quote');
+  const useQuote = page.querySelector('#catalog-csv-use-quote');
   const makeOptions = page.querySelector('#catalog-csv-make');
   const makeUrl = page.querySelector('#catalog-csv-make-url');
   const makeCopy = page.querySelector('#catalog-csv-make-copy');
@@ -202,10 +223,12 @@ export function mountCatalogCsvInput(page) {
   if (!form || !fields || !keys || !priority || !sourceOrder || !json || !actions || !status || !copy || !sample
     || !difyCopy || !difyFallback || !difyCsv || !difyKeysPanel || !difyKeys || !difyKeysCopy
     || !difyKeysStatus || !difyMatchNote || !estimateRows || !estimateCap || !capNote
+    || !quoteTier || !quoteNote || !useQuote
     || !makeOptions || !makeUrl || !makeCopy || !makeStatus
     || !mcpOptions || !mcpJson || !mcpCopy || !mcpStatus) return;
 
   let catalog;
+  let matchedRows = 0;
   let revision = 0;
 
   /** Show the current cap and refresh the launch arguments for each client. @returns {void} */
@@ -224,7 +247,17 @@ export function mountCatalogCsvInput(page) {
     mcpStatus.textContent = '';
     capNote.textContent = makeUrl.value
       ? `In Apify Run options, set Maximum cost per run to $${cap.toFixed(2)}. Make and Apify MCP both use this limit.`
-      : 'Set a maximum cost per run above to prepare the Make URL or MCP arguments. For the supplier sample, use $0.01.';
+      : 'Choose the estimated cap below or enter your own limit in the cost table.';
+    const quote = estimateCatalogDataset(matchedRows, Number(quoteTier.value), cap);
+    const formattedCap = (quote.minCapCents / 100).toFixed(2);
+    const fullRows = matchedRows.toLocaleString('en-US');
+    const covered = quote.covered.toLocaleString('en-US');
+    useQuote.value = formattedCap;
+    useQuote.disabled = !json.value || Math.round(cap * 100) === quote.minCapCents;
+    useQuote.textContent = `Use $${formattedCap} cap`;
+    quoteNote.textContent = !json.value ? '' : makeUrl.value
+      ? `Estimated Dataset: ${covered} of ${fullRows} rows within the current cap.`
+      : `Estimated cap for all ${fullRows} Dataset rows: $${formattedCap}.`;
   }
 
   /** Clear the last preview when the source changes. @returns {void} */
@@ -337,6 +370,7 @@ export function mountCatalogCsvInput(page) {
     try {
       json.value = catalogWorkbookJson(catalog, selection, priority.value);
       const { outputRows, partialKeyRows, blankKeyRows, scientificKeyRows } = previewCatalogMatches(catalog, selection);
+      matchedRows = outputRows;
       updateEstimate(outputRows);
       actions.hidden = false;
       updateRunCap();
@@ -371,6 +405,12 @@ export function mountCatalogCsvInput(page) {
 
   keys.addEventListener('change', updateMatchingPreview);
   priority.addEventListener('change', updateMatchingPreview);
+  quoteTier.addEventListener('change', updateRunCap);
+  useQuote.addEventListener('click', () => {
+    if (useQuote.disabled) return;
+    estimateCap.value = useQuote.value;
+    estimateCap.dispatchEvent(new Event('input', { bubbles: true }));
+  });
 
   sample.addEventListener('click', () => {
     clearPreview();

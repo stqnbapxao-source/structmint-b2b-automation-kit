@@ -130,6 +130,8 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
     createElement: control,
   };
   mountCatalogCsvInput(page);
+  const pricingTier = controls.get('#catalog-csv-tier');
+  pricingTier.value = '300';
   const priority = controls.get('#catalog-csv-priority');
   priority.value = 'most-complete';
   const copy = controls.get('#catalog-csv-dify-copy');
@@ -260,7 +262,34 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
   assert.equal(controls.get('#catalog-csv-dify-keys-panel').hidden, true);
   assert.match(controls.get('#catalog-csv-dify-match').textContent, /cannot accept/);
   assert.deepEqual(JSON.parse(controls.get('#catalog-csv-json').value).dedupeKeys, ['supplier,code']);
+
+  const quote = controls.get('#catalog-csv-quote');
+  const useQuote = controls.get('#catalog-csv-use-quote');
+  cap.valueAsNumber = 0.35;
+  cap.listeners.input();
+  form.elements.csvText.value = 'sku,Title\n' + Array.from({ length: 7200 }, (_, index) => `SKU${index},Product`).join('\n');
+  form.elements.csvText.listeners.input();
+  await form.listeners.submit(submit);
+  keys.querySelectorAll = () => [{ value: 'sku' }];
+  keys.listeners.change();
+  assert.match(quote.textContent, /1,166 of 7,200 rows within the current cap/);
+  assert.equal(makeUrl.value, catalogLaunchUrl(0.35));
+  pricingTier.value = '250';
+  pricingTier.listeners.change();
+  assert.match(quote.textContent, /1,399 of 7,200 rows within the current cap/);
+  assert.equal(makeUrl.value, catalogLaunchUrl(0.35));
+  assert.equal(useQuote.value, '1.81');
+  cap.dispatchEvent = () => {
+    cap.valueAsNumber = Number(cap.value);
+    cap.listeners.input();
+  };
+  useQuote.listeners.click();
+  assert.equal(makeUrl.value, catalogLaunchUrl(1.81));
+  assert.equal(JSON.parse(mcpJson.value).callOptions.maxTotalChargeUsd, 1.81);
+  assert.match(quote.textContent, /7,200 of 7,200/);
+  assert.equal(useQuote.disabled, true);
 });
+
 
 test('reports malformed and ambiguous CSV before an Actor input can be copied', () => {
   assert.throws(() => inspectCatalogCsv('sku,title'), /at least one data row/);

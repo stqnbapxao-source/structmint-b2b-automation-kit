@@ -923,6 +923,18 @@
             <textarea id="catalog-csv-json" rows="7" readonly spellcheck="false"></textarea>
             <p class="estimate-notes">Open the Actor's <strong>JSON</strong> tab and replace the entire input with the copied JSON.</p>
             <p id="catalog-csv-cap-note" class="estimate-notes"></p>
+            <div class="estimate-fields">
+              <label for="catalog-csv-tier">Apify plan
+                <select id="catalog-csv-tier">
+                  <option value="300">Free or Starter</option>
+                  <option value="250">Scale</option>
+                  <option value="200">Business</option>
+                </select>
+              </label>
+            </div>
+            <p id="catalog-csv-quote" class="estimate-notes" role="status"></p>
+            <button class="btn" id="catalog-csv-use-quote" type="button" disabled>Use estimated cap</button>
+            <p class="estimate-notes">A lower cap can leave the Dataset incomplete. If you only need Excel, check for <code>OUTPUT.xlsx</code> in the existing run before trying again.</p>
             <div class="cta-row">
               <button class="btn" id="catalog-csv-copy" type="button">Copy workbook JSON</button>
               <a class="btn primary" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV" target="_blank" rel="noopener">Open Dataset Merger input</a>
@@ -949,12 +961,12 @@
           </div>
         </div>
       </div>
-      <script id="dedupe-cost-script">
+      <script type="module" id="dedupe-cost-script">
+        import { estimateCatalogDataset, mountCatalogCsvInput } from './catalog-csv-input.mjs?v=12';
         const dedupeCostForm = document.querySelector('#dedupe-cost-form');
         const dedupeCostError = document.querySelector('#dedupe-cost-error');
         const dedupeCapError = document.querySelector('#dedupe-cap-error');
         const dedupeCostCells = document.querySelectorAll('#dedupe-cost [data-row-rate-micros]');
-        const dedupeStartMicros = 50;
 
         /**
          * Updates each tier's charge and how many expected Dataset rows fit within the cap.
@@ -963,23 +975,20 @@
         function renderDedupeCost() {
           const { rows: expectedRows, capUsd } = dedupeCostForm.elements;
           const rows = expectedRows.valueAsNumber;
-          const capMicros = Math.round(capUsd.valueAsNumber * 100) * 10000;
+          const cap = capUsd.valueAsNumber;
           const validRows = expectedRows.validity.valid && Number.isSafeInteger(rows);
-          const validCap = capUsd.validity.valid && Number.isSafeInteger(capMicros);
+          const validCap = capUsd.validity.valid && Number.isSafeInteger(Math.round(cap * 100) * 10000);
           dedupeCostError.hidden = validRows;
           dedupeCapError.hidden = !capUsd.validity.badInput && (capUsd.value === '' || validCap);
           for (const cell of dedupeCostCells) {
             const rateMicros = Number(cell.dataset.rowRateMicros);
-            const chargeMicros = dedupeStartMicros + rows * rateMicros;
-            const minCapCents = Math.ceil(chargeMicros / 10000);
+            const { chargeMicros, minCapCents, covered } = estimateCatalogDataset(rows, rateMicros, cap);
             cell.querySelector('[data-dedupe-charge]').textContent = validRows
               ? '$' + (chargeMicros / 1_000_000).toFixed(5)
               : '—';
             cell.querySelector('[data-dedupe-min-cap]').textContent = validRows
               ? '$' + (minCapCents / 100).toFixed(2)
               : '—';
-            const remainingMicros = Math.max(0, capMicros - dedupeStartMicros);
-            const covered = Math.min(rows, Math.floor(remainingMicros / rateMicros));
             cell.nextElementSibling.textContent = validRows && validCap
               ? covered.toLocaleString('en-US') + ' of ' + rows.toLocaleString('en-US')
               : '—';
@@ -990,9 +999,6 @@
         dedupeCostForm.addEventListener('submit', (event) => event.preventDefault());
         dedupeCostForm.hidden = false;
         renderDedupeCost();
-      </script>
-      <script type="module">
-        import { mountCatalogCsvInput } from './catalog-csv-input.mjs?v=11';
         mountCatalogCsvInput(document);
       </script>
     </section>

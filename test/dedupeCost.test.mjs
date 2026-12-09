@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { estimateCatalogDataset } from '../docs/catalog-csv-input.mjs';
 
 const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
-const script = html.match(/<script id="dedupe-cost-script">([\s\S]*?)<\/script>/)[1];
+const script = html.match(/<script type="module" id="dedupe-cost-script">([\s\S]*?)<\/script>/)[1]
+  .replace(/^\s*import .*;/m, '');
 const cells = [...html.matchAll(/data-row-rate-micros="(\d+)"><span data-dedupe-charge>([^<]+)<\/span><br><small>Min\. cap <span data-dedupe-min-cap>([^<]+)/g)];
 
 test('the Dedupe estimator displays the full charge, minimum cap, and rows that fit', () => {
@@ -31,6 +33,8 @@ test('the Dedupe estimator displays the full charge, minimum cap, and rows that 
   const error = { hidden: true };
   const capError = { hidden: true };
   runInNewContext(script, {
+    estimateCatalogDataset,
+    mountCatalogCsvInput() {},
     document: {
       querySelector: selector => ({
         '#dedupe-cost-form': form,
