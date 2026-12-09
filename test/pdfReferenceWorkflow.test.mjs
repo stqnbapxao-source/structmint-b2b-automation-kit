@@ -176,6 +176,44 @@ test('requires one expected PDF URL throughout a Sheets batch when configured', 
   assert.throws(() => execute('Validate Lookup', { ...settings, expectedPdfUrl: 7 }), /expected PDF URL must be text/);
 });
 
+test('checks the PDF edition when a publisher reuses the same URL', () => {
+  const before = { ...document, contentSha256: 'a'.repeat(64) };
+  const after = {
+    ...document,
+    contentSha256: 'b'.repeat(64),
+    tables: [{ ...table, records: [{ Code: '003', Rate: '21.00' }] }],
+  };
+  const config = { ...settings, expectedPdfUrl: sourceUrl, expectedPdfSha256: 'B'.repeat(64), reportKey: 'monthly-fees' };
+  assert.equal(lookup([before], { ...config, expectedPdfSha256: '' }).value, '19.00');
+  for (const source of [before, document, { ...document, contentSha256: 'unverified' }]) {
+    const review = lookup([source], config);
+    assert.equal(review.status, 'REVIEW_SOURCE');
+    assert.equal(review.reason, 'PDF_CONTENT_SHA256_MISMATCH');
+    assert.equal(review.upsertKey, undefined);
+    assert.equal(review.value, undefined);
+    assert.equal(review.runId, runId);
+  }
+  const match = lookup([after], config);
+  assert.equal(match.status, 'MATCHED');
+  assert.equal(match.value, '21.00');
+  assert.equal(match.upsertKey, '["monthly-fees","","003"]');
+  assert.equal(match.contentSha256, after.contentSha256);
+});
+
+test('accepts one valid optional SHA-256 across the entire lookup batch', () => {
+  const digest = 'a'.repeat(64);
+  const config = { ...settings, expectedPdfSha256: digest };
+  for (const expectedPdfSha256 of [123, 'x'.repeat(64), digest.slice(1)]) {
+    assert.throws(() => execute('Validate Lookup', { ...settings, expectedPdfSha256 }), /64 hexadecimal characters/);
+  }
+  for (const expectedPdfSha256 of [undefined, 'b'.repeat(64)]) {
+    assert.throws(() => execute('Validate Lookup', [config, { ...settings, reference: '3', expectedPdfSha256 }]), /same expected PDF SHA-256/);
+  }
+  assert.equal(execute('Validate Lookup', [
+    config, { ...settings, reference: '3', expectedPdfSha256: digest.toUpperCase() },
+  ]).expectedPdfSha256, digest);
+});
+
 test('checks every Sheet reference against one verified PDF and routes repeated inputs to review', () => {
   const config = ['003', '3', '003', '009', '999'].map(reference => ({ ...settings, reference }));
   const withAnotherPayment = {
