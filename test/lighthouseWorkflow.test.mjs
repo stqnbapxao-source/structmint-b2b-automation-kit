@@ -67,8 +67,18 @@ test('retains the existing receipt and rejects another Actor before reading the 
   }, upstream), /StructMint Lighthouse/);
   const pending = execute('Check Apify Run Status', { data: { id: runId, actId: actor, status: 'RUNNING' } }, upstream);
   assert.equal(pending[0].json.shouldPoll, true);
-  const timedOut = execute('Check Apify Run Status', { data: { id: runId, actId: actor, status: 'TIMED-OUT' } }, upstream);
+  const timedOut = execute('Check Apify Run Status', { data: {
+    id: runId, actId: actor, status: 'TIMED-OUT',
+    chargedEventCounts: { 'apify-actor-start': 4, 'url-strategy-audited': 8 },
+  } }, upstream);
   assert.equal(timedOut[0].json.apifyStatus, 'TIMED-OUT');
+  assert.deepEqual(timedOut[0].json.chargeEvents, { actorStarts: 4, completedAudits: 8 });
+
+  const completed = execute('Check Apify Run Status', { data: {
+    id: runId, actId: actor, status: 'SUCCEEDED',
+    chargedEventCounts: { 'apify-actor-start': '2', 'url-strategy-audited': 0 },
+  } }, upstream);
+  assert.deepEqual(completed[0].json.chargeEvents, { actorStarts: null, completedAudits: 0 });
 });
 
 test('withholds incomplete audits from Sheets and keeps the verified CSV address', () => {
@@ -92,12 +102,15 @@ test('withholds incomplete audits from Sheets and keeps the verified CSV address
     assert.equal(result.json.csvRecordUrl, verified.json.csvRecordUrl);
     assert.equal(execute('Prepare Lighthouse Rows', result.json)[0].json.status, 'unverified');
   }
-  upstream['Check Apify Run Status'].apifyStatus = 'TIMED-OUT';
+  upstream['Check Apify Run Status'] = {
+    apifyStatus: 'TIMED-OUT', chargeEvents: { actorStarts: 4, completedAudits: 8 },
+  };
   upstream['Read Lighthouse OUTPUT'] = { statusCode: 404 };
   const [timedOut] = execute('Read CWV Result', { statusCode: 200, body: [row] }, upstream);
   assert.equal(timedOut.json.apifyStatus, 'TIMED-OUT');
   assert.equal(timedOut.json.outputHttpStatus, 404);
   assert.equal(timedOut.json.observedRows, 1);
+  assert.deepEqual(timedOut.json.chargeEvents, { actorStarts: 4, completedAudits: 8 });
   assert.deepEqual(timedOut.json.auditRows, [row]);
   assert.equal(timedOut.json.canDeliver, false);
   assert.equal(execute('Prepare Lighthouse Rows', timedOut.json)[0].json.status, 'unverified');

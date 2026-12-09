@@ -1593,7 +1593,7 @@
           <div>
             <h3>AI Image Upscaler 2x / 4x Batch (Real-ESRGAN ONNX)</h3>
             <p>Upscale low-res product photos, thumbnails, and transparent PNG assets 2&times; or 4&times; using pre-baked Qualcomm Real-ESRGAN ONNX with overlapping tile blending and RGBA alpha preservation.</p>
-            <div class="metric"><strong>Verified Cloud run:</strong> 512&rarr;1024 upscale in 7.2s with signed public URLs and <code>ARCHIVE.zip</code>. <strong>Cost guide:</strong> $0.008/image (60% cheaper than $0.02/image upscalers); $0 on failed URLs.</div>
+            <div class="metric"><strong>Verified Cloud run:</strong> 512&rarr;1024 upscale in 7.2s with signed public URLs and <code>ARCHIVE.zip</code>. <strong>Cost guide:</strong> $0.008 per completed image on Free, plus the Actor-start event.</div>
           </div>
           <div class="card-links">
             <a href="https://apify.com/structmint/ai-image-upscaler-2x-4x-batch">Run on Apify &rarr;</a>
@@ -1604,8 +1604,8 @@
         <article class="card">
           <div>
             <h3>PageSpeed &amp; Lighthouse Core Web Vitals Auditor</h3>
-            <p>Audit full sitemaps, URL lists, or Apify Datasets using local Google Lighthouse 12 + optional PSI v5 CrUX field data, bot-interstitial gating ($0 on Cloudflare blocks), and Watch Mode regression alerts.</p>
-            <div class="metric"><strong>Verified Cloud runs:</strong> Mobile &amp; Desktop audits + <code>OUTPUT.csv</code> with full LCP/CLS/TBT/INP &amp; <a href="https://huggingface.co/datasets/Structmint/ai-devtools-core-web-vitals-2026">12-site 2026 CWV benchmark</a>. <strong>Cost guide:</strong> $0.0035/URL-strategy (cheaper than $0.004&ndash;$0.15 batch auditors; $0 on timeouts).</div>
+            <p>Audit full sitemaps, URL lists, or Apify Datasets using local Google Lighthouse 12 + optional PSI v5 CrUX field data, bot-interstitial detection, and Watch Mode regression alerts.</p>
+            <div class="metric"><strong>Verified Cloud runs:</strong> Mobile &amp; Desktop audits + <code>OUTPUT.csv</code> with full LCP/CLS/TBT/INP &amp; <a href="https://huggingface.co/datasets/Structmint/ai-devtools-core-web-vitals-2026">12-site 2026 CWV benchmark</a>. <strong>Cost guide:</strong> $0.0035 per completed URL and device strategy on Free, plus $0.00005 per started GB at launch. A timed-out run can still have completed audit events.</div>
           </div>
           <div class="card-links">
             <a href="https://apify.com/structmint/pagespeed-lighthouse-cwv-auditor">Run on Apify &rarr;</a>

@@ -114,7 +114,7 @@ npx -y github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0 --list
 | `structmint/ai-image-upscaler-2x-4x-batch` | `structmint_ai_image_upscaler_2x_4x` | 2x/4x Real-ESRGAN ONNX batch super-resolution preserving RGBA alpha | `$0.25` |
 | `structmint/dataset-lead-dedupe-normalizer` | `structmint_dedupe_merge_dataset` | Merge and Jaro-Winkler deduplicate large CSV/JSON/Apify datasets to `OUTPUT.csv` + native `.xlsx` | `$0.25` |
 | `structmint/google-sheets-dataset-sync` | `structmint_sync_google_sheets` | Export, upsert, or import Apify Datasets with Google Sheets via Service Account RS256 OAuth2 or Apps Script | `$0.15` |
-| `structmint/pagespeed-lighthouse-cwv-auditor` | `structmint_pagespeed_lighthouse_cwv_auditor` | Bulk PageSpeed Insights / Core Web Vitals audits across URL lists or sitemaps (`$0` timeout billing) | `$0.25` |
+| `structmint/pagespeed-lighthouse-cwv-auditor` | `structmint_pagespeed_lighthouse_cwv_auditor` | Bulk PageSpeed Insights / Core Web Vitals audits across URL lists or sitemaps. Check the same run for start and completed audit events after a timeout | `$0.25` |
 
 ## Safety & Cost Rules
 
