@@ -17,6 +17,18 @@ test('opens the three supplier catalog tools from the Shopify landing page', () 
   assert.ok(html.indexOf(catalogNav) < html.indexOf('HF MCP Playground'));
 });
 
+test('the public sample landing offers a capped WebP run via MCP', () => {
+  const landing = html.match(/id="apify-samples"[^>]*>([\s\S]*?)<details class="sample-json">/)?.[1];
+  const link = landing?.match(/href="([^"]+)">Try one WebP via MCP \(\$0\.01 cap\)<\/a>/)?.[1];
+  assert.equal(link, 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-with-a-run-budget');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const guide = readme.split('#### Apify OAuth with a run budget\n')[1];
+  const example = JSON.parse(guide.match(/```json\r?\n([\s\S]*?)```/)[1]);
+  assert.equal(example.input.imageFormat, 'webp');
+  assert.equal(example.input.maxFiles, 1);
+  assert.equal(example.callOptions.maxTotalChargeUsd, 0.01);
+});
+
 test('each valid sample input points to its Actor form and retains the intended sample options', () => {
   const inputs = [...section.matchAll(/<textarea id="([^"]+)" rows="\d+" readonly>([\s\S]+?)<\/textarea>/g)];
   const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));
