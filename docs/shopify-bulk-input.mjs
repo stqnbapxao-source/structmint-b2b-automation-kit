@@ -1,4 +1,4 @@
-import { bulkMediaPrices } from './bulk-media-prices.mjs';
+import { bulkMediaPrices, projectBulkMediaSample } from './bulk-media-prices.mjs?v=2';
 import { readCsvRows } from './csv-rows.mjs';
 
 const PRODUCT_IMAGE_HEADERS = new Set(['product image url', 'image src']);
@@ -273,23 +273,51 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageCo
 }
 
 /**
- * Compare the chosen cap with the cost of all planned file events and one storage block.
+ * Compare the cap with file events and projected storage, using one block without a sample.
  * @param {number} files Planned successful file downloads.
  * @param {boolean} webp Whether each selected file is expected to be converted to WebP.
  * @param {number} capUsd Chosen event cap in USD.
- * @returns {{minimumUsd: string, warning: string, smallerBatch: number}} Estimated charge, warning and suggested file count.
+ * @param {object|null} sample Representative successful ZIP run summary when supplied.
+ * @returns {{minimumUsd: string, warning: string, smallerBatch: number, storedMiB: number|null, storageLabel: string}} Estimated charge, matching storage and suggested file count.
+ * @throws {Error} If the sample is not from a matching ZIP run.
  */
-function estimateShopifyBudget(files, webp, capUsd) {
+function estimateShopifyBudget(files, webp, capUsd, sample) {
   const { start, download, optimize, store } = bulkMediaPrices.free;
   const perFile = download + (webp ? optimize : 0);
   const capUnits = Math.round(capUsd * 1_000_000);
-  const minimum = start + files * perFile + store;
+  if (sample !== null && (typeof sample?.zipArchiveKey !== 'string' || !sample.zipArchiveKey ||
+      !Number.isSafeInteger(sample.zipArchiveBytes) || sample.zipArchiveBytes <= 0 ||
+      !(sample.billing?.totalStoredBytes > 0) || sample.billing.totalCloudBytes !== 0 ||
+      sample.optimizedImagesCount !== (webp ? sample.downloadedCount : 0))) {
+    throw new Error('Choose an OUTPUT summary from a ZIP run with the same image format and Apify storage only.');
+  }
+
+  /** Estimate Apify storage for this number of completed files. @param {number} count Planned files. @returns {number} Projected MiB. */
+  function storageFor(count) {
+    return sample === null ? (count > 0 ? 10 : 0) : projectBulkMediaSample(sample, count).storedMiB;
+  }
+
+  const estimatedStorage = storageFor(files);
+  const storedMiB = sample === null ? null : estimatedStorage;
+  const storageBlocks = Math.ceil(estimatedStorage / 10);
+  const storageLabel = `${storageBlocks} storage ${storageBlocks === 1 ? 'block' : 'blocks'}`;
+  const minimum = start + files * perFile + storageBlocks * store;
   const minimumUsd = (minimum / 1_000_000).toFixed(5);
-  if (capUnits >= minimum) return { minimumUsd, warning: '', smallerBatch: 0 };
+  if (capUnits >= minimum) return { minimumUsd, warning: '', smallerBatch: 0, storedMiB, storageLabel };
+
+  let low = 0;
+  let high = files - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    const charge = start + middle * perFile + Math.ceil(storageFor(middle) / 10) * store;
+    if (charge <= capUnits) low = middle;
+    else high = middle - 1;
+  }
   const workload = webp ? 'downloading and converting' : 'downloading';
-  const smallerBatch = Math.max(0, Math.floor((capUnits - start - store) / perFile));
-  const warning = `At Free rates and 1 GB, ${workload} all ${files.toLocaleString('en-US')} selected files would cost at least $${minimumUsd} with one storage block. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. The smaller batch assumes up to 10 MiB of billed storage. For more, estimate storage and reduce the batch further.`;
-  return { minimumUsd, warning, smallerBatch };
+  const warning = sample === null
+    ? `At Free rates and 1 GB, ${workload} all ${files.toLocaleString('en-US')} selected files would cost at least $${minimumUsd} with one storage block. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. The smaller batch assumes up to 10 MiB of billed storage. For more, estimate storage and reduce the batch further.`
+    : `At Free rates and 1 GB, ${workload} the selected files is estimated at $${minimumUsd} with ${storageLabel} projected from the sample. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. The smaller batch uses the same sample; larger files can increase storage costs.`;
+  return { minimumUsd, warning, smallerBatch: low, storedMiB, storageLabel };
 }
 
 /**
@@ -322,6 +350,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
   let count = 0;
   let optimized = 0;
   let smallerBatch = 0;
+  let projectedStoredMiB = null;
 
   /** Read the Shopify export selected above. @returns {Promise<string>} CSV text. */
   async function readSource() {
@@ -365,6 +394,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
     count = 0;
     optimized = 0;
     smallerBatch = 0;
+    projectedStoredMiB = null;
     output.value = '';
     mcpOutput.value = '';
     result.hidden = true;
@@ -391,6 +421,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
     try {
       let csv;
       let previousDataset = null;
+      let costSample = null;
       if (isSample) {
         setSampleLoading(true);
         status.textContent = 'Loading the public sample CSV…';
@@ -399,8 +430,17 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
         csv = await response.text();
       } else {
         const previousFiles = form.elements.previousDataset.files;
+        const sampleSummary = form.elements.storageSample.files[0];
         csv = await readSource();
         if (previousFiles.length) previousDataset = await readArchiveExports(previousFiles);
+        if (sampleSummary) {
+          try {
+            costSample = JSON.parse(await sampleSummary.text());
+            if (!costSample) throw new Error('Empty summary.');
+          } catch {
+            throw new Error('Choose the OUTPUT summary JSON from a completed Bulk Media ZIP run.');
+          }
+        }
       }
       if (generation !== started) return;
       const selectedLimit = batchSize.value;
@@ -421,6 +461,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
           : `The selected ZIP exports cover all ${prepared.completed.toLocaleString('en-US')} unique images in this catalog.`;
         return;
       }
+      const budget = estimateShopifyBudget(prepared.count, prepared.input.optimizeImages, prepared.input.maxTotalChargeUsd, costSample);
       count = prepared.count;
       optimized = prepared.input.optimizeImages ? count : 0;
       output.value = JSON.stringify(prepared.input, null, 2);
@@ -439,11 +480,14 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
       const sampleCap = isSample ? ' The sample uses a $0.01 Actor cap.' : '';
       const imageLabel = count === 1 ? 'unique image URL' : 'unique image URLs';
       status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred}${missing}${otherFormat} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.${sampleCap}`;
-      const budget = estimateShopifyBudget(count, prepared.input.optimizeImages, prepared.input.maxTotalChargeUsd);
       smallerBatch = budget.smallerBatch;
+      projectedStoredMiB = budget.storedMiB;
+      const storageNote = budget.storedMiB === null
+        ? 'one 10 MiB storage block. Use the cost calculator for larger ZIPs.'
+        : `${budget.storageLabel} projected from the sample (${budget.storedMiB.toFixed(2)} MiB). Larger files can increase storage costs.`;
       budgetEstimate.hidden = Boolean(budget.warning);
       budgetEstimate.textContent = budget.warning ? '' :
-        'Estimated Actor charge: $' + budget.minimumUsd + ' if all selected files complete at Free rates with 1 GB RAM and one 10 MiB storage block. Use the cost calculator for larger ZIPs.';
+        `Estimated Actor charge: $${budget.minimumUsd} if all selected files complete at Free rates with 1 GB RAM and ${storageNote}`;
       budgetWarning.textContent = budget.warning;
       budgetWarning.hidden = !budget.warning;
       smallerBatchButton.hidden = !smallerBatch;
@@ -477,16 +521,18 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
     }
   }
 
-  /** Apply the Shopify batch counts and clear the previous batch's storage assumptions. @returns {void} */
+  /** Apply the Shopify batch counts and any matching storage projection. @returns {void} */
   function applyCounts() {
     const calculator = page.querySelector('#bulk-media-cost-form');
     const { downloaded, optimized: converted, storedMiB, uploadedMiB } = calculator.elements;
     downloaded.value = String(count);
     converted.value = String(optimized);
-    storedMiB.value = '';
+    storedMiB.value = projectedStoredMiB === null ? '' : String(projectedStoredMiB);
     uploadedMiB.value = '0';
     storedMiB.dispatchEvent(new Event('input', { bubbles: true }));
-    status.textContent = 'File counts added. Enter the estimated Apify storage size or apply a sample run with matching ZIP settings.';
+    status.textContent = projectedStoredMiB === null
+      ? 'File counts added. Enter the estimated Apify storage size or apply a sample run with matching ZIP settings.'
+      : 'File counts and estimated storage from the sample added.';
     page.querySelector('#bulk-media-cost-title').scrollIntoView();
   }
 

@@ -32,6 +32,7 @@ function setupShopifyForm(clipboard) {
     productCsv: { files: [] },
     pastedCsv: { value: 'Image Src\nhttps://example.test/customer.png\n' },
     previousDataset: { files: [] },
+    storageSample: { files: [] },
     retryMissingUrls: { checked: false },
   };
   elements.batchSize.value = '1';
@@ -208,6 +209,49 @@ test('warns about the selected ZIP workload without raising the cap or slicing t
   assert.match(warning.textContent, /downloading all 100 selected files would cost at least \$0\.18255/);
   assert.equal(estimate.hidden, true);
   assert.equal(estimate.textContent, '');
+});
+
+test('uses measured storage to reduce a resumed ZIP batch while keeping its cap', async () => {
+  const { dispatch, elements, nodes } = setupShopifyForm();
+  const urls = Array.from({ length: 203 }, (_, index) => `https://example.test/photo-${index}.jpg`);
+  elements.pastedCsv.value = `Image Src\n${urls.join('\n')}`;
+  elements.batchSize.value = '';
+  elements.eventCapUsd.value = '0.67';
+  elements.archiveMode.value = 'webp';
+  elements.previousDataset.files = [{ name: 'earlier.json', async text() {
+    return JSON.stringify([{ sourceUrl: urls[0], status: 'downloaded', mimeType: 'image/webp', zipEntryPath: 'earlier.webp' }]);
+  } }];
+  const result = nodes.get('#shopify-csv-json');
+  const estimate = nodes.get('#shopify-csv-budget-estimate');
+  const warning = nodes.get('#shopify-csv-budget-warning');
+  const smaller = nodes.get('#shopify-csv-smaller-batch');
+
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(estimate.textContent, /\$0\.66915/);
+  assert.equal(smaller.hidden, true);
+  elements.storageSample.files = [{ async text() {
+    return JSON.stringify({
+      status: 'SUCCEEDED', budgetLimitReached: false, downloadedCount: 50, optimizedImagesCount: 50,
+      zipArchiveKey: 'ARCHIVE.zip', zipArchiveBytes: 6_229_375,
+      billing: { totalStoredBytes: 6_220_062, totalCloudBytes: 0 },
+    });
+  } }];
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(warning.textContent, /\$0\.67415 with 3 storage blocks/);
+  assert.equal(smaller.textContent, 'Prepare first 200 images');
+  assert.equal(JSON.parse(result.value).maxFiles, 202);
+
+  dispatch('#shopify-csv-smaller-batch', 'click');
+  await nodes.get('#shopify-csv-form').submission;
+  assert.match(estimate.textContent, /\$0\.66755/);
+  const input = JSON.parse(result.value);
+  assert.equal(input.maxTotalChargeUsd, 0.67);
+  assert.deepEqual(input.urlsText.split('\n'), urls.slice(1, 201));
+
+  elements.archiveMode.value = 'original';
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(nodes.get('#shopify-csv-status').textContent, /same image format/);
+  assert.equal(result.value, '');
 });
 
 test('prepares an explicitly selected smaller ZIP without raising its cap or reprocessing prior files', async () => {

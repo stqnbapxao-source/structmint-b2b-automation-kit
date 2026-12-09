@@ -1012,6 +1012,12 @@
           <label for="shopify-csv-event-cap">Maximum Actor charge (USD)</label>
           <input id="shopify-csv-event-cap" name="eventCapUsd" type="number" value="0.25" min="0.01" max="1000" step="0.01" required>
           <details>
+            <summary>Estimate larger batches from a completed sample</summary>
+            <p>Use a successful sample with similar images and the same archive format. Download the <code>OUTPUT</code> summary from <strong>Storage → Key-value store</strong>. The batch estimate and smaller-batch button use its billed storage bytes. The file stays in your browser.</p>
+            <label for="shopify-csv-storage-sample">Sample run OUTPUT summary JSON (optional)</label>
+            <input id="shopify-csv-storage-sample" name="storageSample" type="file" accept=".json,application/json">
+          </details>
+          <details>
             <summary>Continue after earlier ZIP runs</summary>
             <p>Keep each ZIP with its Apify run’s <strong>Output</strong> export in <strong>All fields → JSON</strong>. Select the exports for ZIPs you have kept in the chosen mode. Original backups count unconverted files. WebP coverage uses the recorded file type or the ZIP filename in older exports. Review files such as SVGs before retrying.</p>
             <label for="shopify-csv-previous">Previous run Output JSON files <span>(optional)</span></label>
@@ -1074,12 +1080,12 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=19';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=20';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script" type="module">
         import { formatActorCharge } from './actor-charge-format.mjs';
-        import { bulkMediaPrices } from './bulk-media-prices.mjs';
+        import { bulkMediaPrices, projectBulkMediaSample } from './bulk-media-prices.mjs?v=2';
         const bulkMediaCostForm = document.querySelector('#bulk-media-cost-form');
         const bulkMediaCostTotal = document.querySelector('#bulk-media-cost-total');
         const bulkMediaCostError = document.querySelector('#bulk-media-cost-error');
@@ -1089,50 +1095,6 @@
         const bulkMediaUseSample = document.querySelector('#bulk-media-use-sample');
         const bulkMediaSampleStatus = document.querySelector('#bulk-media-sample-status');
         let bulkMediaAppliedSample = null;
-
-        /**
-         * Scales a whole sample count and rounds up without floating-point rounding errors.
-         * @param {number} count Measured sample count or byte size.
-         * @param {number} downloads Planned number of successful downloads.
-         * @param {number} sampleDownloads Successful downloads in the sample.
-         * @returns {number} Scaled count rounded up to a whole unit.
-         */
-        function scaleBulkMediaSampleCount(count, downloads, sampleDownloads) {
-          const denominator = BigInt(sampleDownloads);
-          return Number((BigInt(count) * BigInt(downloads) + denominator - 1n) / denominator);
-        }
-
-        /**
-         * Scales measured conversion and byte counts to the expected downloads in one run.
-         * @param {object} sample Bulk Media OUTPUT JSON from a completed representative run.
-         * @param {number} downloads Expected successful downloads in the planned run.
-         * @returns {{optimized: number, storedMiB: number, uploadedMiB: number}} Estimate form values.
-         * @throws {Error} If the sample or expected download count cannot support an estimate.
-         */
-        function projectBulkMediaSample(sample, downloads) {
-          if (!Number.isInteger(downloads) || downloads < 0 || downloads > 50_000) {
-            throw new Error('Enter an expected download count from 0 to 50,000.');
-          }
-          const sampleDownloads = sample?.downloadedCount;
-          const sampleOptimized = sample?.optimizedImagesCount;
-          const storedBytes = sample?.billing?.totalStoredBytes;
-          const uploadedBytes = sample?.billing?.totalCloudBytes;
-          if (sample?.status !== 'SUCCEEDED' || sample.budgetLimitReached !== false ||
-              ![sampleDownloads, sampleOptimized, storedBytes, uploadedBytes].every(value => Number.isSafeInteger(value) && value >= 0) ||
-              sampleDownloads === 0 || sampleOptimized > sampleDownloads) {
-            throw new Error('Choose OUTPUT JSON from a successful Bulk Media sample with downloads and no budget stop.');
-          }
-          const projectedStoredBytes = scaleBulkMediaSampleCount(storedBytes, downloads, sampleDownloads);
-          const projectedUploadedBytes = scaleBulkMediaSampleCount(uploadedBytes, downloads, sampleDownloads);
-          if (![projectedStoredBytes, projectedUploadedBytes].every(Number.isSafeInteger)) {
-            throw new Error('The projected storage size is too large. Try a smaller batch.');
-          }
-          return {
-            optimized: scaleBulkMediaSampleCount(sampleOptimized, downloads, sampleDownloads),
-            storedMiB: projectedStoredBytes / 1_048_576,
-            uploadedMiB: projectedUploadedBytes / 1_048_576,
-          };
-        }
 
         /**
          * Updates conversion and storage fields from the applied sample.

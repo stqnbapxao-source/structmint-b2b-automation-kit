@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { formatActorCharge } from '../docs/actor-charge-format.mjs';
-import { bulkMediaPrices } from '../docs/bulk-media-prices.mjs';
+import { bulkMediaPrices, projectBulkMediaSample } from '../docs/bulk-media-prices.mjs';
 
 const page = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
-const script = page.match(/<script id="bulk-media-cost-script" type="module">\s*import \{ formatActorCharge \} from '\.\/actor-charge-format\.mjs';\s*import \{ bulkMediaPrices \} from '\.\/bulk-media-prices\.mjs';([\s\S]*?)<\/script>/)?.[1];
+const script = page.match(/<script id="bulk-media-cost-script" type="module">\s*import \{ formatActorCharge \} from '\.\/actor-charge-format\.mjs';\s*import \{ bulkMediaPrices, projectBulkMediaSample \} from '\.\/bulk-media-prices\.mjs\?v=2';([\s\S]*?)<\/script>/)?.[1];
 assert.ok(script, 'The published estimator script is present');
 
 /**
@@ -59,8 +59,10 @@ function renderEstimate({ tier = 'free', memoryGb = 1, downloaded = 100, optimiz
   selectors.set('#bulk-media-sample-status', sampleStatus);
 
   runInNewContext(script, {
+    Error,
     formatActorCharge,
     bulkMediaPrices,
+    projectBulkMediaSample,
     document: {
       querySelector: selector => selectors.get(selector),
       querySelectorAll: selector => {
