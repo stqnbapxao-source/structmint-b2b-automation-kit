@@ -492,6 +492,36 @@
         import { setupPdfEditionInput } from './pdf-edition-input.mjs';
         setupPdfEditionInput(document.querySelector('#pdf-edition-form'));
       </script>
+      <div class="csv-panel" id="pdf-rotation-check">
+        <h3>Check a rotated PDF table page by page</h3>
+        <p>Compare the upright control on page 1 with the 90° and 270° rotated tables on pages 2 and 3. The codes should stay <code>001</code>, <code>007</code>, and <code>019</code> in that order on every page. <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/bfa1453490f08096c74a2688a09ab1c768640026/samples/rotated-table-reordered-text.pdf">Download the three-page PDF</a> &middot; <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/bfa1453490f08096c74a2688a09ab1c768640026/samples/rotated-table-expected-rows.csv">Download the expected rows</a>.</p>
+        <label for="pdf-rotation-input">PDF Table Watch input JSON</label>
+        <textarea id="pdf-rotation-input" rows="6" readonly>{
+  "pdfUrls": ["https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/bfa1453490f08096c74a2688a09ab1c768640026/samples/rotated-table-reordered-text.pdf"],
+  "tableStrategy": "auto",
+  "watchMode": false,
+  "includeRagChunks": false,
+  "maxPagesPerPdf": 3
+}</textarea>
+        <p>To run the sample on Apify, use 512 MB and set <strong>Maximum cost per run</strong> to <strong>$0.01</strong>. The estimated Free tier charge is <strong>$0.00605</strong>.</p>
+        <div class="cta-row">
+          <button type="button" class="btn" data-copy-input="pdf-rotation-input" data-copy-status="pdf-rotation-copy-status" aria-label="Copy rotated table sample JSON" hidden>Copy JSON</button>
+          <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener">Open PDF Table Watch input</a>
+        </div>
+        <p role="status" id="pdf-rotation-copy-status"></p>
+        <form id="pdf-rotation-form" hidden>
+          <label for="pdf-rotation-file">Dataset JSON export from the sample run</label>
+          <input type="file" id="pdf-rotation-file" name="datasetFile" accept=".json,application/json" required>
+          <p class="estimate-notes">Use the full Dataset JSON from a completed run. The browser checks the file locally.</p>
+          <button class="btn" type="submit">Check cell order by page</button>
+          <p id="pdf-rotation-status" role="status" style="white-space: pre-line"></p>
+        </form>
+      </div>
+      <script type="module">
+        import { mountPdfRotationCheck } from './pdf-rotation-check.mjs';
+        mountPdfRotationCheck(document.querySelector('#pdf-rotation-form'));
+      </script>
+
       <div class="csv-panel" id="pdf-cell-export">
         <h3>Download changed PDF cells as CSV</h3>
         <p>Open your completed PDF Table Watch run and export the full Dataset as JSON. Choose that file here to get the current PDF link, page, row key, and before-and-after cell values. The file stays in your browser.</p>

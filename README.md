@@ -481,7 +481,7 @@ To try it with [PDF Table Watch](https://apify.com/structmint/pdf-structured-tab
 }
 ```
 
-Open the Dataset item and check the `pageNumber`, `headers`, and `rows` in each `tables` entry. Compare the strings in order so leading zeros and values attached to the wrong row can be checked. The local StructMint extractor matched all 27 data cells and all three header rows in this independent synthetic check.
+Open the Dataset item and check the `pageNumber`, `headers`, and `rows` in each `tables` entry. Compare the strings in order so leading zeros and values attached to the wrong row can be checked. You can also export the full Dataset JSON and use the [per-page cell order check](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-rotation-check). The local StructMint extractor matched all 27 data cells and all three header rows in this independent synthetic check.
 
 For an MCP client, use the [PDF skill's capped example](./skills/structmint-pdf-ocr-tables/SKILL.md#check-row-order-on-one-digital-pdf) to check the same document and retrieve the existing run's Dataset.
 
