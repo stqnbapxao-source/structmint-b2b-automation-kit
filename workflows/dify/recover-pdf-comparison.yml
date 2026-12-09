@@ -1,0 +1,663 @@
+app:
+  name: Recover a PDF comparison from an Apify run
+  description: Read the two editions and their verified cell changes from an existing PDF Table Watch run.
+  mode: workflow
+  icon: 📄
+  icon_background: '#E0EAFF'
+  use_icon_as_answer_icon: false
+kind: app
+version: 0.5.0
+dependencies: []
+workflow:
+  conversation_variables: []
+  environment_variables:
+  - id: 630bb544-8670-4e90-87d6-8dd6b26b27d8
+    name: APIFY_TOKEN
+    value: ''
+    value_type: secret
+    description: Apify credential authorized to read the original run.
+  features:
+    file_upload:
+      enabled: false
+    opening_statement: ''
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+  graph:
+    edges:
+    - id: start-source-validate-target
+      source: start
+      sourceHandle: source
+      target: validate
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: code
+    - id: validate-source-read-run-target
+      source: validate
+      sourceHandle: source
+      target: read-run
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: http-request
+    - id: read-run-source-verify-target
+      source: read-run
+      sourceHandle: source
+      target: verify
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: code
+    - id: verify-source-succeeded-target
+      source: verify
+      sourceHandle: source
+      target: succeeded
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: if-else
+    - id: succeeded-true-read-input-target
+      source: succeeded
+      sourceHandle: 'true'
+      target: read-input
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+    - id: read-input-source-read-summary-target
+      source: read-input
+      sourceHandle: source
+      target: read-summary
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: read-summary-source-read-dataset-target
+      source: read-summary
+      sourceHandle: source
+      target: read-dataset
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: read-dataset-source-recover-target
+      source: read-dataset
+      sourceHandle: source
+      target: recover
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: code
+    - id: recover-source-comparison-output-target
+      source: recover
+      sourceHandle: source
+      target: comparison-output
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: end
+    - id: succeeded-false-status-output-target
+      source: succeeded
+      sourceHandle: 'false'
+      target: status-output
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: end
+    nodes:
+    - id: start
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 30
+        y: 160
+      positionAbsolute:
+        x: 30
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Existing Apify run
+        desc: ''
+        selected: false
+        type: start
+        variables:
+        - variable: run_id
+          label: Apify run ID
+          type: text-input
+          required: true
+          max_length: 64
+          options: []
+    - id: validate
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 334
+        y: 160
+      positionAbsolute:
+        x: 334
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Validate the run ID
+        desc: ''
+        selected: false
+        type: code
+        code_language: python3
+        code: |
+          import re
+
+
+          def main(run_id: str) -> dict:
+              """Return the normalized Apify run ID and Console URL.
+
+              Args:
+                  run_id: The ID copied from the Apify run, without the URL.
+
+              Returns:
+                  The validated ID and its Console URL.
+
+              Raises:
+                  ValueError: If the ID contains characters that cannot appear in a run ID.
+              """
+              run_id = run_id.strip()
+              if not re.fullmatch(r"[A-Za-z0-9]{10,64}", run_id):
+                  raise ValueError("Paste the Apify run ID from the end of its Console URL.")
+              return {
+                  "run_id": run_id,
+                  "run_url": f"https://console.apify.com/view/runs/{run_id}",
+              }
+        variables:
+        - variable: run_id
+          value_selector:
+          - start
+          - run_id
+        outputs:
+          run_id:
+            type: string
+            children: null
+          run_url:
+            type: string
+            children: null
+    - id: read-run
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 638
+        y: 160
+      positionAbsolute:
+        x: 638
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Read the same Apify run
+        desc: ''
+        selected: false
+        type: http-request
+        method: get
+        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}
+        headers: Authorization:Bearer {{#env.APIFY_TOKEN#}}
+        params: ''
+        authorization:
+          type: no-auth
+          config: null
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 10
+          read: 25
+          write: 10
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 0
+    - id: verify
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 942
+        y: 160
+      positionAbsolute:
+        x: 942
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Verify Actor and run status
+        desc: ''
+        selected: false
+        type: code
+        code_language: python3
+        code: |
+          import json
+
+
+          def main(body: str, run_id: str) -> dict:
+              """Validate the requested run and return its status.
+
+              Args:
+                  body: Apify run metadata response.
+                  run_id: Run ID validated by the preceding node.
+
+              Returns:
+                  The verified status as a string.
+
+              Raises:
+                  ValueError: If the response does not identify this PDF Table Watch run.
+              """
+              try:
+                  response = json.loads(body)
+              except (TypeError, ValueError) as error:
+                  raise ValueError("Open the run in Apify Console and check access to it.") from error
+              run = response.get("data") if isinstance(response, dict) else None
+              if not isinstance(run, dict) or not isinstance(run.get("status"), str):
+                  raise ValueError("Open the run in Apify Console and check access to it.")
+              if run.get("id") != run_id or run.get("actId") != "DCkQiVeERzDAvz1VC":
+                  raise ValueError("Use an existing run ID from StructMint PDF Table Watch.")
+              return {"run_status": run["status"]}
+        variables:
+        - variable: body
+          value_selector:
+          - read-run
+          - body
+        - variable: run_id
+          value_selector:
+          - validate
+          - run_id
+        outputs:
+          run_status:
+            type: string
+            children: null
+    - id: succeeded
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 1246
+        y: 160
+      positionAbsolute:
+        x: 1246
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Run succeeded?
+        desc: ''
+        selected: false
+        type: if-else
+        cases:
+        - case_id: 'true'
+          logical_operator: and
+          conditions:
+          - id: run-status-succeeded
+            variable_selector:
+            - verify
+            - run_status
+            comparison_operator: is
+            value: SUCCEEDED
+            varType: string
+    - id: read-input
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 1550
+        y: 160
+      positionAbsolute:
+        x: 1550
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Read the original INPUT
+        desc: ''
+        selected: false
+        type: http-request
+        method: get
+        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}/key-value-store/records/INPUT
+        headers: Authorization:Bearer {{#env.APIFY_TOKEN#}}
+        params: ''
+        authorization:
+          type: no-auth
+          config: null
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 10
+          read: 25
+          write: 10
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 0
+    - id: read-summary
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 1854
+        y: 160
+      positionAbsolute:
+        x: 1854
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Read the original OUTPUT
+        desc: ''
+        selected: false
+        type: http-request
+        method: get
+        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}/key-value-store/records/OUTPUT
+        headers: Authorization:Bearer {{#env.APIFY_TOKEN#}}
+        params: ''
+        authorization:
+          type: no-auth
+          config: null
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 10
+          read: 25
+          write: 10
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 0
+    - id: read-dataset
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 2158
+        y: 160
+      positionAbsolute:
+        x: 2158
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Read the original Dataset
+        desc: ''
+        selected: false
+        type: http-request
+        method: get
+        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}/dataset/items?limit=3&fields=sourceUrl,extractionComplete,tablesCount,reportDiff
+        headers: Authorization:Bearer {{#env.APIFY_TOKEN#}}
+        params: ''
+        authorization:
+          type: no-auth
+          config: null
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 10
+          read: 25
+          write: 10
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 0
+    - id: recover
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 2462
+        y: 160
+      positionAbsolute:
+        x: 2462
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Verify the two editions
+        desc: ''
+        selected: false
+        type: code
+        code_language: python3
+        code: |
+          import json
+
+
+          CHANGE_COUNTS = ("tablesAdded", "tablesRemoved", "tablesChanged", "rowsAddedCount", "rowsRemovedCount")
+
+
+          def review(detail: str) -> dict:
+              """Return a review status with no values available for downstream use."""
+              return {"comparison_status": "REVIEW_REQUIRED", "detail": detail, "change_counts": {}, "changed_cells": []}
+
+
+          def compare_editions(items: list, pdf_urls: str) -> dict:
+              """Return values only when both ordered editions were read and the Actor compared them."""
+              if not isinstance(items, list) or len(items) != 2 or not all(isinstance(item, dict) for item in items):
+                  return review("Expected both editions. Check the existing run and its OUTPUT record in Apify before retrying.")
+              if [item.get("sourceUrl") for item in items] != pdf_urls.splitlines():
+                  return review("The returned documents do not match both input editions in order.")
+              for item in items:
+                  diff = item.get("reportDiff")
+                  if not isinstance(diff, dict):
+                      return review("A Watch comparison record is missing. Review the existing run.")
+                  if item.get("extractionComplete") is not True or diff.get("diffGated") is not False:
+                      return review(diff.get("note") or "One edition could not be read completely. Review the existing run.")
+                  tables = item.get("tablesCount")
+                  if type(tables) is not int or tables < 1:
+                      return review("One edition did not yield a table. Check its text layer and table layout.")
+              first, current = [item["reportDiff"] for item in items]
+              if first.get("hasPreviousBaseline") is not False or current.get("hasPreviousBaseline") is not True:
+                  return review("The earlier edition did not establish a fresh baseline for the later edition.")
+              if current.get("note"):
+                  return review(str(current["note"]))
+              if current.get("baselineMode") != "cell_values" or not isinstance(current.get("cellChanges"), list):
+                  return review("The later edition does not include a cell-value comparison.")
+              counts = {key: current.get(key) for key in CHANGE_COUNTS}
+              if any(type(value) is not int or value < 0 for value in counts.values()):
+                  return review("The later edition is missing one or more row or table change counts.")
+              return {
+                  "comparison_status": "COMPARED",
+                  "detail": "Both editions were read and compared. Use the counts to check structural changes.",
+                  "change_counts": counts,
+                  "changed_cells": current["cellChanges"],
+              }
+
+          def main(request_body: str, summary_body: str, dataset_body: str) -> dict:
+              """Read changed cells only from a complete, ordered two-edition comparison.
+
+              Args:
+                  request_body: The existing run's stored INPUT.
+                  summary_body: The existing run's stored OUTPUT.
+                  dataset_body: Up to three Dataset rows from the same run.
+
+              Returns:
+                  Verified cell changes and counts, or a review state with no cell values.
+              """
+              try:
+                  request, summary, items = map(json.loads, (request_body, summary_body, dataset_body))
+              except (TypeError, ValueError):
+                  return review("Apify did not return readable INPUT, OUTPUT and Dataset JSON.")
+
+              urls = request.get("pdfUrls") if isinstance(request, dict) else None
+              if (
+                  not isinstance(urls, list) or len(urls) != 2
+                  or not all(isinstance(url, str) and url.strip() for url in urls)
+                  or urls[0] == urls[1]
+              ):
+                  return review("The stored INPUT does not identify two distinct PDF editions.")
+
+              expected = {"urlsRequested": 2, "urlsProcessed": 2, "documentsEmitted": 2, "documentsFailed": 0}
+              if (
+                  not isinstance(summary, dict) or summary.get("status") != "SUCCEEDED"
+                  or any(type(summary.get(key)) is not int or summary[key] != value for key, value in expected.items())
+              ):
+                  return review("The stored OUTPUT did not confirm both editions completed. Review the original run.")
+
+              return compare_editions(items, "\n".join(urls))
+        variables:
+        - variable: request_body
+          value_selector:
+          - read-input
+          - body
+        - variable: summary_body
+          value_selector:
+          - read-summary
+          - body
+        - variable: dataset_body
+          value_selector:
+          - read-dataset
+          - body
+        outputs:
+          comparison_status:
+            children: null
+            type: string
+          detail:
+            children: null
+            type: string
+          change_counts:
+            children: null
+            type: object
+          changed_cells:
+            children: null
+            type: array[object]
+    - id: comparison-output
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 2766
+        y: 160
+      positionAbsolute:
+        x: 2766
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Original run and verified changes
+        desc: ''
+        selected: false
+        type: end
+        outputs:
+        - variable: run_url
+          value_selector:
+          - validate
+          - run_url
+          value_type: string
+        - variable: run_status
+          value_selector:
+          - verify
+          - run_status
+          value_type: string
+        - variable: comparison_status
+          value_selector:
+          - recover
+          - comparison_status
+          value_type: string
+        - variable: detail
+          value_selector:
+          - recover
+          - detail
+          value_type: string
+        - variable: change_counts
+          value_selector:
+          - recover
+          - change_counts
+          value_type: object
+        - variable: changed_cells
+          value_selector:
+          - recover
+          - changed_cells
+          value_type: array[object]
+    - id: status-output
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 1854
+        y: 390
+      positionAbsolute:
+        x: 1854
+        y: 390
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Run status and link
+        desc: ''
+        selected: false
+        type: end
+        outputs:
+        - variable: run_url
+          value_selector:
+          - validate
+          - run_url
+          value_type: string
+        - variable: run_status
+          value_selector:
+          - verify
+          - run_status
+          value_type: string
+    viewport:
+      x: 0
+      y: 0
+      zoom: 1
