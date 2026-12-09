@@ -1,0 +1,407 @@
+app:
+  name: Compare two public PDF editions
+  description: Compare public, non-confidential text-based PDF reports with a USD 0.02 Apify run cap.
+  mode: workflow
+  icon: 📄
+  icon_background: '#E0EAFF'
+  use_icon_as_answer_icon: false
+kind: app
+version: 0.5.0
+dependencies:
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: structmint/structmint_automation:0.2.1@3adc3783948014cdf50dd3b5ea2b931689b129178f1eecd37990964e3b077913
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      enabled: false
+    opening_statement: ''
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+  graph:
+    edges:
+    - id: start-source-prepare-target
+      source: start
+      sourceHandle: source
+      target: prepare
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: code
+    - id: prepare-source-compare-target
+      source: prepare
+      sourceHandle: source
+      target: compare
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: tool
+    - id: compare-source-verify-target
+      source: compare
+      sourceHandle: source
+      target: verify
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: tool
+        targetType: code
+    - id: verify-source-result-target
+      source: verify
+      sourceHandle: source
+      target: result
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: end
+    nodes:
+    - id: start
+      type: custom
+      height: 112
+      width: 244
+      position:
+        x: 30
+        y: 230
+      positionAbsolute:
+        x: 30
+        y: 230
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Public PDF editions
+        desc: Enter the earlier and later public, non-confidential PDFs. This Workflow stores exact cell values
+          in its comparison baseline.
+        selected: false
+        type: start
+        variables:
+        - variable: earlier_pdf
+          label: Earlier public PDF URL
+          type: text-input
+          required: true
+          max_length: 2000
+          options: []
+        - variable: later_pdf
+          label: Later public PDF URL
+          type: text-input
+          required: true
+          max_length: 2000
+          options: []
+        - variable: row_keys
+          label: Row key columns (optional, comma-separated)
+          type: text-input
+          required: false
+          max_length: 500
+          options: []
+    - id: prepare
+      type: custom
+      height: 98
+      width: 244
+      position:
+        x: 334
+        y: 230
+      positionAbsolute:
+        x: 334
+        y: 230
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Prepare an isolated comparison
+        desc: Check URL order and assign a fresh Watch namespace.
+        selected: false
+        type: code
+        code_language: python3
+        variables:
+        - variable: earlier_pdf
+          value_selector:
+          - start
+          - earlier_pdf
+        - variable: later_pdf
+          value_selector:
+          - start
+          - later_pdf
+        - variable: row_keys
+          value_selector:
+          - start
+          - row_keys
+        outputs:
+          pdf_urls:
+            children: null
+            type: string
+          watch_state_key:
+            children: null
+            type: string
+          row_key_columns:
+            children: null
+            type: string
+        code: |
+          from urllib.parse import urlsplit, urlunsplit
+          from uuid import uuid4
+
+
+          def read_url(value: str) -> str:
+              """Read a distinct public HTTP(S) PDF URL without credentials or fragments."""
+              value = (value or "").strip()
+              try:
+                  parts = urlsplit(value)
+                  if (
+                      any(character.isspace() for character in value)
+                      or parts.scheme not in {"http", "https"}
+                      or not parts.hostname
+                      or parts.username is not None
+                      or parts.password is not None
+                  ):
+                      raise ValueError("Expected a public HTTP or HTTPS address.")
+                  return urlunsplit((parts.scheme, parts.netloc.lower(), parts.path or "/", parts.query, ""))
+              except ValueError as error:
+                  raise ValueError("Enter complete public HTTP or HTTPS PDF URLs without credentials.") from error
+
+
+          def main(earlier_pdf: str, later_pdf: str, row_keys: str = "") -> dict:
+              """Validate both editions and create the ordered input and its unique namespace."""
+              earlier, later = read_url(earlier_pdf), read_url(later_pdf)
+              if earlier == later:
+                  raise ValueError("Use a distinct URL for each PDF edition.")
+              keys = [name.strip() for name in (row_keys or "").split(",") if name.strip()]
+              if len(keys) > 20 or len({name.casefold() for name in keys}) != len(keys):
+                  raise ValueError("Use up to 20 distinct row key columns.")
+              return {
+                  "pdf_urls": earlier + "\n" + later,
+                  "watch_state_key": "pdf-dify-" + uuid4().hex,
+                  "row_key_columns": ",".join(keys),
+              }
+    - id: compare
+      type: custom
+      height: 126
+      width: 244
+      position:
+        x: 638
+        y: 230
+      positionAbsolute:
+        x: 638
+        y: 230
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Compare the two editions
+        desc: Run PDF Tables & Diff Watch once with a USD 0.02 charge cap.
+        selected: false
+        type: tool
+        provider_id: structmint/structmint_automation/structmint_automation
+        provider_name: structmint/structmint_automation/structmint_automation
+        provider_type: builtin
+        plugin_id: structmint/structmint_automation
+        plugin_unique_identifier: structmint/structmint_automation:0.2.1@3adc3783948014cdf50dd3b5ea2b931689b129178f1eecd37990964e3b077913
+        tool_name: extract_diff_pdf_tables
+        tool_label: PDF Tables & Diff Watch
+        tool_node_version: '2'
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 0
+        tool_parameters:
+          pdf_urls:
+            type: variable
+            value:
+            - prepare
+            - pdf_urls
+          watch_state_key:
+            type: variable
+            value:
+            - prepare
+            - watch_state_key
+          row_key_columns:
+            type: variable
+            value:
+            - prepare
+            - row_key_columns
+        tool_configurations:
+          watch_mode:
+            type: constant
+            value: true
+          only_changed:
+            type: constant
+            value: false
+          match_baseline_by_watch_key:
+            type: constant
+            value: true
+          store_cell_values_for_diff:
+            type: constant
+            value: true
+          include_markdown:
+            type: constant
+            value: false
+          include_rag_chunks:
+            type: constant
+            value: false
+          max_pages_per_pdf:
+            type: constant
+            value: 25
+          max_spend_usd:
+            type: constant
+            value: 0.02
+          table_strategy:
+            type: constant
+            value: auto
+        output_schema:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+            item_count:
+              type: integer
+            actor_slug:
+              type: string
+            max_spend_usd:
+              type: number
+            document_markdown:
+              type: string
+    - id: verify
+      type: custom
+      height: 98
+      width: 244
+      position:
+        x: 942
+        y: 230
+      positionAbsolute:
+        x: 942
+        y: 230
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Check both results
+        desc: Return cell values after both editions and their comparison are verified.
+        selected: false
+        type: code
+        code_language: python3
+        variables:
+        - variable: items
+          value_selector:
+          - compare
+          - items
+        - variable: pdf_urls
+          value_selector:
+          - prepare
+          - pdf_urls
+        outputs:
+          comparison_status:
+            children: null
+            type: string
+          detail:
+            children: null
+            type: string
+          change_counts:
+            children: null
+            type: object
+          changed_cells:
+            children: null
+            type: array[object]
+        code: |
+          CHANGE_COUNTS = ("tablesAdded", "tablesRemoved", "tablesChanged", "rowsAddedCount", "rowsRemovedCount")
+
+
+          def review(detail: str) -> dict:
+              """Return a review status with no values available for downstream use."""
+              return {"comparison_status": "REVIEW_REQUIRED", "detail": detail, "change_counts": {}, "changed_cells": []}
+
+
+          def main(items: list, pdf_urls: str) -> dict:
+              """Return values only when both ordered editions were read and the Actor compared them."""
+              if not isinstance(items, list) or len(items) != 2 or not all(isinstance(item, dict) for item in items):
+                  return review("Expected both editions. Check the existing run and its OUTPUT record in Apify before retrying.")
+              if [item.get("sourceUrl") for item in items] != pdf_urls.splitlines():
+                  return review("The returned documents do not match both input editions in order.")
+              for item in items:
+                  diff = item.get("reportDiff")
+                  if not isinstance(diff, dict):
+                      return review("A Watch comparison record is missing. Review the existing run.")
+                  if item.get("extractionComplete") is not True or diff.get("diffGated") is not False:
+                      return review(diff.get("note") or "One edition could not be read completely. Review the existing run.")
+                  tables = item.get("tablesCount")
+                  if type(tables) is not int or tables < 1:
+                      return review("One edition did not yield a table. Check its text layer and table layout.")
+              first, current = [item["reportDiff"] for item in items]
+              if first.get("hasPreviousBaseline") is not False or current.get("hasPreviousBaseline") is not True:
+                  return review("The earlier edition did not establish a fresh baseline for the later edition.")
+              if current.get("note"):
+                  return review(str(current["note"]))
+              if current.get("baselineMode") != "cell_values" or not isinstance(current.get("cellChanges"), list):
+                  return review("The later edition does not include a cell-value comparison.")
+              counts = {key: current.get(key) for key in CHANGE_COUNTS}
+              if any(type(value) is not int or value < 0 for value in counts.values()):
+                  return review("The later edition is missing one or more row or table change counts.")
+              return {
+                  "comparison_status": "COMPARED",
+                  "detail": "Both editions were read and compared. Use the counts to check structural changes.",
+                  "change_counts": counts,
+                  "changed_cells": current["cellChanges"],
+              }
+    - id: result
+      type: custom
+      height: 108
+      width: 244
+      position:
+        x: 1246
+        y: 230
+      positionAbsolute:
+        x: 1246
+        y: 230
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Verified changes
+        desc: Review comparison status, row and table counts, and the changed cells.
+        selected: false
+        type: end
+        outputs:
+        - variable: comparison_status
+          value_selector:
+          - verify
+          - comparison_status
+          value_type: string
+        - variable: detail
+          value_selector:
+          - verify
+          - detail
+          value_type: string
+        - variable: change_counts
+          value_selector:
+          - verify
+          - change_counts
+          value_type: object
+        - variable: changed_cells
+          value_selector:
+          - verify
+          - changed_cells
+          value_type: array[object]
+    viewport:
+      x: 0
+      y: 0
+      zoom: 0.8

@@ -275,7 +275,7 @@ For one product image, use these arguments for `call-actor`. The `input` limits 
 
 Save the returned run ID and pass it as `runId` to `get-actor-run`. When the run is `SUCCEEDED`, open `output.archive` if present, or download `ARCHIVE.zip` from the completed run's key-value store in [Apify Console](https://console.apify.com/actors/runs). Keep signed download URLs private. If the launch response times out before returning an ID, check the Actor's recent runs by time and input before submitting the same request.
 
-Using Dify? [Convert a product image to a WebP ZIP](./workflows/dify/product-image-to-webp-zip.md), [merge a catalog CSV and download Excel](./workflows/dify/catalog-dedupe-to-excel.md), or [recover a long audio transcript from an existing Apify run](./workflows/dify/recover-audio-transcript.md).
+Using Dify? [Convert a product image to a WebP ZIP](./workflows/dify/product-image-to-webp-zip.md), [merge a catalog CSV and download Excel](./workflows/dify/catalog-dedupe-to-excel.md), [compare two public PDF editions](./workflows/dify/compare-public-pdf-editions.md), or [recover a long audio transcript from an existing Apify run](./workflows/dify/recover-audio-transcript.md).
 
 [Check current Actor prices and set a per-run cap in Dify](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/tree/main/packages/dify-plugin#transparent-pay-per-event-pricing--spend-guard).
 

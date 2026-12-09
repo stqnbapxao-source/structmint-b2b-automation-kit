@@ -1205,3 +1205,87 @@ def test_manifest_provider_and_all_8_tools_integrity() -> None:
         discovered_slugs.add(slug)
 
     assert discovered_slugs == ALLOWED_ACTOR_SLUGS
+
+
+def test_dify_pdf_edition_workflow_starts_one_capped_run_and_checks_both_results(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Execute the published Code nodes and the native Tool with a mocked Apify response."""
+    workflow = PLUGIN_ROOT.parents[1] / "workflows/dify/compare-public-pdf-editions.yml"
+    dsl = workflow.read_bytes()
+    with ZipFile(workflow.with_suffix(".ifpkg")) as package:
+        assert package.namelist() == ["manifest.yaml", "app.yaml"]
+        assert package.read("app.yaml") == dsl
+        manifest = yaml.safe_load(package.read("manifest.yaml"))
+    assert (manifest["format"], manifest["format_version"]) == ("dify.app", 1)
+    assert manifest["apps"] == [{"path": "app.yaml", "size": len(dsl), "sha256": sha256(dsl).hexdigest()}]
+    app = yaml.safe_load(dsl)
+    graph = app["workflow"]["graph"]
+    nodes = {node["id"]: node["data"] for node in graph["nodes"]}
+    assert [(edge["source"], edge["target"]) for edge in graph["edges"]] == list(
+        zip(["start", "prepare", "compare", "verify"], ["prepare", "compare", "verify", "result"])
+    )
+    compare = nodes["compare"]
+    assert compare["tool_name"] == "extract_diff_pdf_tables"
+    assert compare["retry_config"]["retry_enabled"] is False
+    dependency = app["dependencies"][0]["value"]["marketplace_plugin_unique_identifier"]
+    assert dependency == compare["plugin_unique_identifier"]
+    code: dict[str, dict[str, Any]] = {"prepare": {}, "verify": {}}
+    for name, scope in code.items():
+        exec(compile(nodes[name]["code"], str(workflow), "exec"), scope)
+    prepare, verify = code["prepare"]["main"], code["verify"]["main"]
+    earlier = "https://example.com/fee-schedule-before.pdf"
+    later = "https://example.com/fee-schedule-after.pdf"
+    with pytest.raises(ValueError, match="distinct URL"):
+        prepare(earlier, earlier + "#page=2")
+    with pytest.raises(ValueError, match="without credentials"):
+        prepare(earlier, "ftp://example.com/after.pdf")
+    prepared = prepare(earlier, later, "section, local_code")
+    assert prepared["watch_state_key"] != prepare(earlier, later)["watch_state_key"]
+    assert set(prepared) == set(compare["tool_parameters"])
+    for name, field in compare["tool_parameters"].items():
+        assert field == {"type": "variable", "value": ["prepare", name]}
+
+    counts = {"tablesAdded": 0, "tablesRemoved": 0, "tablesChanged": 1, "rowsAddedCount": 0, "rowsRemovedCount": 0}
+    cell = {"rowKey": "North depot / 001", "column": "Rate", "previousValue": "10.00", "currentValue": "12.00"}
+    diff = {**counts, "hasPreviousBaseline": True, "diffGated": False, "baselineMode": "cell_values", "cellChanges": [cell]}
+    first = {"sourceUrl": earlier, "tablesCount": 1, "extractionComplete": True,
+             "reportDiff": {"hasPreviousBaseline": False, "diffGated": False}}
+    second = {"sourceUrl": later, "tablesCount": 1, "extractionComplete": True, "reportDiff": diff}
+    posts: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        """Capture the Tool's request and supply a verified two-edition result."""
+        posts.append(request)
+        return httpx.Response(201, json=[first, second])
+
+    tool = _make_tool(ExtractDiffPdfTablesTool)
+    client = StructMintApifyClient("test-token", transport=httpx.MockTransport(handle))
+    monkeypatch.setattr(tool, "_create_client", lambda: client)
+    constants = {key: field["value"] for key, field in compare["tool_configurations"].items()}
+    result = tool.execute_actor({**constants, **prepared})
+    [post] = posts
+    assert post.method == "POST"
+    assert post.url.path == "/v2/acts/structmint~pdf-structured-tables-watch/run-sync-get-dataset-items"
+    assert post.url.params["maxTotalChargeUsd"] == "0.02"
+    payload = json.loads(post.content)
+    assert payload["pdfUrls"] == [earlier, later]
+    assert payload["watchStateKey"] == prepared["watch_state_key"]
+    assert payload["watchMode"] and payload["matchBaselineByWatchKey"] and payload["storeCellValuesForDiff"]
+    assert payload["onlyChanged"] is False
+    assert payload["rowKeyColumns"] == ["section", "local_code"]
+    output = verify(result.items, prepared["pdf_urls"])
+    assert output["comparison_status"] == "COMPARED"
+    assert output["changed_cells"] == [cell]
+    assert output["change_counts"] == counts
+    for bad in (
+        [first],
+        [second, first],
+        [first, {**second, "extractionComplete": False}],
+        [first, {**second, "reportDiff": {**diff, "diffGated": True}}],
+        [first, {**second, "reportDiff": {**diff, "note": "Baseline mode switched"}}],
+        [first, {**second, "reportDiff": {**diff, "baselineMode": "hash_only"}}],
+    ):
+        unverified = verify(bad, prepared["pdf_urls"])
+        assert unverified["comparison_status"] == "REVIEW_REQUIRED"
+        assert unverified["changed_cells"] == []
