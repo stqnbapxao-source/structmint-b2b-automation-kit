@@ -169,6 +169,11 @@
     .estimate-total output { margin-left: 6px; font-size: 22px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
     .estimate-table :is(th, td) { padding: 8px clamp(4px, 1.6vw, 14px); }
     .estimate-table :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    @media (max-width: 560px) {
+      #dedupe-cost .estimate-table { table-layout: fixed; }
+      #dedupe-cost .estimate-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+      #catalog-csv code { overflow-wrap: anywhere; }
+    }
     .estimate-notes { font-size: 14px; color: var(--muted); }
     .estimate-error { color: #9d2525; font-size: 14px; }
     pre {
@@ -755,6 +760,14 @@
               <div id="catalog-csv-key-options"></div>
               <p class="estimate-notes" id="catalog-csv-match-note">Select SKU and Image Src to keep distinct photos for the same SKU. Select Supplier and SKU if suppliers can reuse the same SKU. Matching ignores surrounding spaces and keeps differences in letter case.</p>
             </fieldset>
+            <label for="catalog-csv-priority">When matching rows contain different values</label>
+            <select id="catalog-csv-priority" aria-describedby="catalog-csv-priority-note">
+              <option value="most-complete">Prefer the row with the most filled fields</option>
+              <option value="first-seen">Prefer earlier rows</option>
+              <option value="last-seen">Prefer later rows</option>
+            </select>
+            <p class="estimate-notes" id="catalog-csv-priority-note">Other matching rows can fill blank cells. The rule applies to the workbook JSON for Apify, Make and MCP. Copy CSV for Dify sends the source rows only.</p>
+            <p class="estimate-notes" id="catalog-csv-source-order" hidden></p>
             <div class="cta-row">
               <button class="btn" id="catalog-csv-dify-copy" type="button">Copy CSV for Dify</button>
             </div>
@@ -837,7 +850,7 @@
         renderDedupeCost();
       </script>
       <script type="module">
-        import { mountCatalogCsvInput } from './catalog-csv-input.mjs?v=9';
+        import { mountCatalogCsvInput } from './catalog-csv-input.mjs?v=10';
         mountCatalogCsvInput(document);
       </script>
     </section>

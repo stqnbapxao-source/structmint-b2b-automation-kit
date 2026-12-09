@@ -71,7 +71,7 @@ Download the [sample Excel, CSV, WebP ZIP, and Whisper captions](https://stqnbap
 
 [Prepare your own CSV files for Excel](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-csv) in the browser. **Try two sample supplier CSVs** shows how one SKU remains separate between suppliers before you start an Actor. For your own supplier exports, select the files together. Columns align by header name even if they appear in a different order. Choose the columns that must match together and preview the output rows and Actor charges before copying the input. Select `Supplier` and `sku` if suppliers can reuse the same identifier, or `sku` and `Image Src` to keep distinct photos for the same SKU.
 
-If you start with an Excel workbook, copy cells with their header row into the [catalog tool](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-csv) and choose **Tab (copied cells)**, or save the needed worksheet as **CSV UTF-8** and select that file. Check that the SKU column still has its leading zeros before copying the Actor input. The generated input requests `OUTPUT.xlsx`.
+When two matching rows contain different values, choose whether the most complete row, an earlier row, or a later row takes priority. Check the merge order shown for multiple files. For example, prefer later rows when your latest supplier export is last and should supply the current price. Other rows can still fill empty cells. This setting travels with the workbook JSON. If you start with Excel, copy cells with headers and choose **Tab (copied cells)** or save the worksheet as **CSV UTF-8**. Check that SKUs keep their leading zeros before copying the input for `OUTPUT.xlsx`.
 
 ### Turn a catalog CSV into a WebP ZIP
 

@@ -9,9 +9,10 @@ test('prepares a workbook with exact column names, original CSV text and no samp
   assert.equal(catalog.rowCount, 2);
   assert.deepEqual(JSON.parse(catalogWorkbookJson(catalog, 'Item Code')), {
     records: [], csvText: csv, mode: 'generic', dedupeKeys: ['Item Code'],
-    caseSensitive: true, normalizeUrls: false, exportFormat: 'xlsx',
+    caseSensitive: true, normalizeUrls: false, survivorship: 'most-complete', exportFormat: 'xlsx',
   });
   assert.throws(() => catalogWorkbookJson(catalog, 'item code'), /matching columns/);
+  assert.throws(() => catalogWorkbookJson(catalog, 'Item Code', 'latest'), /supported duplicate row priority/);
 });
 
 test('previews different photos under one SKU and tracks incomplete keys', () => {
@@ -70,6 +71,7 @@ test('combines supplier files by named columns, preserves zeros, and previews co
   assert.equal(previewCatalogMatches(catalog, ['Supplier', 'sku']).outputRows, 2);
   const input = JSON.parse(catalogWorkbookJson(catalog, ['Supplier', 'sku']));
   assert.deepEqual(inspectCatalogCsv(input.csvText).rows, catalog.rows);
+  assert.equal(JSON.parse(catalogWorkbookJson(catalog, ['Supplier', 'sku'], 'first-seen')).survivorship, 'first-seen');
   assert.equal(combineCatalogCsv([first]).csv, first);
 });
 
@@ -128,6 +130,8 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
     createElement: control,
   };
   mountCatalogCsvInput(page);
+  const priority = controls.get('#catalog-csv-priority');
+  priority.value = 'most-complete';
   const copy = controls.get('#catalog-csv-dify-copy');
   const fallback = controls.get('#catalog-csv-dify-fallback');
   const csv = controls.get('#catalog-csv-dify-text');
@@ -149,13 +153,15 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
 
   form.elements.csvText.value = '';
   form.elements.csvSeparator.value = 'comma';
-  form.elements.csvFile.files = ['sku,Title\n00105,Tee', 'Price,sku\n19.99,00105'].map(text => ({
+  form.elements.csvFile.files = ['sku,Title\n00105,Tee', 'Price,sku\n19.99,00105'].map((text, index) => ({
+    name: index === 0 ? 'first.csv' : 'second.csv',
     size: text.length,
     text: async () => text,
   }));
   form.elements.csvFile.listeners.change();
   await form.listeners.submit(submit);
   assert.match(controls.get('#catalog-csv-status').textContent, /2 input rows across 2 files/);
+  assert.equal(controls.get('#catalog-csv-source-order').textContent, 'Merge order: 1. first.csv → 2. second.csv');
   await copy.listeners.click();
   assert.equal(csv.value, 'sku,Title,Price\r\n00105,Tee,\r\n00105,,19.99');
 
@@ -193,6 +199,14 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
     waitSecs: 0,
     callOptions: { memory: 512, maxTotalChargeUsd: 2.17 },
   });
+  const keys = controls.get('#catalog-csv-key-options');
+  keys.querySelectorAll = () => [{ value: 'sku' }];
+  priority.value = 'last-seen';
+  priority.listeners.change();
+  const prioritized = JSON.parse(controls.get('#catalog-csv-json').value);
+  assert.equal(prioritized.survivorship, 'last-seen');
+  assert.deepEqual(JSON.parse(mcpJson.value).input, prioritized);
+  assert.equal(makeUrl.value, catalogLaunchUrl(2.17));
   await controls.get('#catalog-csv-make-copy').listeners.click();
   assert.equal(makeUrl.selected, true);
   await controls.get('#catalog-csv-mcp-copy').listeners.click();
@@ -208,6 +222,7 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
 
   await form.listeners.submit(submit);
   assert.match(controls.get('#catalog-csv-status').textContent, /1 input row\./);
+  assert.equal(controls.get('#catalog-csv-source-order').hidden, true);
   assert.equal(controls.get('#catalog-csv-json').value, '');
   assert.equal(makeUrl.value, '');
   assert.equal(mcpJson.value, '');
@@ -217,7 +232,6 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
   form.elements.csvSeparator.value = 'comma';
   form.elements.csvText.listeners.input();
   await form.listeners.submit(submit);
-  const keys = controls.get('#catalog-csv-key-options');
   keys.querySelectorAll = () => [{ value: 'order_id' }];
   keys.listeners.change();
   assert.match(controls.get('#catalog-csv-status').textContent, /scientific notation in 1 row\./);

@@ -7,6 +7,7 @@ const DIFY_CATALOG_MAX_LENGTH = 20_000;
 const SCIENTIFIC_NOTATION = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)[eE][+-]\d+$/;
 const encoder = new TextEncoder();
 const separators = { comma: ',', semicolon: ';', tab: '\t' };
+const mergePriorities = new Set(['most-complete', 'first-seen', 'last-seen']);
 const sampleSupplierFiles = [
   'Supplier,sku,Title\nNorth,00105,"Cotton Tee, Blue"',
   'sku,Price,Supplier\n00105,19.99,North\n00105,20.99,South',
@@ -125,10 +126,12 @@ export function previewCatalogMatches(catalog, selection) {
  * Serialize a Dataset Merger run using exact-match columns and Excel output.
  * @param {{csv: string, columns: string[]}} catalog Previously checked CSV.
  * @param {string|string[]} selection Column or columns to use as the match key.
+ * @param {string} [priority='most-complete'] Which source rows supply conflicting values first.
  * @returns {string} Actor input to paste into Apify Console.
  * @throws {Error} If the column is absent or the serialized JSON is too large.
  */
-export function catalogWorkbookJson(catalog, selection) {
+export function catalogWorkbookJson(catalog, selection, priority = 'most-complete') {
+  if (!mergePriorities.has(priority)) throw new Error('Choose a supported duplicate row priority.');
   const body = JSON.stringify({
     records: [],
     csvText: catalog.csv,
@@ -136,6 +139,7 @@ export function catalogWorkbookJson(catalog, selection) {
     dedupeKeys: matchColumns(catalog.columns, selection),
     caseSensitive: true,
     normalizeUrls: false,
+    survivorship: priority,
     exportFormat: 'xlsx',
   }, null, 2);
   if (encoder.encode(body).length > MAX_INPUT_BYTES) {
@@ -167,6 +171,8 @@ export function mountCatalogCsvInput(page) {
   const form = page.querySelector('#catalog-csv-form');
   const fields = page.querySelector('#catalog-csv-fields');
   const keys = page.querySelector('#catalog-csv-key-options');
+  const priority = page.querySelector('#catalog-csv-priority');
+  const sourceOrder = page.querySelector('#catalog-csv-source-order');
   const json = page.querySelector('#catalog-csv-json');
   const actions = page.querySelector('#catalog-csv-actions');
   const status = page.querySelector('#catalog-csv-status');
@@ -186,7 +192,7 @@ export function mountCatalogCsvInput(page) {
   const mcpJson = page.querySelector('#catalog-csv-mcp-json');
   const mcpCopy = page.querySelector('#catalog-csv-mcp-copy');
   const mcpStatus = page.querySelector('#catalog-csv-mcp-status');
-  if (!form || !fields || !keys || !json || !actions || !status || !copy || !sample
+  if (!form || !fields || !keys || !priority || !sourceOrder || !json || !actions || !status || !copy || !sample
     || !difyCopy || !difyFallback || !difyCsv || !estimateRows || !estimateCap || !capNote
     || !makeOptions || !makeUrl || !makeCopy || !makeStatus
     || !mcpOptions || !mcpJson || !mcpCopy || !mcpStatus) return;
@@ -240,11 +246,11 @@ export function mountCatalogCsvInput(page) {
   /**
    * Display a prepared catalog's match columns and starting estimate.
    * @param {ReturnType<typeof inspectCatalogCsv>} prepared Validated, Actor-ready catalog.
-   * @param {number} fileCount Number of sources used to prepare the catalog.
+   * @param {string[]} fileNames Files in merge order. Empty for pasted rows.
    * @param {string[]} selected Columns to check in the form initially.
    * @returns {void}
    */
-  function showCatalog(prepared, fileCount, selected = []) {
+  function showCatalog(prepared, fileNames, selected = []) {
     catalog = prepared;
     const choices = page.createDocumentFragment();
     for (const column of catalog.columns) {
@@ -259,7 +265,12 @@ export function mountCatalogCsvInput(page) {
     keys.replaceChildren(choices);
     const rows = catalog.rowCount.toLocaleString('en-US');
     const rowLabel = catalog.rowCount === 1 ? 'input row' : 'input rows';
-    const scope = fileCount > 1 ? ` across ${fileCount.toLocaleString('en-US')} files` : '';
+    const multipleFiles = fileNames.length > 1;
+    const scope = multipleFiles ? ` across ${fileNames.length.toLocaleString('en-US')} files` : '';
+    sourceOrder.hidden = !multipleFiles;
+    sourceOrder.textContent = multipleFiles
+      ? `Merge order: ${fileNames.map((name, index) => `${index + 1}. ${name}`).join(' → ')}`
+      : '';
     updateEstimate(catalog.rowCount);
     fields.hidden = false;
     difyCopy.disabled = catalog.csv.length > DIFY_CATALOG_MAX_LENGTH;
@@ -285,7 +296,8 @@ export function mountCatalogCsvInput(page) {
       }
       const sources = usePasted ? [pasted] : await Promise.all(files.map(file => file.text()));
       if (current !== revision) return;
-      showCatalog(combineCatalogCsv(sources, separators[form.elements.csvSeparator.value]), sources.length);
+      const fileNames = usePasted ? [] : files.map(file => file.name);
+      showCatalog(combineCatalogCsv(sources, separators[form.elements.csvSeparator.value]), fileNames);
     } catch (error) {
       if (current === revision) status.textContent = error.message;
     }
@@ -307,7 +319,7 @@ export function mountCatalogCsvInput(page) {
       return;
     }
     try {
-      json.value = catalogWorkbookJson(catalog, selection);
+      json.value = catalogWorkbookJson(catalog, selection, priority.value);
       const { outputRows, partialKeyRows, blankKeyRows, scientificKeyRows } = previewCatalogMatches(catalog, selection);
       updateEstimate(outputRows);
       actions.hidden = false;
@@ -322,15 +334,19 @@ export function mountCatalogCsvInput(page) {
     }
   }
 
-  keys.addEventListener('change', () => {
+  /** Update the run input after a change in matching columns or merge priority. @returns {void} */
+  function updateMatchingPreview() {
     showMatchingPreview(Array.from(keys.querySelectorAll('input:checked'), checkbox => checkbox.value));
-  });
+  }
+
+  keys.addEventListener('change', updateMatchingPreview);
+  priority.addEventListener('change', updateMatchingPreview);
 
   sample.addEventListener('click', () => {
     clearPreview();
     const selected = ['Supplier', 'sku'];
     try {
-      showCatalog(combineCatalogCsv(sampleSupplierFiles), sampleSupplierFiles.length, selected);
+      showCatalog(combineCatalogCsv(sampleSupplierFiles), ['Sample supplier file 1', 'Sample supplier file 2'], selected);
       showMatchingPreview(selected);
       if (!actions.hidden) status.textContent = `Sample from two suppliers. ${status.textContent}`;
     } catch (error) {
