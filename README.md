@@ -519,6 +519,12 @@ Open the Dataset item and check the `pageNumber`, `headers`, and `rows` in each 
 
 For an MCP client, use the [PDF skill's capped example](./skills/structmint-pdf-ocr-tables/SKILL.md#check-row-order-on-one-digital-pdf) to check the same document and retrieve the existing run's Dataset.
 
+#### Mixed upright rows and rotated labels
+
+[Kamal Mosadegh's one-page fixture](https://gist.github.com/kamalmosadegh/aa4f6ef8d616edfbfabd7b09c2f62d59/0242eb3d8ecad587d547aa038ca76414370a98a0) uses upright values with a vertical label in one row and another label spanning two rows. The current Apify build `1.0.12` identifies a partial table and misses the last value. In a local candidate, [the extracted CSV](./docs/sample-outputs/pdf-ruled-rotated-labels-candidate.csv) retains all three data rows, attaches `TOTAL` to A2, and records `SUBTOTAL` on A3 and A4. The fixture has no column headings, so the CSV uses `column_1` and `column_2` for the upright cells and `Rotated label` for the vertical text.
+
+In a second local edition, only the value on A4 changed from `56.00` to `59.00`. Watch reported one changed cell using `column_1` as the row key, with zero added or removed rows. The candidate evaluation is local. Wait for an Apify release of this fix before depending on this layout in a scheduled Watch.
+
 ### Compare a sparse vector PDF with a scan
 
 In this [two-page synthetic PDF](./samples/sparse-vector-and-raster-tables.pdf), both pages have the same 18 extractable characters. Page 1 has a fully populated vector grid. Page 2 paints that same grid as an image and carries a hidden text layer.
