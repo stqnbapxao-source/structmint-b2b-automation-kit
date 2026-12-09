@@ -242,6 +242,25 @@ def test_bulk_media_downloader_builds_payload_and_invokes(monkeypatch: pytest.Mo
     assert any(m[0] == "text" and "photo.webp" in m[1] for m in messages)
 
 
+def test_bulk_workflow_uses_one_capped_webp_export() -> None:
+    """Check the downloadable template against the plugin's current input builder."""
+    workflow = PLUGIN_ROOT.parents[1] / "workflows" / "dify" / "product-image-to-webp-zip.yml"
+    graph = yaml.safe_load(workflow.read_bytes())["workflow"]["graph"]
+    tool = next(node["data"] for node in graph["nodes"] if node["id"] == "convert")
+    assert tool["tool_parameters"]["urls_text"]["value"] == ["start", "image_url"]
+    assert tool["retry_config"]["retry_enabled"] is False
+    settings = {name: setting["value"] for name, setting in tool["tool_configurations"].items()}
+    media_url = "https://example.com/catalog.png"
+    actor_input, cap, _ = _make_tool(BulkMediaDownloaderTool).build_actor_input({
+        **settings, "urls_text": media_url,
+    })
+    assert actor_input["urlsText"] == media_url
+    assert actor_input["maxFiles"] == 1
+    assert actor_input["imageFormat"] == "webp"
+    assert actor_input["createZipArchive"] is True
+    assert cap == 0.01
+
+
 def test_bulk_media_downloader_validation_errors() -> None:
     tool = _make_tool(BulkMediaDownloaderTool)
     with pytest.raises(StructMintInputError, match="Provide at least one"):
@@ -256,7 +275,7 @@ def test_bulk_media_downloader_validation_errors() -> None:
 
 
 def test_catalog_workflow_validates_keys_before_building_a_capped_actor_input() -> None:
-    """Verify the imported workflow forwards valid composite keys to the 0.2.0 tool."""
+    """Verify the imported workflow forwards valid composite keys to the current tool."""
     workflow = PLUGIN_ROOT.parents[1] / "workflows" / "dify" / "catalog-dedupe-to-excel.yml"
     package = workflow.with_suffix(".ifpkg")
     yaml_bytes = workflow.read_bytes()

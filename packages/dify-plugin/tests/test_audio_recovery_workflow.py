@@ -58,11 +58,27 @@ def test_app_package_matches_yaml_and_contains_only_read_routes():
 
 
 @pytest.mark.parametrize("package_path", sorted(WORKFLOWS.glob("*.ifpkg")), ids=lambda path: path.stem)
-def test_app_package_dsl_has_no_yaml_aliases(package_path: Path) -> None:
-    """Match Dify's app package reader, which rejects YAML aliases before import."""
+def test_app_package_contains_the_yaml_without_aliases(package_path: Path) -> None:
+    """Check that both downloads contain the same DSL and that Dify can parse it."""
     with ZipFile(package_path) as package:
         app_dsl = package.read("app.yaml")
+    assert app_dsl == package_path.with_suffix(".yml").read_bytes()
     assert not any(isinstance(event, yaml.AliasEvent) for event in yaml.parse(app_dsl))
+
+
+def test_marketplace_workflows_pin_the_same_plugin_release() -> None:
+    """Prevent the same Dify workspace from seeing mismatched dependency requests."""
+    manifest = yaml.safe_load((Path(__file__).resolve().parents[1] / "manifest.yaml").read_bytes())
+    identifiers: set[str] = set()
+    for name in ("catalog-dedupe-to-excel", "product-image-to-webp-zip", "transcribe-audio-with-recovery"):
+        app = yaml.safe_load((WORKFLOWS / f"{name}.yml").read_bytes())
+        [dependency] = app["dependencies"]
+        identifier = dependency["value"]["marketplace_plugin_unique_identifier"]
+        [tool] = [node["data"] for node in app["workflow"]["graph"]["nodes"] if node["data"]["type"] == "tool"]
+        assert identifier == tool["plugin_unique_identifier"]
+        assert identifier.startswith(f'{manifest["author"]}/{manifest["name"]}:{manifest["version"]}@')
+        identifiers.add(identifier)
+    assert len(identifiers) == 1
 
 
 def test_checks_run_identity_and_bounds_results():

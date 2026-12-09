@@ -12,7 +12,7 @@ dependencies:
 - current_identifier: null
   type: marketplace
   value:
-    marketplace_plugin_unique_identifier: structmint/structmint_automation:0.2.0@1a34e4381a8e9d589df2131dcfd5e3f713d36427598cb6c6fca3d17fb0f0c5a8
+    marketplace_plugin_unique_identifier: structmint/structmint_automation:0.2.1@3adc3783948014cdf50dd3b5ea2b931689b129178f1eecd37990964e3b077913
 workflow:
   conversation_variables: []
   environment_variables: []
@@ -104,7 +104,7 @@ workflow:
         provider_name: structmint/structmint_automation/structmint_automation
         provider_type: builtin
         plugin_id: structmint/structmint_automation
-        plugin_unique_identifier: structmint/structmint_automation:0.2.0@1a34e4381a8e9d589df2131dcfd5e3f713d36427598cb6c6fca3d17fb0f0c5a8
+        plugin_unique_identifier: structmint/structmint_automation:0.2.1@3adc3783948014cdf50dd3b5ea2b931689b129178f1eecd37990964e3b077913
         tool_name: bulk_media_downloader
         tool_label: Bulk File & Media Downloader
         tool_node_version: '2'
