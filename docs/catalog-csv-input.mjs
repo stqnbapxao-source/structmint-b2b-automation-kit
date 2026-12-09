@@ -10,17 +10,17 @@ const DIFY_CATALOG_MAX_LENGTH = 20_000;
 const DIFY_MATCH_COLUMNS_MAX_LENGTH = 500;
 const SCIENTIFIC_NOTATION = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)[eE][+-]\d+$/;
 const encoder = new TextEncoder();
-const separators = { comma: ',', semicolon: ';', tab: '\t' };
+const separators = { comma: ',', semicolon: ';', tab: '\t', auto: 'auto' };
 const mergePriorities = new Set(['most-complete', 'first-seen', 'last-seen']);
 const sampleSupplierFiles = [
   'Supplier,sku,Title\nNorth,00105,"Cotton Tee, Blue"',
-  'sku,Price,Supplier\n00105,19.99,North\n00105,20.99,South',
+  'sku;Price;Supplier\n00105;19.99;North\n00105;20.99;South',
 ];
 
 /**
  * Check the CSV format and expose column names and a conservative charge row count.
  * @param {string} csv Sheet data with its header row and optional Excel separator declaration.
- * @param {string} delimiter Selected column separator if there is no declaration.
+ * @param {string} delimiter Column separator or auto if there is no declaration.
  * @returns {{csv: string, columns: string[], rows: string[][], rowCount: number, hasUnnamedColumns: boolean}} Actor-ready CSV, parsed rows and dimensions.
  * @throws {Error} If the input exceeds the Actor's limits or has ambiguous columns.
  */
@@ -31,6 +31,17 @@ export function inspectCatalogCsv(csv, delimiter = ',') {
   const declaration = /^(?:\uFEFF)?sep=([,;\t])(?:\r\n|\n|\r)/i.exec(csv);
   const source = declaration ? csv.slice(declaration[0].length) : csv;
   const separator = declaration?.[1] ?? delimiter;
+  return separator === 'auto' ? detectCatalogCsv(source) : parseCatalogCsv(source, separator);
+}
+
+/**
+ * Reads one CSV with a known delimiter and creates an equivalent Actor input.
+ * @param {string} source CSV without the Excel separator declaration.
+ * @param {string} separator Column separator.
+ * @returns {{csv: string, columns: string[], rows: string[][], rowCount: number, hasUnnamedColumns: boolean}} Actor-ready CSV and parsed rows.
+ * @throws {Error} If the rows or columns cannot be read unambiguously.
+ */
+function parseCatalogCsv(source, separator) {
   const [header = [], ...rows] = readCsvRows(source, separator).filter(row => row.some(value => value.trim()));
   if (!rows.length) throw new Error('Include a header row and at least one data row.');
   if (rows.length > MAX_INPUT_ROWS) throw new Error('Dataset Merger accepts up to 50,000 input rows per run. Split this CSV first.');
@@ -46,9 +57,40 @@ export function inspectCatalogCsv(csv, delimiter = ',') {
 }
 
 /**
+ * Detects a delimiter only when exactly one parse yields multiple named columns.
+ * @param {string} source CSV without the Excel separator declaration.
+ * @returns {ReturnType<typeof parseCatalogCsv>} Actor-ready CSV and parsed rows.
+ * @throws {Error} If the file has multiple viable interpretations or cannot be read.
+ */
+function detectCatalogCsv(source) {
+  let detected;
+  let singleColumn;
+  let commaError;
+  for (const separator of [separators.comma, separators.semicolon, separators.tab]) {
+    let parsed;
+    try {
+      parsed = parseCatalogCsv(source, separator);
+    } catch (cause) {
+      if (separator === separators.comma) commaError = cause;
+      continue;
+    }
+    if (parsed.columns.length === 1) {
+      if (separator === separators.comma) singleColumn = parsed;
+      continue;
+    }
+    if (detected) {
+      throw new Error('More than one separator fits. Choose the column separator or add an Excel sep= line to this file.');
+    }
+    detected = parsed;
+  }
+  if (detected || singleColumn) return detected ?? singleColumn;
+  throw new Error('Could not detect the column separator. Choose it explicitly and check the CSV.', { cause: commaError });
+}
+
+/**
  * Align local supplier CSV files by header name and preserve their data rows as text.
  * @param {string[]} csvFiles CSV text in selection order.
- * @param {string} delimiter Selected separator for files without an Excel separator declaration.
+ * @param {string} delimiter A separator or auto for files without an Excel separator declaration.
  * @returns {ReturnType<typeof inspectCatalogCsv>} One catalog and its normalized CSV for the Actor.
  * @throws {Error} If a source is invalid or the combined catalog exceeds the supported limits.
  */
@@ -463,7 +505,7 @@ export function mountCatalogCsvInput(page) {
     clearPreview();
     const selected = ['Supplier', 'sku'];
     try {
-      showCatalog(combineCatalogCsv(sampleSupplierFiles), ['Sample supplier file 1', 'Sample supplier file 2'], selected);
+      showCatalog(combineCatalogCsv(sampleSupplierFiles, 'auto'), ['Sample supplier file 1', 'Sample supplier file 2'], selected);
       showMatchingPreview(selected);
       if (!actions.hidden) status.textContent = `Sample from two suppliers. ${status.textContent}`;
     } catch (error) {

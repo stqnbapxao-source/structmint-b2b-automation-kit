@@ -92,6 +92,31 @@ test('combines supplier files by named columns, preserves zeros, and previews co
   assert.equal(combineCatalogCsv([first]).csv, first);
 });
 
+test('detects the separator of each supplier file before combining matching columns', () => {
+  const comma = 'Supplier,sku,Title\nNorth,00105,"Cotton, Blue"';
+  const semicolon = 'sku;Price;Supplier\n00105;19,99;North\n00105;20,99;South';
+  const tab = 'Supplier\tsku\tTitle\nWest\t00300\tWool';
+  const catalog = combineCatalogCsv([comma, semicolon, tab], 'auto');
+  assert.deepEqual(catalog.columns, ['Supplier', 'sku', 'Title', 'Price']);
+  assert.deepEqual(catalog.rows, [
+    ['North', '00105', 'Cotton, Blue', ''],
+    ['North', '00105', '', '19,99'],
+    ['South', '00105', '', '20,99'],
+    ['West', '00300', 'Wool', ''],
+  ]);
+  assert.equal(previewCatalogMatches(catalog, ['Supplier', 'sku']).outputRows, 3);
+  assert.equal(JSON.parse(catalogWorkbookJson(catalog, 'sku')).csvText, catalog.csv);
+});
+
+test('asks for an explicit separator when two readings fit', () => {
+  const ambiguous = 'sku,price;cost\n00105,19;20';
+  assert.throws(() => combineCatalogCsv(['sku,Title\n00001,Tee', ambiguous], 'auto'),
+    /CSV file 2:.*choose.*separator/i);
+  assert.deepEqual(inspectCatalogCsv(ambiguous, ';').columns, ['sku,price', 'cost']);
+  assert.deepEqual(inspectCatalogCsv('sep=;\n' + ambiguous, 'auto').columns, ['sku,price', 'cost']);
+  assert.deepEqual(inspectCatalogCsv('sku\n00105', 'auto').rows, [['00105']]);
+});
+
 test('rejects ambiguous supplier columns and limits the combined row count and padded size', () => {
   assert.throws(() => combineCatalogCsv(['sku,title\n1,Tee', 'sku,\n2,Blue']), /CSV file 2.*Name every column/);
   const bulk = 'sku\n' + '001\n'.repeat(25_001);
@@ -173,8 +198,8 @@ test('previews repeated keys locally and prepares the same capped workbook for M
   assert.equal(csv.value, '');
 
   form.elements.csvText.value = '';
-  form.elements.csvSeparator.value = 'comma';
-  form.elements.csvFile.files = ['sku,Title\n00105,Tee', 'Price,sku\n19.99,00105'].map((text, index) => ({
+  form.elements.csvSeparator.value = 'auto';
+  form.elements.csvFile.files = ['sku,Title\n00105,Tee', 'Price;sku\n19.99;00105'].map((text, index) => ({
     name: index === 0 ? 'first.csv' : 'second.csv',
     size: text.length,
     text: async () => text,

@@ -918,7 +918,7 @@
         <p class="estimate-notes"><strong>Try the sample catalog</strong> uses two synthetic rows when the source fields are empty. Choose <strong>Output Export Format</strong> with both CSV and Excel to download both files. For your own data, add a CSV, URL, or Dataset and set <strong>Deduplication Key Fields</strong> to your columns, such as <code>sku</code>.</p>
         <div class="csv-panel" id="catalog-csv">
           <h3>Prepare a CSV for Excel</h3>
-          <p class="estimate-notes">Try the two sample supplier CSVs to see which keys repeat and how many rows match. The preview runs in your browser and needs no Apify account. For multiple files, use matching header names and the same separator unless the files declare it. Submit the resulting JSON in Apify when you want the Excel workbook.</p>
+          <p class="estimate-notes">Try the two sample supplier CSVs to see which keys repeat and how many rows match. The preview runs in your browser and needs no Apify account. For files with different separators, select <strong>Detect separately for each file</strong> and check the columns before copying the workbook input. Submit the resulting JSON in Apify when you want the Excel workbook.</p>
           <p class="estimate-notes">For an Excel workbook, save the worksheet as CSV UTF-8, or copy cells with headers and select <strong>Tab (copied cells)</strong>. Before exporting, <a href="https://support.microsoft.com/en-us/excel/keeping-leading-zeros-and-large-numbers">keep long identifiers and codes with leading zeros as text</a>.</p>
           <form id="catalog-csv-form" hidden>
             <label for="catalog-csv-file">Choose CSV files</label>
@@ -930,6 +930,7 @@
               <option value="comma">Comma</option>
               <option value="semicolon">Semicolon</option>
               <option value="tab">Tab (copied cells)</option>
+              <option value="auto">Detect separately for each file</option>
             </select>
             <div class="cta-row">
               <button class="btn" type="submit">Read CSV columns</button>
@@ -1019,7 +1020,7 @@
         </div>
       </div>
       <script type="module" id="dedupe-cost-script">
-        import { estimateCatalogDataset, mountCatalogCsvInput } from './catalog-csv-input.mjs?v=13';
+        import { estimateCatalogDataset, mountCatalogCsvInput } from './catalog-csv-input.mjs?v=14';
         const dedupeCostForm = document.querySelector('#dedupe-cost-form');
         const dedupeCostError = document.querySelector('#dedupe-cost-error');
         const dedupeCapError = document.querySelector('#dedupe-cap-error');
