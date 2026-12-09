@@ -27,7 +27,7 @@ const requests = {
 };
 
 /**
- * Copy a request template and show the existing discussion for the selected product.
+ * Copy a request template and link to support for the selected Actor.
  * @param {HTMLElement} section Section containing the discussion links and fallback textarea.
  * @param {Clipboard|undefined} clipboard Clipboard available in the browser.
  * @returns {void}
@@ -40,22 +40,24 @@ export function setupSampleRequestChoices(section, clipboard = navigator.clipboa
 
   for (const button of section.querySelectorAll('[data-sample-request]')) {
     const fields = requests[button.dataset.sampleRequest];
-    const discussion = button.closest('li')?.querySelector('a[href]');
-    if (!Array.isArray(fields) || !discussion) continue;
+    const row = button.closest('li');
+    const discussion = row?.querySelector('a[href]');
+    const actorIssues = row?.querySelector('a[data-apify-request]');
+    if (!Array.isArray(fields) || !discussion || !actorIssues) continue;
     button.hidden = false;
     button.addEventListener('click', async () => {
       const template = fields.join('\n');
       try {
         await clipboard.writeText(template);
         fallback.hidden = true;
-        status.textContent = 'Template copied. Open the linked discussion and paste it into a comment.';
+        status.textContent = 'Template copied. Paste it into one new Apify issue or one comment in the linked discussion.';
       } catch {
         output.value = template;
         fallback.hidden = false;
-        status.textContent = 'Template selected. Copy it, then paste it into a comment on the linked page.';
+        status.textContent = 'Template selected. Copy it, then paste it into one new Apify issue or one comment in the linked discussion.';
       }
-      continuation.href = discussion.href;
-      continuation.textContent = `Open the discussion for ${discussion.textContent.trim()}`;
+      continuation.href = actorIssues.href;
+      continuation.textContent = `Open Apify Issues for ${discussion.textContent.trim()}`;
       continuation.hidden = false;
       if (!fallback.hidden) {
         output.focus();

@@ -4,6 +4,9 @@ import { test } from 'node:test';
 import { setupSampleRequestChoices } from '../docs/sample-request.mjs';
 
 const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+const actorIssues = Object.fromEntries([...html.matchAll(
+  /data-sample-request="([^"]+)"[^\n]*\n\s*<a data-apify-request href="([^"]+)"/g,
+)].map(([, product, href]) => [product, { href }]));
 
 /**
  * Mount request controls in a small DOM double.
@@ -25,7 +28,7 @@ function mount(clipboard) {
   );
   const buttons = Object.fromEntries(Object.keys(discussions).map(id => [id, {
     hidden: true, dataset: { sampleRequest: id },
-    closest() { return { querySelector: () => discussions[id] }; },
+    closest() { return { querySelector: selector => selector === 'a[data-apify-request]' ? actorIssues[id] : discussions[id] }; },
     addEventListener(_event, callback) { this.click = callback; },
   }]));
   const controls = {
@@ -45,6 +48,13 @@ test('keeps each request template paired with the existing Actor issue', () => {
   assert.deepEqual(links.map(([, issue, product]) => [product, issue]), [
     ['bulk', '2'], ['dedupe', '4'], ['audio', '3'], ['pdf', '1'],
   ]);
+  assert.deepEqual(Object.entries(actorIssues).map(([product, { href }]) => [product, href]), [
+    ['bulk', 'https://apify.com/structmint/bulk-file-media-downloader/issues'],
+    ['dedupe', 'https://apify.com/structmint/dataset-lead-dedupe-normalizer/issues'],
+    ['audio', 'https://apify.com/structmint/audio-podcast-transcriber/issues'],
+    ['pdf', 'https://apify.com/structmint/pdf-structured-tables-watch/issues'],
+    ['sheets', 'https://apify.com/structmint/google-sheets-dataset-sync/issues'],
+  ]);
   assert.match(html, /href="#request-bulk-sample"/);
 });
 
@@ -52,11 +62,11 @@ test('copies the selected request with a sample, batch size and expected result'
   const texts = [];
   const { buttons, status, fallback, continuation } = mount({ writeText: async text => texts.push(text) });
   assert.equal(continuation.hidden, true);
-  for (const [key, number] of [['bulk', 2], ['dedupe', 4], ['audio', 3], ['pdf', 1]]) {
+  for (const key of ['bulk', 'dedupe', 'audio', 'pdf']) {
     assert.equal(buttons[key].hidden, false);
     await buttons[key].click();
     assert.equal(continuation.hidden, false);
-    assert.match(continuation.href, new RegExp(`/issues/${number}$`));
+    assert.equal(continuation.href, actorIssues[key].href);
   }
   assert.equal(new Set(texts).size, 4);
   for (const text of texts) {
@@ -83,11 +93,11 @@ test('selects the same request template when clipboard access fails', async () =
   assert.match(output.value, /audio or RSS URL/);
   assert.match(status.textContent, /Template selected/);
   assert.equal(continuation.hidden, false);
-  assert.match(continuation.href, /\/issues\/3$/);
+  assert.equal(continuation.href, actorIssues.audio.href);
   assert.match(continuation.textContent, /Podcast or audio transcription/);
 });
 
-test('routes a synthetic Sheets sync case from the key checker to the existing Hashnode discussion', async () => {
+test('routes a synthetic Sheets sync case to Apify and keeps the existing Hashnode discussion', async () => {
   const { buttons, status, fallback, output, continuation } = mount({
     writeText: async () => { throw new Error('clipboard denied'); },
   });
@@ -99,10 +109,9 @@ test('routes a synthetic Sheets sync case from the key checker to the existing H
   assert.match(output.value, /00105/);
   assert.match(output.value, /append or upsert, and whether you retried a run/);
   assert.match(output.value, /rows should insert or update/);
-  assert.match(status.textContent, /comment on the linked page/);
+  assert.match(status.textContent, /one new Apify issue or one comment/);
   assert.equal(continuation.hidden, false);
-  const href = new URL(continuation.href);
-  assert.equal(href.origin, 'https://hashnode.com');
-  assert.match(href.pathname, /^\/posts\/fixing-unattended-apify-to-google-sheets-.*\/6b176f2a3bd91a85ecfbe1af$/);
+  assert.equal(continuation.href, actorIssues.sheets.href);
+  assert.match(html, /https:\/\/hashnode\.com\/posts\/fixing-unattended-apify-to-google-sheets-[^"/]+\/6b176f2a3bd91a85ecfbe1af/);
   assert.match(continuation.textContent, /Google Sheets sync/);
 });
