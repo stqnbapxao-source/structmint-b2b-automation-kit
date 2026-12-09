@@ -244,7 +244,7 @@ test('keeps successful chunks and the partial-run flag while ordinary skipped ep
 test('recovers caption files for an existing episode with RAG disabled', () => {
   const signedUrl = 'https://example.test/caption.srt?signature=fixture';
   const { receipt, expand } = checkEpisodeOutput([{
-    itemId: 'ep1', status: 'transcribed', title: 'Episode 1', ragChunks: [],
+    itemId: 'ep1', status: 'transcribed', title: 'Episode 1', ragChunks: [], billedMinutes: 2,
     kvsArtifacts: { srtKey: 'Tập 1.srt', srtUrl: signedUrl, vttKey: 'episode.vtt' },
     markdown: '# Transcript\n',
   }], { itemsTranscribed: 1 });
@@ -252,13 +252,60 @@ test('recovers caption files for an existing episode with RAG disabled', () => {
   assert.equal(receipt.runUrl, runUrl);
   assert.equal(receipt.datasetComplete, true);
   assert.deepEqual(receipt.episodes, [{
-    itemId: 'ep1', title: 'Episode 1',
+    itemId: 'ep1', title: 'Episode 1', billedMinutes: 2,
     srt: { key: 'Tập 1.srt', recordUrl: `${root}/T%E1%BA%ADp%201.srt` },
     vtt: { key: 'episode.vtt', recordUrl: `${root}/episode.vtt` },
     markdown: { inlineText: '# Transcript\n' },
     ragChunkCount: 0,
   }]);
   assert.deepEqual(expand(), []);
+});
+
+test('explains a verified empty Watch skip using the same namespace', () => {
+  const { receipt, expand } = checkEpisodeOutput([], {
+    itemsTranscribed: 0, itemsSkippedWatch: 1, itemsFailed: 0, itemsSilent: 0,
+    watchStateKey: 'show-weekly', billedEventsTotal: {},
+  });
+
+  assert.equal(receipt.watchStateKey, 'show-weekly');
+  assert.equal(receipt.itemsSkippedWatch, 1);
+  assert.equal(receipt.itemsFailed, 0);
+  assert.equal(receipt.itemsSilent, 0);
+  assert.deepEqual(receipt.billedEventsTotal, {});
+  assert.equal(receipt.datasetComplete, true);
+  assert.match(receipt.review, /earlier completed run for this feed and watch namespace/);
+  assert.deepEqual(expand(), []);
+});
+
+test('keeps delivered caption files and recorded events in a run that hit its cap', () => {
+  const events = { 'audio-minute-transcribed': 12 };
+  const { receipt, expand } = checkEpisodeOutput([{
+    status: 'transcribed', vtt: 'WEBVTT\n', billedMinutes: 12,
+  }], {
+    itemsTranscribed: 1, itemsFailed: 0, itemsSkippedWatch: 0, itemsSilent: 1,
+    chargeLimitReached: true, billedEventsTotal: events,
+    totalAudioMinutesTranscribed: 18,
+  });
+
+  assert.deepEqual(receipt.billedEventsTotal, events);
+  assert.equal(receipt.episodes[0].billedMinutes, 12);
+  assert.equal(receipt.itemsSilent, 1);
+  assert.deepEqual(receipt.episodes[0].vtt, { inlineText: 'WEBVTT\n' });
+  assert.match(receipt.review, /download any available captions from this run/);
+  assert.throws(expand, /charge limit.*PodSampleExistingRun/);
+});
+
+test('preserves the absence of billing counts in older Audio records', () => {
+  const { receipt } = checkEpisodeOutput([{ status: 'transcribed', billedMinutes: -1 }], {
+    itemsTranscribed: 1, billedEventsTotal: { 'audio-minute-transcribed': '15' },
+  });
+  assert.equal(receipt.itemsSkippedWatch, null);
+  assert.equal(receipt.itemsFailed, null);
+  assert.equal(receipt.itemsSilent, null);
+  assert.equal(receipt.watchStateKey, null);
+  assert.equal(receipt.billedEventsTotal, null);
+  assert.equal(receipt.episodes[0].billedMinutes, null);
+  assert.equal(receipt.review, null);
 });
 
 test('keeps available captions and rejects vector export when the Dataset is incomplete', () => {
