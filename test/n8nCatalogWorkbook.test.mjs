@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { catalogWorkbookJson, inspectCatalogCsv } from '../docs/catalog-csv-input.mjs';
 
 const workflow = JSON.parse(readFileSync(new URL('../workflows/n8n/17-catalog-csv-to-excel-dedupe.json', import.meta.url)));
 const nodes = new Map(workflow.nodes.map(node => [node.name, node]));
@@ -224,6 +225,42 @@ test('requests the same duplicate-row priority as the catalog preview', () => {
   assert.equal(JSON.parse(evaluate(expression, { ...config, survivorship: undefined })).survivorship, 'most-complete');
   assert.throws(() => evaluate(expression, { ...config, csvText, survivorship: 'newest' }), /Set survivorship/);
   assert.throws(() => evaluate(expression, { ...config, dedupeColumn: 'Supplier' }), /Provide a catalog CSV/);
+});
+
+test('passes workbook JSON prepared in the browser with both match columns and the selected priority', () => {
+  const config = Object.fromEntries(nodes.get('Workbook Config').parameters.assignments.assignments.map(field => [field.name, field.value]));
+  assert.equal(config.workbookInputJson, '');
+  const csv = '"Supplier, Name",sku,Price\r\nNorth,00105,19.99\r\nNorth,00105,24.99\r\nSouth,00105,20.99';
+  const workbookInputJson = catalogWorkbookJson(inspectCatalogCsv(csv), ['Supplier, Name', 'sku'], 'last-seen');
+  const launch = nodes.get('Start Dedupe Run');
+  const chosen = { ...config, workbookInputJson, maxTotalChargeUsd: 0.04 };
+  const input = JSON.parse(evaluate(launch.parameters.jsonBody, chosen));
+  assert.deepEqual(input, JSON.parse(workbookInputJson));
+  assert.equal(input.csvText, csv);
+  assert.equal(new URL(evaluate(launch.parameters.url, chosen)).searchParams.get('maxTotalChargeUsd'), '0.04');
+  for (const anotherSource of [{ csvText: csv }, { publicCsvUrl: 'https://example.test/catalog.csv' }]) {
+    assert.throws(() => evaluate(launch.parameters.jsonBody, { ...chosen, ...anotherSource }), /Clear csvText and publicCsvUrl/);
+  }
+});
+
+test('rejects malformed workbook JSON and input outside the browser export shape', () => {
+  const config = Object.fromEntries(nodes.get('Workbook Config').parameters.assignments.assignments.map(field => [field.name, field.value]));
+  const expression = nodes.get('Start Dedupe Run').parameters.jsonBody;
+  const valid = JSON.parse(catalogWorkbookJson(inspectCatalogCsv('sku,Price\n00105,19.99'), 'sku'));
+  for (const workbookInputJson of [
+    '{"csvText":',
+    JSON.stringify(null),
+    JSON.stringify({ ...valid, records: [{ sku: 'unexpected' }] }),
+    JSON.stringify({ ...valid, sourceUrls: ['https://example.test/other.csv'] }),
+    JSON.stringify({ ...valid, maxTotalChargeUsd: 10 }),
+    JSON.stringify({ ...valid, csvText: '' }),
+    JSON.stringify({ ...valid, dedupeKeys: [] }),
+    JSON.stringify({ ...valid, dedupeKeys: ['sku', 'sku'] }),
+    JSON.stringify({ ...valid, caseSensitive: 'true' }),
+    JSON.stringify({ ...valid, survivorship: 'newest' }),
+  ]) {
+    assert.throws(() => evaluate(expression, { ...config, workbookInputJson }), /workbook JSON/i);
+  }
 });
 
 test('the native sample is manual, capped and ships without a credential', () => {
