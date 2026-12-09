@@ -4,7 +4,7 @@ Use the [StructMint Automation plugin](https://marketplace.dify.ai/plugin/struct
 
 ## Try one product image
 
-Import the [Dify app package](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/product-image-to-webp-zip.ifpkg) or the [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/product-image-to-webp-zip.yml). Both use [StructMint Automation 0.2.1](https://marketplace.dify.ai/plugin/structmint/structmint_automation). Select your Apify credential in **Convert and ZIP**, then paste this public URL into **Product image URL** and run the workflow once. [Dify app import](https://docs.dify.ai/en/cloud/use-dify/workspace/export-import-apps).
+Import the [Dify app package](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/0fc0b97728bb84cd5fec6a9cda65538ece60e9bc/workflows/dify/product-image-to-webp-zip.ifpkg) or the [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/0fc0b97728bb84cd5fec6a9cda65538ece60e9bc/workflows/dify/product-image-to-webp-zip.yml). Both use [StructMint Automation 0.2.1](https://marketplace.dify.ai/plugin/structmint/structmint_automation). Select your Apify credential in **Convert and ZIP**, then paste this public URL into **Product image URL** and run the workflow once. [Dify app import](https://docs.dify.ai/en/cloud/use-dify/workspace/export-import-apps).
 
 ```text
 https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png
