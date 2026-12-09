@@ -762,6 +762,48 @@ test('checks a retained ZIP before confirming completion or preparing another ba
   assert.equal(output.value, '');
 });
 
+test('requires an export that accounts for every entry in the retained ZIP', async () => {
+  const { dispatch, elements, nodes } = setupShopifyForm();
+  const rows = JSON.parse(readFileSync(new URL('../docs/sample-outputs/catalog-webp-dataset.json', import.meta.url), 'utf8'));
+  const downloaded = rows.filter(row => row.status === 'downloaded');
+  assert.equal(downloaded.length, 2);
+  const first = downloaded.find(row => row.zipEntryPath === 'pdf-structured-tables-watch.webp');
+  const second = downloaded.find(row => row !== first);
+  assert.ok(first);
+  assert.ok(second);
+  const oneRow = { name: 'catalog-export.json', text: async () => JSON.stringify([first]) };
+  const bothRows = { name: 'catalog-export.json', text: async () => JSON.stringify(rows) };
+  const fullZip = new Blob([readFileSync(new URL('../docs/sample-outputs/catalog-webp-preview.zip', import.meta.url))]);
+  const shortZip = new Blob([readFileSync(new URL('../docs/sample-outputs/one-webp-mcp-sample.zip', import.meta.url))]);
+  elements.pastedCsv.value = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8');
+  elements.archiveMode.value = 'webp';
+  elements.eventCapUsd.value = '0.05';
+  elements.previousDataset.files = [oneRow];
+  elements.previousZip = { files: [fullZip] };
+  const status = nodes.get('#shopify-csv-status');
+  const output = nodes.get('#shopify-csv-json');
+  const mcp = nodes.get('#shopify-csv-mcp-json');
+
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /more files than catalog-export\.json.*every row with All fields/);
+  assert.equal(output.value, '');
+  assert.equal(mcp.value, '');
+
+  elements.previousZip.files = [shortZip];
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /ZIP lists all 1 reported file paths?/);
+  assert.equal(JSON.parse(output.value).urlsText, second.sourceUrl);
+  assert.equal(JSON.parse(mcp.value).input.urlsText, second.sourceUrl);
+  assert.equal(JSON.parse(mcp.value).callOptions.maxTotalChargeUsd, 0.05);
+
+  elements.previousDataset.files = [bothRows];
+  elements.previousZip.files = [fullZip];
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /cover all 2 unique images/);
+  assert.equal(output.value, '');
+  assert.equal(mcp.value, '');
+});
+
 
 test('checks multiple retained ZIPs in any selection order without including archived or missing URLs', async () => {
   const { dispatch, elements, nodes } = setupShopifyForm();

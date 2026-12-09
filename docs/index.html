@@ -1170,7 +1170,7 @@
             <input id="shopify-csv-previous" name="previousDataset" type="file" accept=".json,application/json" multiple>
             <label for="shopify-csv-previous-zip">Retained ZIP files (optional)</label>
             <input id="shopify-csv-previous-zip" name="previousZip" type="file" accept=".zip,application/zip" multiple aria-describedby="shopify-csv-previous-zip-note">
-            <p id="shopify-csv-previous-zip-note">Select one ZIP and its Output JSON for each completed batch. The browser pairs files by the paths listed in each ZIP. <a href="#own-run-files">Open a saved run</a> to find its ZIP.</p>
+            <p id="shopify-csv-previous-zip-note">Select one ZIP and its complete Output JSON for each saved batch. Export every row with <strong>All fields</strong> from the run that produced the ZIP. The browser checks that the reported paths cover every file in the ZIP. <a href="#own-run-files">Open a saved run</a> to find its ZIP.</p>
             <label><input type="checkbox" name="retryMissingUrls"> Include URLs that previously returned 404 or 410</label>
             <p>Review those links or update them in your CSV before retrying.</p>
           </details>
@@ -1233,7 +1233,7 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=26';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=27';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script" type="module">

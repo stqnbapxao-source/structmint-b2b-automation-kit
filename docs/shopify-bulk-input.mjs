@@ -150,11 +150,11 @@ function indexBucketExports(source) {
 }
 
 /**
- * Match each successful Output export with one retained ZIP by its reported paths.
+ * Match each successful Output export with one retained ZIP by its complete set of file paths.
  * @param {{name: string, rows: object[]}[]} archives Parsed run exports.
  * @param {Set<string>[]} zipListings File paths from the selected ZIPs.
  * @returns {number} Total matched paths across the archive and export pairs.
- * @throws {Error} If a ZIP is missing, unused, or matches more than one possible pair.
+ * @throws {Error} If a ZIP is missing, differs from its export, is unused, or matches more than one possible pair.
  */
 function checkRetainedArchives(archives, zipListings) {
   if (!archives.length) throw new Error('Select the previous run Output JSON for each retained ZIP.');
@@ -176,9 +176,11 @@ function checkRetainedArchives(archives, zipListings) {
 
     const paths = [...expected];
     const containing = zipListings.filter(listing => paths.every(path => listing.has(path)));
-    const exactMatches = containing.filter(listing => listing.size === expected.size);
-    const matches = exactMatches.length ? exactMatches : containing;
+    const matches = containing.filter(listing => listing.size === expected.size);
     if (!matches.length) {
+      if (containing.length) {
+        throw new Error(`A selected ZIP lists more files than ${name} accounts for. Export every row with All fields from the run that produced the ZIP before continuing.`);
+      }
       if (archives.length === 1 && zipListings.length === 1) {
         const missing = paths.filter(path => !zipListings[0].has(path)).length;
         throw new Error(`The selected ZIP is missing ${missing.toLocaleString('en-US')} of ${expected.size.toLocaleString('en-US')} files listed in the Output JSON. Open the earlier run and select its ZIP before continuing.`);
