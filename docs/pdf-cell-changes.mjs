@@ -1,5 +1,8 @@
 import { serializeCommaRows } from './csv-rows.mjs?v=3';
 
+// PDF Table Watch 1.0.12 reports up to this many detailed changes per document.
+const CELL_DETAIL_LIMIT = 200;
+
 const headers = ['Current PDF', 'Page', 'Table index (0-based)', 'Row key', 'Column', 'Previous value', 'Current value'];
 
 /**
@@ -37,7 +40,7 @@ function getComparisonReview(item) {
 /**
  * Export the cell values reported for completed, ungated comparisons in a PDF Watch Dataset.
  * @param {unknown} data Parsed Apify Dataset from a JSON export.
- * @returns {{csv: string, cells: number, compared: number, skipped: number, reviews: {entry: number, reason: string}[]}} CSV, document counts and notes for skipped entries.
+ * @returns {{csv: string, cells: number, compared: number, skipped: number, reviews: {entry: number, reason: string}[], cappedEntries: number[]}} CSV, document counts and notes for skipped entries.
  * @throws {Error} If the input is empty, is not a PDF comparison Dataset, or has malformed cell changes.
  */
 export function exportPdfCellChanges(data) {
@@ -46,6 +49,7 @@ export function exportPdfCellChanges(data) {
   }
   const rows = [];
   const reviews = [];
+  const cappedEntries = [];
   let compared = 0;
   for (const [index, item] of data.entries()) {
     const reason = getComparisonReview(item);
@@ -58,6 +62,7 @@ export function exportPdfCellChanges(data) {
       throw new Error('A comparison is missing its PDF link or cell changes. Export the full Dataset as JSON.');
     }
     compared++;
+    if (diff.cellChanges.length === CELL_DETAIL_LIMIT) cappedEntries.push(index + 1);
     for (const cell of diff.cellChanges) {
       if (!Number.isInteger(cell?.pageNumber) || cell.pageNumber < 1 || !Number.isInteger(cell.tableIndex)
         || cell.tableIndex < 0 || typeof cell.rowKey !== 'string' || typeof cell.column !== 'string'
@@ -69,7 +74,7 @@ export function exportPdfCellChanges(data) {
       ].map(spreadsheetText));
     }
   }
-  return { csv: rows.length ? serializeCommaRows([headers, ...rows]) : '', cells: rows.length, compared, skipped: reviews.length, reviews };
+  return { csv: rows.length ? serializeCommaRows([headers, ...rows]) : '', cells: rows.length, compared, skipped: reviews.length, reviews, cappedEntries };
 }
 
 /**
@@ -164,9 +169,12 @@ export function mountPdfCellChanges(form) {
         status.textContent = `No changed cell values in the verified comparisons. Check the Dataset for added or removed rows or tables.${skipped}${countNote}`;
         return;
       }
+      const limitWarning = result.cappedEntries.length
+        ? ` The ${CELL_DETAIL_LIMIT}-cell detail limit was reached for Dataset ${result.cappedEntries.length === 1 ? 'entry' : 'entries'} ${result.cappedEntries.join(', ')}. More changes may exist. Review both editions’ extracted tables for a full comparison.`
+        : '';
       download.href = URL.createObjectURL(new Blob(['\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' }));
       download.hidden = false;
-      status.textContent = `${result.cells} reported cell change${result.cells === 1 ? '' : 's'} from ${result.compared} verified comparison${result.compared === 1 ? '' : 's'}.${skipped}${countNote}`;
+      status.textContent = `${result.cells} reported cell change${result.cells === 1 ? '' : 's'} from ${result.compared} verified comparison${result.compared === 1 ? '' : 's'}.${skipped}${countNote}${limitWarning}`;
     } catch (error) {
       if (started === revision) {
         status.textContent = error instanceof SyntaxError ? 'Choose a valid Dataset JSON export.'

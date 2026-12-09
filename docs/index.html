@@ -639,7 +639,7 @@
 
       <div class="csv-panel" id="pdf-cell-export">
         <h3>Download changed PDF cells as CSV</h3>
-        <p>Open your completed PDF Table Watch run and export the full Dataset as JSON. Choose that file here to get the current PDF link, page, row key, and before-and-after cell values. The file stays in your browser.</p>
+        <p>Open your completed PDF Table Watch run and export the full Dataset as JSON. Choose that file here to get the current PDF link, page, row key, and before-and-after cell values. The file stays in your browser. PDF Table Watch can report up to 200 changed cells per PDF; the exporter flags comparisons that reach that limit.</p>
         <p class="estimate-notes">Use a comparison with a previous baseline and cell values enabled. To keep leading zeros and exact number formats, import the row key and value columns as text in Excel.</p>
         <form id="pdf-cell-export-form" hidden>
           <label for="pdf-cell-export-file">PDF Table Watch Dataset JSON</label>
@@ -656,7 +656,7 @@
         </form>
       </div>
       <script type="module">
-        import { mountPdfCellChanges } from './pdf-cell-changes.mjs?v=3';
+        import { mountPdfCellChanges } from './pdf-cell-changes.mjs?v=4';
         mountPdfCellChanges(document.querySelector('#pdf-cell-export-form'));
       </script>
       <h3 id="request-a-sample">Request a free sample run or get help with Sheets</h3>

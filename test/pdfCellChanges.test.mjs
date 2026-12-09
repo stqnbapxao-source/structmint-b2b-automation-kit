@@ -42,9 +42,9 @@ test('separates a settings transition from a completed comparison without cell c
   const transition = { sourceUrl: after, reportDiff: { ...verifiedDiff, note, cellChanges: [] } };
   const unchanged = { sourceUrl: after, reportDiff: { ...verifiedDiff, note: null, cellChanges: [] } };
   assert.deepEqual(exportPdfCellChanges([transition]), {
-    csv: '', cells: 0, compared: 0, skipped: 1, reviews: [{ entry: 1, reason: note }],
+    csv: '', cells: 0, compared: 0, skipped: 1, reviews: [{ entry: 1, reason: note }], cappedEntries: [],
   });
-  assert.deepEqual(exportPdfCellChanges([unchanged]), { csv: '', cells: 0, compared: 1, skipped: 0, reviews: [] });
+  assert.deepEqual(exportPdfCellChanges([unchanged]), { csv: '', cells: 0, compared: 1, skipped: 0, reviews: [], cappedEntries: [] });
 });
 
 test('keeps verified rows when a mixed Dataset also includes a skipped or incomplete entry', () => {
@@ -68,6 +68,23 @@ test('keeps quoted text and accounting negatives while neutralizing spreadsheet 
   assert.deepEqual(readCsvRows(csv)[1], [
     after, '1', '0', "'=1+1", 'Rate, "after"\nUSD', '-12.50', "' =3+4",
   ]);
+});
+
+test('identifies comparisons at the serving Actor detail limit per PDF', () => {
+  /** @param {number} count Reported detailed changes. @returns {object} One PDF Dataset entry. */
+  const makeComparison = count => ({
+    sourceUrl: after,
+    reportDiff: {
+      ...verifiedDiff,
+      cellChanges: Array.from({ length: count }, (_, index) => ({ ...changes[0], rowKey: String(index) })),
+    },
+  });
+  const result = exportPdfCellChanges([makeComparison(199), makeComparison(200)]);
+  assert.equal(result.cells, 399);
+  assert.equal(result.compared, 2);
+  assert.equal(result.skipped, 0);
+  assert.deepEqual(result.cappedEntries, [2]);
+  assert.equal(readCsvRows(result.csv).length, 400);
 });
 
 test('rejects summary JSON and partial projections without cell locations', () => {
@@ -122,6 +139,14 @@ test('checks the saved PDF run counts before allowing a cell CSV download', asyn
   await handlers.submit(submit);
   assert.equal(download.hidden, false);
   assert.match(status.textContent, /2 reported cell changes.*Dataset count matches OUTPUT \(2\)/);
+  assert.doesNotMatch(status.textContent, /detail limit/);
+  datasetFile.files = file([
+    dataset[0],
+    { ...dataset[1], reportDiff: { ...dataset[1].reportDiff, cellChanges: Array.from({ length: 200 }, () => changes[0]) } },
+  ]);
+  await handlers.submit(submit);
+  assert.equal(download.hidden, false);
+  assert.match(status.textContent, /200 reported cell changes.*200-cell detail limit.*More changes may exist/);
   handlers.summary();
   assert.equal(download.hidden, true);
 
