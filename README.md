@@ -41,6 +41,18 @@ We benchmark our Actors openly against nasty public edge cases submitted by deve
 | **PDF & Image OCR Extractor (`v1.0.3`)** | **99.23% confidence** on 3p `scanned.pdf`; **92.40% mean token recall** across 5 skewed/hybrid/EXIF/`180°` fixtures (`100%` on `180°` scans) | [Hugging Face](https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark) · [Kaggle Dataset](https://www.kaggle.com/datasets/structmint/scanned-pdf-and-receipt-ocr-benchmark-zero-pii) · [Kaggle EDA Notebook](https://www.kaggle.com/code/structmint/scanned-pdf-receipt-ocr-benchmark-eda-zero-pii) |
 | **PageSpeed & Lighthouse CWV Auditor (`v1.0.3`)** | **12 AI & DevTools homepages** (`apify.com`, `dify.ai`, `n8n.io`, `huggingface.co`, `cloudflare.com`, `stripe.com`, `linear.app`, `posthog.com`, `glama.ai`, etc.) with `$0` timeout billing | [Hugging Face](https://huggingface.co/datasets/Structmint/ai-devtools-core-web-vitals-2026) · [Kaggle Dataset](https://www.kaggle.com/datasets/structmint/ai-and-devtools-core-web-vitals-benchmark-2026) · [Kaggle EDA Notebook](https://www.kaggle.com/code/structmint/2026-ai-devtools-core-web-vitals-benchmark-eda) |
 
+### Estimate the December 8 scale examples
+
+These estimates apply the listed Apify event prices to the verified workloads. Choose your tier and set the cap for the next run before submitting it. [Apify event pricing](https://docs.apify.com/actors/monetize/pay-per-event).
+
+| Verified workload | Free | Bronze |
+|---|---:|---:|
+| [50 images to WebP ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-media-cost) at 2 GB with one 10 MiB storage block | $0.16760 | $0.16250 |
+| [7,200-row Excel and CSV](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#dedupe-cost) at 1 GB, with 1,166 Dataset items published under the run's $0.35 cap | $0.34985 | $0.34985 |
+| [59-minute LibriVox audio](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sample-outputs) at 4 GB, 60 billed minutes, and one RAG pack | $0.34020 | $0.33920 |
+
+Budget **$2.16005** on Free or Bronze to publish all 7,200 rows to the Dataset at 1 GB. In the capped benchmark, both exported files contained all 7,200 rows. Check the Dataset count before passing it to another workflow.
+
 ---
 
 ## Native Apify `Add integration` (`LIMITED_PERMISSIONS`) & Transparent Batch Cost Guide
