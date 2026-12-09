@@ -542,6 +542,8 @@ When a code repeats across sections, use both the section and the code column as
 
 If numeric footnotes renumber between editions, run the [two-page fee schedule sample](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-footnote-sample). The checked input uses `Code` as the row key and enables `ignoreNumericFootnoteMarkersInDiff`. The later edition reports one rate change on `020` and zero rows added or removed. The raw values `25.00 (2)` and `27.50 (4)` stay visible. With the option off, the comparison reports three changed cells, including the two changes to markers alone.
 
+For a Watch that stores only hashes, keep the numeric footnote option consistent across editions. To change it, use [Compare your own PDF editions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-edition-compare) with the last verified PDF and the new edition together. The form creates a fresh comparison namespace so both PDFs use the selected option.
+
 To review changes in Excel, export the full Apify Dataset as JSON and open the [PDF cell CSV exporter](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-cell-export). It reads the file locally and downloads the reported cell values with their page and row key. Import the key and value columns as text to preserve the displayed format. For added or removed rows and tables, check `reportDiff` in the Dataset.
 
 Keep the Apify run URL and open **Storage → Key-value store → OUTPUT** for that run. Its processing status and document counts explain what happened before you read the Dataset or repeat the request. [Apify run file API](https://docs.apify.com/api/v2/actor-run-key-value-store-record-get).
