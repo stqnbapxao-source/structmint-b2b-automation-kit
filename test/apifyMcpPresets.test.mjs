@@ -78,3 +78,28 @@ test('the main StructMint skill launches the same capped sample and keeps its ru
   assert.match(sample, /get-actor-run/);
   assert.match(sample, /output\.archive/);
 });
+
+test('the Audio skill caps its built-in clip and explains how to retrieve captions', () => {
+  const skill = readFileSync(new URL('../skills/structmint-audio-whisper-rag/SKILL.md', import.meta.url), 'utf8');
+  const sample = skill.split('## Try the 12-second clip and retrieve the captions\n')[1];
+  const example = JSON.parse(sample.match(/```json\r?\n([\s\S]*?)```/)[1]);
+
+  assert.equal(example.actor, 'structmint/audio-podcast-transcriber');
+  assert.equal(example.waitSecs, 0);
+  assert.deepEqual(example.callOptions, { memory: 1024, maxTotalChargeUsd: 0.05 });
+  assert.deepEqual(example.input, {
+    useSampleClip: true,
+    modelSize: 'base',
+    byokProvider: 'none',
+    maxDurationMinutes: 1,
+    includeSrt: true,
+    includeVtt: true,
+    includeMarkdown: true,
+    saveFilesToKvs: true,
+    includeRagChunks: false,
+    watchMode: false,
+  });
+  assert.match(sample, /get-actor-run.*runId/);
+  assert.match(sample, /get-dataset-items.*SRT\/VTT/);
+  assert.match(sample, /kvsArtifacts\.srtUrl.*kvsArtifacts\.vttUrl/);
+});
