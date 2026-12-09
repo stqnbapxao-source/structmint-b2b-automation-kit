@@ -209,7 +209,8 @@ test('manually transcribes exact episode files within the existing watch history
 
 test('prefilled short clip has a fixed event cap and leaves RSS watch settings alone', () => {
   const fields = nodes.get('Manual Recovery Config').parameters.assignments.assignments;
-  assert.equal(fields.find(field => field.name === 'tryShortClip').value, false);
+  const importedDefaults = Object.fromEntries(fields.map(field => [field.name, field.value]));
+  assert.equal(importedDefaults.tryShortClip, true);
   const config = {
     rssFeedUrl: 'https://example.test/feed.xml',
     maxEpisodesPerFeed: 3,
@@ -220,7 +221,7 @@ test('prefilled short clip has a fixed event cap and leaves RSS watch settings a
     maxFileSizeMb: 300,
     includeRagChunks: true,
   };
-  const { launchUrl, actorInput } = buildLaunch(config, { tryShortClip: true, manualEpisodeUrls: '  ' });
+  const { launchUrl, actorInput } = buildLaunch(config, importedDefaults);
   const options = new URL(launchUrl).searchParams;
   assert.equal(options.get('maxTotalChargeUsd'), '0.01');
   assert.equal(options.get('memory'), '2048');

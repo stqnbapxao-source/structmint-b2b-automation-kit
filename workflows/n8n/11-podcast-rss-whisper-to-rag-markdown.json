@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Podcast RSS transcription to RAG chunks\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Audio Run**, **Read Apify Run Status**, **Read Audio Run Output** and **Read Dataset Rows**.\n2. For a first test, enable **tryShortClip** in **Manual Recovery Config**, leave the run ID and episode URLs blank, then run **Try Sample Feed Manually** once. This transcribes a 12-second clip at 2 GB with a `$0.01` Actor event cap. Open **Keep Audio Caption Receipt** for SRT, VTT and Markdown. The clip sends no RAG rows.\n3. Turn **tryShortClip** off for a feed test. Set the feed URL, watch namespace, episode count, maximum minutes per file and USD cap in **Podcast Feed Config**. Enable the six-hour schedule only once per feed.\n4. Connect a downstream store to **Expand Vector-Ready RAG Chunks** when your test returns the rows you expect.\n\nThe default `$0.50` cap covers Actor events for the run. At 2 GB, one exact 60-minute episode with built-in Whisper base and RAG costs about `$0.34010` on Free or `$0.33910` on Bronze. A three-episode backlog can exceed the cap. The first run captures the newest episodes, up to your limit. The feed limit selects the newest entries before Watch skips completed episodes. Repeating a small feed run will not advance through older entries. An Actor-start fee can still apply when no episodes are new. [Live pricing](https://apify.com/structmint/audio-podcast-transcriber/pricing)",
+        "content": "## Podcast RSS transcription to RAG chunks\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Audio Run**, **Read Apify Run Status**, **Read Audio Run Output** and **Read Dataset Rows**.\n2. Run **Try Sample Feed Manually** once. The imported workflow has **tryShortClip** on and the run ID and episode URLs blank in **Manual Recovery Config**. This transcribes a 12-second clip at 2 GB with a `$0.01` Actor event cap. Open **Keep Audio Caption Receipt** for SRT, VTT and Markdown. The clip sends no RAG rows.\n3. Turn **tryShortClip** off for a feed test. Set the feed URL, watch namespace, episode count, maximum minutes per file and USD cap in **Podcast Feed Config**. Enable the six-hour schedule only once per feed.\n4. Connect a downstream store to **Expand Vector-Ready RAG Chunks** when your test returns the rows you expect.\n\nThe feed path defaults to a `$0.50` Actor event cap. At 2 GB, one exact 60-minute episode with built-in Whisper base and RAG costs about `$0.34010` on Free or `$0.33910` on Bronze. A three-episode backlog can exceed the cap. The first run captures the newest episodes, up to your limit. The feed limit selects the newest entries before Watch skips completed episodes. Repeating a small feed run will not advance through older entries. An Actor-start fee can still apply when no episodes are new. [Live pricing](https://apify.com/structmint/audio-podcast-transcriber/pricing)",
         "height": 640,
         "width": 560
       },
@@ -114,7 +114,7 @@
             {
               "id": "try-short-clip",
               "name": "tryShortClip",
-              "value": false,
+              "value": true,
               "type": "boolean"
             }
           ]
