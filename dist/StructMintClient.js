@@ -151,7 +151,7 @@ export class StructMintClient {
         const { runId, status: initialStatus } = await this.startRun(slug, input, options);
         let status = initialStatus;
         for (let attempts = 0; attempts < MAX_STATUS_CHECKS && (ACTIVE_RUN_STATUSES.has(status) || status === "UNKNOWN"); attempts++) {
-            status = await this.readRunStatus(runId, attempts === 0 ? firstWait : 60, status);
+            status = (await this.readRunMetadata(runId, attempts === 0 ? firstWait : 60, status)).status;
         }
         return this.readRunResult(runId, status);
     }
@@ -169,18 +169,60 @@ export class StructMintClient {
         if (!Number.isInteger(waitForFinishSecs) || waitForFinishSecs < 0 || waitForFinishSecs > 60) {
             throw new RangeError("waitForFinishSecs must be a whole number between 0 and 60.");
         }
-        const status = await this.readRunStatus(runId, waitForFinishSecs);
+        const { status } = await this.readRunMetadata(runId, waitForFinishSecs);
         return this.readRunResult(runId, status);
+    }
+    /**
+     * Checks an existing Dataset Merger run before passing its Dataset to another Actor.
+     * @param runId ID of an existing StructMint Dataset Merger run.
+     * @returns Final counts and a Dataset ID only when its nonempty row count matches OUTPUT.
+     * @throws {TypeError} If the run ID is invalid.
+     * @throws {StructMintRunError} If the run, summary, or Dataset cannot be verified.
+     */
+    async getDedupeDatasetReadiness(runId) {
+        assertRunId(runId);
+        const { actId, status, defaultDatasetId } = await this.readRunMetadata(runId, 0);
+        if (actId !== "iWnUQnzjymvDBjVAV" || status !== "SUCCEEDED" ||
+            typeof defaultDatasetId !== "string" || !/^[A-Za-z0-9_-]+$/.test(defaultDatasetId)) {
+            throw new StructMintRunError(`Use a successful StructMint Dataset Merger run with a Dataset: ${runId}.`, runId, status);
+        }
+        try {
+            const datasetUrl = `${this.baseUrl}/v2/datasets/${encodeURIComponent(defaultDatasetId)}`;
+            const [summaryResponse, datasetResponse] = await Promise.all([
+                this.getRunFile(runId, "OUTPUT"),
+                this.fetchImpl(datasetUrl, { headers: { Authorization: `Bearer ${this.apiToken}` } }),
+            ]);
+            if (!datasetResponse.ok)
+                throw new Error(`Dataset metadata HTTP ${datasetResponse.status}`);
+            const summary = (await summaryResponse.json());
+            const metadata = (await datasetResponse.json());
+            const expectedRows = summary?.data?.uniqueCount;
+            const datasetRows = metadata?.data?.itemCount;
+            if (summary?.actorSlug !== "dataset-lead-dedupe-normalizer" || summary.status !== "SUCCEEDED" ||
+                metadata?.data?.id !== defaultDatasetId || typeof expectedRows !== "number" || typeof datasetRows !== "number" ||
+                !Number.isSafeInteger(expectedRows) || expectedRows < 0 || !Number.isSafeInteger(datasetRows) || datasetRows < 0) {
+                throw new Error("Apify did not return the confirmed Dataset identity and row counts.");
+            }
+            const counts = { runId, expectedRows, datasetRows };
+            if (expectedRows > 0 && datasetRows === expectedRows) {
+                return { ...counts, status: "READY", sourceDatasetId: defaultDatasetId };
+            }
+            const result = datasetRows < expectedRows ? "INCOMPLETE" : datasetRows > expectedRows ? "COUNT_MISMATCH" : "EMPTY";
+            return { ...counts, status: result, sourceDatasetId: null };
+        }
+        catch (cause) {
+            throw new StructMintRunError(`Could not verify Dataset coverage for Dedupe run ${runId}. Inspect the same run before forwarding its data.`, runId, status, { cause });
+        }
     }
     /**
      * Reads one status response for a known run ID.
      * @param runId ID of the existing Apify run.
      * @param waitSecs Maximum seconds to wait for terminal status.
      * @param previousStatus Last status seen, if any.
-     * @returns The status reported by Apify.
+     * @returns The confirmed run metadata reported by Apify.
      * @throws {StructMintRunError} If the response cannot confirm the requested run.
      */
-    async readRunStatus(runId, waitSecs, previousStatus) {
+    async readRunMetadata(runId, waitSecs, previousStatus) {
         try {
             const response = await this.fetchImpl(`${this.baseUrl}/v2/actor-runs/${runId}?waitForFinish=${waitSecs}`, {
                 headers: { Authorization: `Bearer ${this.apiToken}` },
@@ -191,7 +233,7 @@ export class StructMintClient {
             if (data?.id !== runId || typeof data.status !== "string" || !data.status) {
                 throw new Error("Unexpected Apify run response.");
             }
-            return data.status;
+            return data;
         }
         catch (cause) {
             throw new StructMintRunError(`StructMint could not read the status of run ${runId}. Check that run before starting another.`, runId, previousStatus, { cause });

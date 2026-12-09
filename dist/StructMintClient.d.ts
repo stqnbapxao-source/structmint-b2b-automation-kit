@@ -24,6 +24,18 @@ export interface StructMintRunResult<TItem, TOutput> {
     items: TItem[];
     output: TOutput | null;
 }
+/** Counts from the original Dedupe run and its currently stored Dataset. */
+export type StructMintDedupeDatasetReadiness = {
+    runId: string;
+    expectedRows: number;
+    datasetRows: number;
+} & ({
+    status: "READY";
+    sourceDatasetId: string;
+} | {
+    status: "INCOMPLETE" | "COUNT_MISMATCH" | "EMPTY";
+    sourceDatasetId: null;
+});
 /** An error after Apify returned a run ID, which can be used to recover the result. */
 export declare class StructMintRunError extends Error {
     readonly runId: string;
@@ -91,14 +103,22 @@ export declare class StructMintClient {
      */
     getRunResult<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(runId: string, waitForFinishSecs?: number): Promise<StructMintRunResult<TItem, TOutput>>;
     /**
+     * Checks an existing Dataset Merger run before passing its Dataset to another Actor.
+     * @param runId ID of an existing StructMint Dataset Merger run.
+     * @returns Final counts and a Dataset ID only when its nonempty row count matches OUTPUT.
+     * @throws {TypeError} If the run ID is invalid.
+     * @throws {StructMintRunError} If the run, summary, or Dataset cannot be verified.
+     */
+    getDedupeDatasetReadiness(runId: string): Promise<StructMintDedupeDatasetReadiness>;
+    /**
      * Reads one status response for a known run ID.
      * @param runId ID of the existing Apify run.
      * @param waitSecs Maximum seconds to wait for terminal status.
      * @param previousStatus Last status seen, if any.
-     * @returns The status reported by Apify.
+     * @returns The confirmed run metadata reported by Apify.
      * @throws {StructMintRunError} If the response cannot confirm the requested run.
      */
-    private readRunStatus;
+    private readRunMetadata;
     /**
      * Reads the storages of a successful run.
      * @param runId ID of the existing Apify run.

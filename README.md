@@ -561,6 +561,8 @@ await writeFile("OUTPUT.xlsx", new Uint8Array(await workbook.arrayBuffer()));
 
 For a long batch, call `startRun(actorSlug, input, { maxTotalChargeUsd })` once and save the returned `runId`. After Apify reports completion, call `getRunResult(runId)` to read the dataset and optional `OUTPUT` record. Use `getRunFile(runId, "OUTPUT.xlsx")` or `getRunFile(runId, "ARCHIVE.zip")` for file bytes.
 
+Before sending the finished Dataset Merger result to Bulk Media or Sheets, call `await client.getDedupeDatasetReadiness(runId)`. Use its `sourceDatasetId` only when the status is `READY`. The check compares `expectedRows` from `OUTPUT` with `datasetRows` from the original Dataset. It reads metadata and the summary without downloading the rows or starting another Actor. If coverage is incomplete, check the existing Excel or CSV export before rerunning. [Apify run metadata](https://docs.apify.com/api/v2/actor-run-get) · [Dataset metadata](https://docs.apify.com/api/v2/dataset-get).
+
 If `runWithOutput` stops waiting or the result read fails, `StructMintRunError` includes the confirmed `runId`. Pass it to `getRunResult` to recover the same result. If the launch request fails before returning an ID, check the Actor's run history in Apify Console before submitting it again.
 
 Use `watchRemoteJobs` for job monitoring.

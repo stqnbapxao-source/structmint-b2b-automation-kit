@@ -148,3 +148,57 @@ test("reports a missing file with its run ID without launching another run", asy
   await assert.rejects(client.getRunFile("runReady123", ".."), TypeError);
   assert.equal(fetch.mock.callCount(), 1);
 });
+
+test("checks Dataset Merger row counts with three reads before supplying a downstream ID", async (context) => {
+  const runId = "existingDedupeRun";
+  const datasetId = "catalogDataset";
+  let expectedRows = 7200;
+  let itemCount = 1166;
+  let observedId = datasetId;
+  const paths = [];
+  const token = randomUUID();
+  context.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(options?.method ?? "GET", "GET");
+    assert.equal(new Headers(options?.headers).get("Authorization"), `Bearer ${token}`);
+    const path = new URL(url).pathname;
+    paths.push(path);
+    if (path.endsWith("/OUTPUT")) {
+      return Response.json({ actorSlug: slug, status: "SUCCEEDED", data: { uniqueCount: expectedRows } });
+    }
+    if (path === `/v2/datasets/${datasetId}`) return Response.json({ data: { id: observedId, itemCount } });
+    return Response.json({ data: { id: runId, actId: "iWnUQnzjymvDBjVAV", status: "SUCCEEDED", defaultDatasetId: datasetId } });
+  });
+  const client = new StructMintClient(token, baseUrl);
+  assert.deepEqual(await client.getDedupeDatasetReadiness(runId), {
+    runId, status: "INCOMPLETE", expectedRows, datasetRows: itemCount, sourceDatasetId: null,
+  });
+  assert.deepEqual(paths, [`/v2/actor-runs/${runId}`, `/v2/actor-runs/${runId}/key-value-store/records/OUTPUT`, `/v2/datasets/${datasetId}`]);
+  itemCount = 7200;
+  assert.deepEqual(await client.getDedupeDatasetReadiness(runId), {
+    runId, status: "READY", expectedRows, datasetRows: itemCount, sourceDatasetId: datasetId,
+  });
+  itemCount = 7201;
+  assert.equal((await client.getDedupeDatasetReadiness(runId)).status, "COUNT_MISMATCH");
+  expectedRows = itemCount = 0;
+  assert.equal((await client.getDedupeDatasetReadiness(runId)).status, "EMPTY");
+  observedId = "differentDataset";
+  await assert.rejects(client.getDedupeDatasetReadiness(runId), { name: "StructMintRunError", runId });
+});
+
+test("stops before reading storages for other Actors, pending runs and malformed Dataset IDs", async (context) => {
+  const runId = "existingDedupeRun";
+  const run = { id: runId, actId: "otherActor", status: "SUCCEEDED", defaultDatasetId: "catalogDataset" };
+  const fetch = context.mock.method(globalThis, "fetch", async url => {
+    assert.equal(new URL(url).pathname, `/v2/actor-runs/${runId}`);
+    return Response.json({ data: run });
+  });
+  const client = new StructMintClient(randomUUID(), baseUrl);
+  await assert.rejects(client.getDedupeDatasetReadiness(runId), { name: "StructMintRunError", runId });
+  run.actId = "iWnUQnzjymvDBjVAV";
+  run.status = "RUNNING";
+  await assert.rejects(client.getDedupeDatasetReadiness(runId), { name: "StructMintRunError", runId, status: "RUNNING" });
+  run.status = "SUCCEEDED";
+  run.defaultDatasetId = "..";
+  await assert.rejects(client.getDedupeDatasetReadiness(runId), { name: "StructMintRunError", runId });
+  assert.equal(fetch.mock.callCount(), 3);
+});
