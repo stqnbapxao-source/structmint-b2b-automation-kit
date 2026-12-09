@@ -28,6 +28,15 @@ function executeCode(name, value, outputs = {}, now = 0) {
   return JSON.parse(JSON.stringify(result));
 }
 
+/**
+ * Wraps a successful payload as a full n8n HTTP response.
+ * @param {object|object[]} body Response body.
+ * @returns {{statusCode: number, body: object|object[]}} The response passed to a Code node.
+ */
+function response(body) {
+  return { statusCode: 200, body };
+}
+
 test('the manual and scheduled entry points share one capped, non-retrying launch', () => {
   const launch = nodes['Start Bulk Media Run'];
   const runUrlExpression = launch.parameters.url.match(/^=\{\{\s*(.*?)\s*\}\}$/)[1];
@@ -90,6 +99,37 @@ test('all Apify requests use Header Auth without embedding an instance credentia
   }
 });
 
+test('read failures retain the original run and stop before emitting any manifest', () => {
+  const runUrl = 'https://console.apify.com/view/runs/' + runId;
+  const outputs = {
+    'Keep Apify Run ID': { runId, runUrl, pollUntil: 1000 },
+    'Keep Bulk ZIP Receipt': { runId, runUrl, actorOutputStatus: 'SUCCEEDED', downloadedCount: 1 },
+  };
+  const stages = [
+    ['Read Apify Run Status', 'Check Apify Run Status'],
+    ['Read Run Output', 'Keep Bulk ZIP Receipt'],
+    ['Read Dataset Rows', 'Prepare Asset Manifest Row'],
+  ];
+  for (const [request, handler] of stages) {
+    assert.equal(nodes[request].onError, 'continueRegularOutput');
+    assert.equal(nodes[request].parameters.options.response.response.fullResponse, true);
+    assert.equal(nodes[request].parameters.options.response.response.neverError, true);
+    for (const value of [
+      { statusCode: 503, body: '<html>Unavailable</html>' },
+      { statusCode: 403, body: { error: { message: 'Forbidden' } } },
+      { error: { message: 'Timed out' } },
+      { statusCode: 200, body: '<html>Unexpected body</html>' },
+    ]) {
+      assert.throws(() => executeCode(handler, value, outputs), error => {
+        assert.ok(error.message.includes(runUrl));
+        assert.ok(error.message.includes('Manual Recovery Config'));
+        if (value.statusCode && value.statusCode >= 400) assert.ok(error.message.includes('HTTP ' + value.statusCode));
+        return true;
+      });
+    }
+  }
+});
+
 test('Bulk launch uses the live Actor schema for URLs and the existing watch checkpoint', () => {
   const inputExpression = nodes['Start Bulk Media Run'].parameters.jsonBody.match(/^=\{\{\s*(.*?)\s*\}\}$/)[1];
   const sampleUrls = ['https://example.com/a.webp', 'https://example.com/b.pdf'];
@@ -107,15 +147,15 @@ test('polling retains the ID through pending and terminal states', () => {
   const outputs = { 'Keep Apify Run ID': receipt.json };
   assert.equal(receipt.json.pollUntil, 601_000);
   assert.throws(() => executeCode('Keep Apify Run ID', {}), /history before retrying/);
-  const [pending] = executeCode('Check Apify Run Status', { data: { id: runId, actId, status: 'RUNNING' } }, outputs);
+  const [pending] = executeCode('Check Apify Run Status', response({ data: { id: runId, actId, status: 'RUNNING' } }), outputs);
   assert.equal(pending.json.runId, runId);
   assert.equal(pending.json.shouldPoll, true);
-  const [complete] = executeCode('Check Apify Run Status', { data: { id: runId, actId, status: 'SUCCEEDED' } }, outputs, 650_000);
+  const [complete] = executeCode('Check Apify Run Status', response({ data: { id: runId, actId, status: 'SUCCEEDED' } }), outputs, 650_000);
   assert.equal(complete.json.shouldPoll, false);
-  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: runId, actId, status: 'RUNNING' } }, outputs, 601_000), /Stopped waiting.*exampleRunId/);
-  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: runId, actId, status: 'ABORTED' } }, outputs), /ABORTED.*exampleRunId/);
-  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: 'other', actId, status: 'SUCCEEDED' } }, outputs), /expected run/);
-  assert.throws(() => executeCode('Check Apify Run Status', { data: { id: runId, actId: 'anotherActor', status: 'SUCCEEDED' } }, outputs), /StructMint Bulk Media/);
+  assert.throws(() => executeCode('Check Apify Run Status', response({ data: { id: runId, actId, status: 'RUNNING' } }), outputs, 601_000), /Stopped waiting.*exampleRunId/);
+  assert.throws(() => executeCode('Check Apify Run Status', response({ data: { id: runId, actId, status: 'ABORTED' } }), outputs), /ABORTED.*exampleRunId/);
+  assert.throws(() => executeCode('Check Apify Run Status', response({ data: { id: 'other', actId, status: 'SUCCEEDED' } }), outputs), /expected run/);
+  assert.throws(() => executeCode('Check Apify Run Status', response({ data: { id: runId, actId: 'anotherActor', status: 'SUCCEEDED' } }), outputs), /StructMint Bulk Media/);
 });
 
 test('the ZIP comes from OUTPUT while partial batches retain every downloaded file', () => {
@@ -127,7 +167,7 @@ test('the ZIP comes from OUTPUT while partial batches retain every downloaded fi
     zipArchiveKey: 'inventory December.zip', zipArchiveUrl: 'https://example.com/ARCHIVE.zip',
     zipEntryCount: 2, zipArchiveBytes: 6229375,
   };
-  const [receipt] = executeCode('Keep Bulk ZIP Receipt', summary, outputs);
+  const [receipt] = executeCode('Keep Bulk ZIP Receipt', response(summary), outputs);
   outputs['Keep Bulk ZIP Receipt'] = receipt.json;
   assert.equal(receipt.json.zipEntryCount, 2);
   assert.equal(receipt.json.zipArchiveBytes, 6229375);
@@ -139,7 +179,7 @@ test('the ZIP comes from OUTPUT while partial batches retain every downloaded fi
       cloudUrl: 'https://example.com/two.pdf', kvsUrl: 'https://example.com/apify/two.pdf' },
     { status: 'budget_skipped', filename: 'three.webp' },
   ];
-  const result = executeCode('Prepare Asset Manifest Row', { body: rows }, outputs).map(item => item.json);
+  const result = executeCode('Prepare Asset Manifest Row', response(rows), outputs).map(item => item.json);
   assert.deepEqual(result.map(row => row.filename), ['one.webp', 'two.pdf']);
   assert.deepEqual(result.map(row => row.targetUrl), ['https://example.com/one.webp', 'https://example.com/two.pdf']);
   assert.equal(result[0].cloudBucket, null);
@@ -158,13 +198,13 @@ test('the ZIP comes from OUTPUT while partial batches retain every downloaded fi
     assert.equal(row.budgetLimitReached, true);
     assert.equal(row.budgetSkippedCount, 1);
   }
-  assert.throws(() => executeCode('Prepare Asset Manifest Row', { body: rows.slice(1) }, outputs), /different download totals/);
-  const [empty] = executeCode('Keep Bulk ZIP Receipt', { status: 'SUCCEEDED', downloadedCount: 0 }, outputs);
+  assert.throws(() => executeCode('Prepare Asset Manifest Row', response(rows.slice(1)), outputs), /different download totals/);
+  const [empty] = executeCode('Keep Bulk ZIP Receipt', response({ status: 'SUCCEEDED', downloadedCount: 0 }), outputs);
   outputs['Keep Bulk ZIP Receipt'] = empty.json;
   assert.equal(empty.json.zipRecordUrl, null);
-  assert.deepEqual(executeCode('Prepare Asset Manifest Row', { body: [] }, outputs), []);
-  const [failed] = executeCode('Keep Bulk ZIP Receipt', { status: 'FAILED' }, outputs);
+  assert.deepEqual(executeCode('Prepare Asset Manifest Row', response([]), outputs), []);
+  const [failed] = executeCode('Keep Bulk ZIP Receipt', response({ status: 'FAILED' }), outputs);
   outputs['Keep Bulk ZIP Receipt'] = failed.json;
-  assert.throws(() => executeCode('Prepare Asset Manifest Row', { body: [] }, outputs), /reported failure/);
-  assert.throws(() => executeCode('Keep Bulk ZIP Receipt', { status: 'SUCCEEDED' }, outputs), /OUTPUT could not be read/);
+  assert.throws(() => executeCode('Prepare Asset Manifest Row', response([]), outputs), /reported failure/);
+  assert.throws(() => executeCode('Keep Bulk ZIP Receipt', response({ status: 'SUCCEEDED' }), outputs), /OUTPUT could not be read/);
 });

@@ -51,7 +51,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## 3. Read ZIP, counts and new files\n**Keep Bulk ZIP Receipt** returns the authenticated `zipRecordUrl` and counts before the workflow reads the per-file Dataset. Open this node even when there are zero new files or the manifest fails its count check. The final node emits downloaded assets only. Check `actorOutputStatus`, `budgetLimitReached` and `budgetSkippedCount` before treating the batch as complete. Access to stored files can require Apify credentials.\nIf you uploaded to a private bucket, use cloudBucket and cloudKey with your storage credential. For an upload started in Apify Console, enter its existing run ID in Manual Recovery Config.",
+        "content": "## 3. Read ZIP, counts and new files\n**Keep Bulk ZIP Receipt** returns the authenticated `zipRecordUrl` and counts before the workflow reads the per-file Dataset. Open this node even when there are zero new files or the manifest fails its count check. The final node emits downloaded assets only. Check `actorOutputStatus`, `budgetLimitReached` and `budgetSkippedCount` before treating the batch as complete. Access to stored files can require Apify credentials. If a read fails, open the run link in the error and enter that ID in Manual Recovery Config.\nIf you uploaded to a private bucket, use cloudBucket and cloudKey with your storage credential. For an upload started in Apify Console, enter its existing run ID in Manual Recovery Config.",
         "height": 550,
         "width": 710
       },
@@ -225,7 +225,13 @@
       "parameters": {
         "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId + '?waitForFinish=45' }}",
         "options": {
-          "timeout": 55000
+          "timeout": 55000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
         },
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth"
@@ -237,11 +243,12 @@
       "position": [
         1180,
         240
-      ]
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "const { runId, runUrl, pollUntil } = $('Keep Apify Run ID').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== runId) {\n  throw new Error('Apify did not return the expected run. Check ' + runUrl);\n}\nif (run.actId !== 'szxBZWVjoOwVr1MXL') {\n  throw new Error('Use a run from StructMint Bulk Media: ' + runUrl);\n}\n\nif (run.status === 'SUCCEEDED') {\n  return [{ json: { runId, runUrl, shouldPoll: false } }];\n}\n\nif (['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)) {\n  if (Date.now() < pollUntil) {\n    return [{ json: { runId, runUrl, shouldPoll: true } }];\n  }\n  throw new Error('Stopped waiting for Apify (' + run.status + '). Check results at ' + runUrl + ' before starting another run.');\n}\n\nthrow new Error('Apify returned ' + (run.status || 'an unknown status') + '. Review ' + runUrl + ' before starting another run.');"
+        "jsCode": "const { runId, runUrl, pollUntil } = $('Keep Apify Run ID').first().json;\nconst { statusCode, body } = $input.first().json;\nconst run = body?.data;\nif (statusCode !== 200 || !run || typeof run !== 'object') {\n  const detail = statusCode >= 400 ? ' (HTTP ' + statusCode + ')' : '';\n  throw new Error('Apify run status could not be read' + detail + '. Open ' + runUrl +\n    ' and use Manual Recovery Config with the same run ID.');\n}\nif (run?.id !== runId) {\n  throw new Error('Apify did not return the expected run. Check ' + runUrl);\n}\nif (run.actId !== 'szxBZWVjoOwVr1MXL') {\n  throw new Error('Use a run from StructMint Bulk Media: ' + runUrl);\n}\n\nif (run.status === 'SUCCEEDED') {\n  return [{ json: { runId, runUrl, shouldPoll: false } }];\n}\n\nif (['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)) {\n  if (Date.now() < pollUntil) {\n    return [{ json: { runId, runUrl, shouldPoll: true } }];\n  }\n  throw new Error('Stopped waiting for Apify (' + run.status + '). Check results at ' + runUrl + ' before starting another run.');\n}\n\nthrow new Error('Apify returned ' + (run.status || 'an unknown status') + '. Review ' + runUrl + ' before starting another run.');"
       },
       "id": "check-run-status",
       "name": "Check Apify Run Status",
@@ -304,7 +311,13 @@
       "parameters": {
         "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId + '/key-value-store/records/OUTPUT' }}",
         "options": {
-          "timeout": 30000
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
         },
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth"
@@ -316,11 +329,12 @@
       "position": [
         1900,
         240
-      ]
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst output = $input.first().json;\nif (!['SUCCEEDED', 'PARTIAL', 'FAILED'].includes(output.status) ||\n    (output.status !== 'FAILED' && (!Number.isSafeInteger(output.downloadedCount) || output.downloadedCount < 0))) {\n  throw new Error('Apify OUTPUT could not be read. Review ' + runUrl);\n}\n\nconst archiveKey = typeof output.zipArchiveKey === 'string' && output.zipArchiveKey.trim()\n  ? output.zipArchiveKey : null;\nconst zipRecordUrl = archiveKey\n  ? 'https://api.apify.com/v2/actor-runs/' + encodeURIComponent(runId) +\n    '/key-value-store/records/' + encodeURIComponent(archiveKey)\n  : null;\n\nreturn [{ json: {\n  runId,\n  runUrl,\n  actorOutputStatus: output.status,\n  downloadedCount: output.downloadedCount ?? null,\n  failedCount: output.failedCount ?? null,\n  budgetLimitReached: output.budgetLimitReached ?? null,\n  budgetSkippedCount: output.budgetSkippedCount ?? null,\n  zipArchiveKey: archiveKey,\n  zipArchiveUrl: output.zipArchiveUrl ?? null,\n  zipArchiveBytes: output.zipArchiveBytes ?? null,\n  zipEntryCount: output.zipEntryCount ?? null,\n  zipRecordUrl\n} }];"
+        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst { statusCode, body: output } = $input.first().json;\nif (statusCode !== 200 || !output || !['SUCCEEDED', 'PARTIAL', 'FAILED'].includes(output.status) ||\n    (output.status !== 'FAILED' && (!Number.isSafeInteger(output.downloadedCount) || output.downloadedCount < 0))) {\n  const detail = statusCode >= 400 ? ' (HTTP ' + statusCode + ')' : '';\n  throw new Error('Apify OUTPUT could not be read' + detail + '. Open ' + runUrl +\n    ' and use Manual Recovery Config with the same run ID.');\n}\n\nconst archiveKey = typeof output.zipArchiveKey === 'string' && output.zipArchiveKey.trim()\n  ? output.zipArchiveKey : null;\nconst zipRecordUrl = archiveKey\n  ? 'https://api.apify.com/v2/actor-runs/' + encodeURIComponent(runId) +\n    '/key-value-store/records/' + encodeURIComponent(archiveKey)\n  : null;\n\nreturn [{ json: {\n  runId,\n  runUrl,\n  actorOutputStatus: output.status,\n  downloadedCount: output.downloadedCount ?? null,\n  failedCount: output.failedCount ?? null,\n  budgetLimitReached: output.budgetLimitReached ?? null,\n  budgetSkippedCount: output.budgetSkippedCount ?? null,\n  zipArchiveKey: archiveKey,\n  zipArchiveUrl: output.zipArchiveUrl ?? null,\n  zipArchiveBytes: output.zipArchiveBytes ?? null,\n  zipEntryCount: output.zipEntryCount ?? null,\n  zipRecordUrl\n} }];"
       },
       "id": "keep-bulk-zip-receipt",
       "name": "Keep Bulk ZIP Receipt",
@@ -339,7 +353,7 @@
           "response": {
             "response": {
               "fullResponse": true,
-              "responseFormat": "json"
+              "neverError": true
             }
           }
         },
@@ -353,11 +367,12 @@
       "position": [
         2360,
         240
-      ]
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "const receipt = $('Keep Bulk ZIP Receipt').first().json;\nconst { runId, runUrl } = receipt;\nconst rows = $input.first().json.body;\n\nif (receipt.actorOutputStatus === 'FAILED') {\n  throw new Error('The Actor reported failure. Review the ZIP receipt and log at ' + runUrl);\n}\nif (!Array.isArray(rows)) {\n  throw new Error('The dataset could not be read. The ZIP receipt is available for ' + runUrl);\n}\n\nconst downloaded = rows.filter(row => row.status === 'downloaded');\nif (downloaded.length !== receipt.downloadedCount) {\n  throw new Error('The dataset and OUTPUT report different download totals. Review the ZIP receipt for ' + runUrl);\n}\n\nreturn downloaded.map(row => ({\n  json: {\n    filename: row.filename,\n    mimeType: row.mimeType,\n    originalBytes: row.originalBytes,\n    finalBytes: row.finalBytes,\n    bytesSaved: row.bytesSaved,\n    sha256: row.sha256,\n    targetUrl: row.cloudUrl || row.kvsUrl,\n    cloudProvider: row.cloudProvider ?? null,\n    cloudBucket: row.cloudBucket ?? null,\n    cloudKey: row.cloudKey ?? null,\n    cloudUrl: row.cloudUrl ?? null,\n    kvsUrl: row.kvsUrl ?? null,\n    zipEntryPath: row.zipEntryPath ?? null,\n    zipArchiveUrl: receipt.zipArchiveUrl,\n    zipArchiveKey: receipt.zipArchiveKey,\n    zipRecordUrl: receipt.zipRecordUrl,\n    sourceUrl: row.sourceUrl,\n    runId,\n    runUrl,\n    actorOutputStatus: receipt.actorOutputStatus,\n    budgetLimitReached: receipt.budgetLimitReached,\n    budgetSkippedCount: receipt.budgetSkippedCount\n  }\n}));"
+        "jsCode": "const receipt = $('Keep Bulk ZIP Receipt').first().json;\nconst { runId, runUrl } = receipt;\nconst { statusCode, body: rows } = $input.first().json;\n\nif (receipt.actorOutputStatus === 'FAILED') {\n  throw new Error('The Actor reported failure. Review the ZIP receipt and log at ' + runUrl);\n}\nif (statusCode !== 200 || !Array.isArray(rows)) {\n  const detail = statusCode >= 400 ? ' (HTTP ' + statusCode + ')' : '';\n  throw new Error('The Dataset could not be read' + detail + '. The ZIP receipt is available for ' + runUrl +\n    '. Use Manual Recovery Config with the same run ID.');\n}\n\nconst downloaded = rows.filter(row => row.status === 'downloaded');\nif (downloaded.length !== receipt.downloadedCount) {\n  throw new Error('The dataset and OUTPUT report different download totals. Review the ZIP receipt for ' + runUrl);\n}\n\nreturn downloaded.map(row => ({\n  json: {\n    filename: row.filename,\n    mimeType: row.mimeType,\n    originalBytes: row.originalBytes,\n    finalBytes: row.finalBytes,\n    bytesSaved: row.bytesSaved,\n    sha256: row.sha256,\n    targetUrl: row.cloudUrl || row.kvsUrl,\n    cloudProvider: row.cloudProvider ?? null,\n    cloudBucket: row.cloudBucket ?? null,\n    cloudKey: row.cloudKey ?? null,\n    cloudUrl: row.cloudUrl ?? null,\n    kvsUrl: row.kvsUrl ?? null,\n    zipEntryPath: row.zipEntryPath ?? null,\n    zipArchiveUrl: receipt.zipArchiveUrl,\n    zipArchiveKey: receipt.zipArchiveKey,\n    zipRecordUrl: receipt.zipRecordUrl,\n    sourceUrl: row.sourceUrl,\n    runId,\n    runUrl,\n    actorOutputStatus: receipt.actorOutputStatus,\n    budgetLimitReached: receipt.budgetLimitReached,\n    budgetSkippedCount: receipt.budgetSkippedCount\n  }\n}));"
       },
       "id": "format-manifest",
       "name": "Prepare Asset Manifest Row",
