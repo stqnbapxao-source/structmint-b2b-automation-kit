@@ -54,7 +54,9 @@ test('the manual and scheduled entry points share one capped, non-retrying launc
   assert.equal(workflow.connections['Manual Recovery Config'].main[0][0].node, 'Existing Apify Run?');
   assert.equal(workflow.connections['Existing Apify Run?'].main[1][0].node, 'Media Source Config');
   assert.equal(workflow.connections['Daily Media Sync (07:30)'].main[0][0].node, 'Media Source Config');
-  assert.equal(workflow.connections['Media Source Config'].main[0][0].node, 'Start Bulk Media Run');
+  assert.equal(workflow.connections['Media Source Config'].main[0][0].node, 'Prepare Bulk Input');
+  assert.equal(workflow.connections['Prepare Bulk Input'].main[0][0].node, 'Start Bulk Media Run');
+  assert.equal(launch.parameters.jsonBody, '={{ $json.input }}');
   assert.equal(workflow.connections['Still Running?'].main[0][0].node, 'Wait Before Checking Again');
   assert.equal(workflow.connections['Wait Before Checking Again'].main[0][0].node, 'Read Apify Run Status');
   assert.equal(workflow.connections['Still Running?'].main[1][0].node, 'Read Run Output');
@@ -131,15 +133,34 @@ test('read failures retain the original run and stop before emitting any manifes
 });
 
 test('Bulk launch uses the live Actor schema for URLs and the existing watch checkpoint', () => {
-  const inputExpression = nodes['Start Bulk Media Run'].parameters.jsonBody.match(/^=\{\{\s*(.*?)\s*\}\}$/)[1];
   const sampleUrls = ['https://example.com/a.webp', 'https://example.com/b.pdf'];
-  const input = JSON.parse(runInNewContext(inputExpression, {
-    $json: { sampleUrls, watchStateKey: 'daily-catalog-media-sync' },
-  }));
+  const [prepared] = executeCode('Prepare Bulk Input', { sampleUrls, watchStateKey: 'daily-catalog-media-sync', maxTotalChargeUsd: 0.25 });
+  const { input } = prepared.json;
   assert.equal(input.urls, undefined);
   assert.equal(input.urlsText, sampleUrls.join('\n'));
   assert.equal(input.watchNamespace, 'daily-catalog-media-sync');
   assert.equal(input.watchStateKey, undefined);
+  assert.equal(prepared.json.maxTotalChargeUsd, 0.25);
+});
+
+test('a verified Dataset replaces starter URLs and preserves the selected image column and namespace', () => {
+  const config = {
+    sourceDatasetId: ' catalogFixtureDataset ',
+    sampleUrls: ['https://example.com/demo.png'],
+    datasetUrlFields: 'Image Src\r\n\r\n images[].url ',
+    watchStateKey: 'supplier-a-catalog',
+    maxTotalChargeUsd: 0.45,
+  };
+  const [prepared] = executeCode('Prepare Bulk Input', config);
+  assert.equal(prepared.json.input.sourceDatasetId, 'catalogFixtureDataset');
+  assert.deepEqual(prepared.json.input.urlFieldPaths, ['Image Src', 'images[].url']);
+  assert.equal(prepared.json.input.urlsText, undefined);
+  assert.equal(prepared.json.input.watchNamespace, 'supplier-a-catalog');
+  assert.equal(prepared.json.maxTotalChargeUsd, 0.45);
+  const [defaults] = executeCode('Prepare Bulk Input', { ...config, datasetUrlFields: '' });
+  assert.equal(defaults.json.input.urlFieldPaths, undefined);
+  assert.throws(() => executeCode('Prepare Bulk Input', { ...config, sourceDatasetId: 'not/a/dataset' }), /valid Apify Dataset ID/);
+  assert.throws(() => executeCode('Prepare Bulk Input', { ...config, sourceDatasetId: '', sampleUrls: [] }), /Dataset ID or at least one URL/);
 });
 
 test('polling retains the ID through pending and terminal states', () => {

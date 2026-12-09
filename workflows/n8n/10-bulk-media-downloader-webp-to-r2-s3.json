@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\nConvert images, keep PDFs and download the ZIP or individual files. Watch mode skips assets already seen under the same watch key. A run-start fee can still apply when no files are new.\n\n### Set up\n1. Create an n8n **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select that same credential in **Start Bulk Media Run**, **Read Apify Run Status**, **Read Run Output** and **Read Dataset Rows**.\n2. Edit URLs and the watch key in **Media Source Config**. For cloud sync, configure the Actor's S3/R2 inputs in **Start Bulk Media Run**. The sample stores files in Apify.\n3. Use **Run Sample Manually** once. Before enabling the 07:30 schedule, check the workflow timezone and disable any old copy of the same schedule.\n\nOpen **Keep Bulk ZIP Receipt** for the archive link and counts. **Read Run Output** includes billing details. **Prepare Asset Manifest Row** emits one item per downloaded file. To recover results after a timeout, copy the ID from **Keep Apify Run ID** into **Manual Recovery Config**, then select **Run Sample Manually**. If the launch returned no ID, check [Apify run history](https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs) first.",
+        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\nConvert images, keep PDFs and download the ZIP or individual files. Watch mode skips assets already seen under the same watch key. A run-start fee can still apply when no files are new.\n\n### Set up\n1. Create an n8n **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select that same credential in **Start Bulk Media Run**, **Read Apify Run Status**, **Read Run Output** and **Read Dataset Rows**.\n2. In **Media Source Config**, replace the URL list or enter a readable `sourceDatasetId` to use only that Dataset. Put one field path per line in `datasetUrlFields`, such as `Image Src`. Use a stable watch key for each catalog. For a private bucket, configure a private task in Apify and use **Manual Recovery Config** to read its run. The sample stores files in Apify.\n3. Use **Run Sample Manually** once. Before enabling the 07:30 schedule, check the workflow timezone and disable any old copy of the same schedule.\n\nOpen **Keep Bulk ZIP Receipt** for the archive link and counts. **Read Run Output** includes billing details. **Prepare Asset Manifest Row** emits one item per downloaded file. To recover results after a timeout, copy the ID from **Keep Apify Run ID** into **Manual Recovery Config**, then select **Run Sample Manually**. If the launch returned no ID, check [Apify run history](https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs) first.",
         "height": 550,
         "width": 660
       },
@@ -60,7 +60,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1860,
+        2080,
         -40
       ]
     },
@@ -162,6 +162,18 @@
               "type": "array"
             },
             {
+              "id": "source-apify-dataset",
+              "name": "sourceDatasetId",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "dataset-url-fields",
+              "name": "datasetUrlFields",
+              "value": "",
+              "type": "string"
+            },
+            {
               "id": "watch-key",
               "name": "watchStateKey",
               "value": "daily-catalog-media-sync",
@@ -186,12 +198,25 @@
       ]
     },
     {
+      "id": "prepare-bulk-input",
+      "name": "Prepare Bulk Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const config = $input.first().json;\nconst sourceDatasetId = (config.sourceDatasetId ?? '').trim();\nconst urlsText = (config.sampleUrls ?? []).map(url => url.trim()).filter(Boolean).join('\\n');\nif (sourceDatasetId && !/^[A-Za-z0-9_~-]{4,64}$/.test(sourceDatasetId)) {\n  throw new Error('Enter a valid Apify Dataset ID in Media Source Config.');\n}\nif (!sourceDatasetId && !urlsText) {\n  throw new Error('Enter a Dataset ID or at least one URL in Media Source Config.');\n}\n\nconst input = {\n  concurrency: 6,\n  optimizeImages: true,\n  imageFormat: 'webp',\n  imageQuality: 82,\n  maxWidth: 1600,\n  stripMetadata: true,\n  storeInKvs: true,\n  createZipArchive: true,\n  deduplicateByHash: true,\n  watchMode: true,\n  onlyNew: true,\n  watchNamespace: config.watchStateKey,\n};\nif (sourceDatasetId) {\n  input.sourceDatasetId = sourceDatasetId;\n  const fields = (config.datasetUrlFields ?? '').split(/\\r?\\n/).map(field => field.trim()).filter(Boolean);\n  if (fields.length) input.urlFieldPaths = fields;\n} else {\n  input.urlsText = urlsText;\n}\nreturn [{ json: { input, maxTotalChargeUsd: config.maxTotalChargeUsd } }];"
+      }
+    },
+    {
       "parameters": {
         "method": "POST",
         "url": "={{ (() => { const cap = $json.maxTotalChargeUsd; if (!Number.isFinite(cap) || cap <= 0) throw new Error('Media Source Config requires a positive USD cap.'); return 'https://api.apify.com/v2/actors/structmint~bulk-file-media-downloader/runs?waitForFinish=0&maxTotalChargeUsd=' + cap; })() }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ urlsText: $json.sampleUrls.join('\\n'), concurrency: 6, optimizeImages: true, imageFormat: 'webp', imageQuality: 82, maxWidth: 1600, stripMetadata: true, storeInKvs: true, createZipArchive: true, deduplicateByHash: true, watchMode: true, onlyNew: true, watchNamespace: $json.watchStateKey }) }}",
+        "jsonBody": "={{ $json.input }}",
         "options": {
           "timeout": 30000
         },
@@ -203,7 +228,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        720,
+        940,
         240
       ],
       "retryOnFail": false
@@ -217,7 +242,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        950,
+        1170,
         240
       ]
     },
@@ -241,7 +266,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1180,
+        1400,
         240
       ],
       "onError": "continueRegularOutput"
@@ -255,7 +280,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1400,
+        1620,
         240
       ]
     },
@@ -287,7 +312,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        1620,
+        1840,
         240
       ]
     },
@@ -302,7 +327,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        1620,
+        1840,
         390
       ],
       "webhookId": "47782549-b28e-4372-b2db-c4faa3cfa1ee"
@@ -327,7 +352,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1900,
+        2120,
         240
       ],
       "onError": "continueRegularOutput"
@@ -341,7 +366,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2130,
+        2350,
         240
       ]
     },
@@ -365,7 +390,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2360,
+        2580,
         240
       ],
       "onError": "continueRegularOutput"
@@ -379,7 +404,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2590,
+        2810,
         240
       ]
     }
@@ -440,7 +465,7 @@
       "main": [
         [
           {
-            "node": "Start Bulk Media Run",
+            "node": "Prepare Bulk Input",
             "type": "main",
             "index": 0
           }
@@ -547,6 +572,17 @@
         [
           {
             "node": "Read Dataset Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Bulk Input": {
+      "main": [
+        [
+          {
+            "node": "Start Bulk Media Run",
             "type": "main",
             "index": 0
           }
