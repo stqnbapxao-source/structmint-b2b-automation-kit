@@ -225,6 +225,7 @@
       <p>Sign in to Apify to load the sample input. In <strong>Run options</strong>, set <strong>Maximum cost per run</strong> to <strong>$0.01</strong> for the Apify Store samples below. Use <strong>$0.02</strong> for the PNG and PDF ZIP or the two-PDF comparisons. Check the inputs before using a saved task. If you change the sources, estimate the new batch before starting. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#estimate-the-december-8-scale-examples">See event estimates for the larger benchmark runs</a> or <a href="#pricing-comparison-title">check the start and output charges for a small run</a>.</p>
       <p><a href="#sample-outputs">Preview sample results</a> &middot; <a href="#request-a-sample">Request a sample run</a> &middot; <a href="#own-run-files">Find files from your run</a></p>
       <div class="cta-row">
+        <a class="btn" href="#catalog-csv">Preview matching catalog rows in your browser</a>
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
         <a class="btn" href="#bulk-webp-mcp-sample">Try one WebP via MCP ($0.01 cap)</a>
@@ -917,7 +918,7 @@
         <p class="estimate-notes"><strong>Try the sample catalog</strong> uses two synthetic rows when the source fields are empty. Choose <strong>Output Export Format</strong> with both CSV and Excel to download both files. For your own data, add a CSV, URL, or Dataset and set <strong>Deduplication Key Fields</strong> to your columns, such as <code>sku</code>.</p>
         <div class="csv-panel" id="catalog-csv">
           <h3>Prepare a CSV for Excel</h3>
-          <p class="estimate-notes">Check one or more CSV files and choose the columns that should match. For multiple files, use matching header names and the same separator unless the files declare it. Files are read in your browser. You send the combined CSV to Apify when you paste the resulting JSON there.</p>
+          <p class="estimate-notes">Try the two sample supplier CSVs to see which keys repeat and how many rows match. The preview runs in your browser and needs no Apify account. For multiple files, use matching header names and the same separator unless the files declare it. Submit the resulting JSON in Apify when you want the Excel workbook.</p>
           <p class="estimate-notes">For an Excel workbook, save the worksheet as CSV UTF-8, or copy cells with headers and select <strong>Tab (copied cells)</strong>. Before exporting, <a href="https://support.microsoft.com/en-us/excel/keeping-leading-zeros-and-large-numbers">keep long identifiers and codes with leading zeros as text</a>.</p>
           <form id="catalog-csv-form" hidden>
             <label for="catalog-csv-file">Choose CSV files</label>
@@ -942,6 +943,10 @@
               <div id="catalog-csv-key-options"></div>
               <p class="estimate-notes" id="catalog-csv-match-note">Select SKU and Image Src to keep distinct photos for the same SKU. Select Supplier and SKU if suppliers can reuse the same SKU. Matching ignores surrounding spaces and keeps differences in letter case.</p>
             </fieldset>
+            <div id="catalog-csv-group-preview" hidden>
+              <p class="estimate-notes" id="catalog-csv-group-summary"></p>
+              <ul class="sample-outputs" id="catalog-csv-group-list" aria-labelledby="catalog-csv-group-summary"></ul>
+            </div>
             <label for="catalog-csv-priority">When matching rows contain different values</label>
             <select id="catalog-csv-priority" aria-describedby="catalog-csv-priority-note">
               <option value="most-complete">Prefer the row with the most filled fields</option>
@@ -1010,7 +1015,7 @@
         </div>
       </div>
       <script type="module" id="dedupe-cost-script">
-        import { estimateCatalogDataset, mountCatalogCsvInput } from './catalog-csv-input.mjs?v=12';
+        import { estimateCatalogDataset, mountCatalogCsvInput } from './catalog-csv-input.mjs?v=13';
         const dedupeCostForm = document.querySelector('#dedupe-cost-form');
         const dedupeCostError = document.querySelector('#dedupe-cost-error');
         const dedupeCapError = document.querySelector('#dedupe-cap-error');

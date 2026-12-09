@@ -27,6 +27,23 @@ test('previews different photos under one SKU and tracks incomplete keys', () =>
   assert.throws(() => catalogWorkbookJson({ columns: headers, csv: '' }, headers), /up to 20/);
 });
 
+test('shows a bounded set of repeated key groups without merging unkeyed rows', () => {
+  const source = 'Supplier,sku,Title\nNorth,00105,First\nNorth, 00105 ,Repeat\nSouth,00105,Only\nNorth,,Partial\nNorth,,Repeat partial\n,,Unkeyed\n,,Also unkeyed';
+  const catalog = inspectCatalogCsv(source);
+  const matches = previewCatalogMatches(catalog, ['Supplier', 'sku'], true, true);
+  assert.equal(matches.outputRows, 5);
+  assert.equal(matches.duplicateGroupCount, 2);
+  assert.deepEqual(matches.duplicateGroups, [
+    { values: ['North', '00105'], rowCount: 2 },
+    { values: ['North', ''], rowCount: 2 },
+  ]);
+  const many = inspectCatalogCsv('sku,Title\n' + Array.from({ length: 8 }, (_, index) => `${index},Old\n${index},New`).join('\n'));
+  const limited = previewCatalogMatches(many, 'sku', true, true);
+  assert.equal(limited.duplicateGroupCount, 8);
+  assert.equal(limited.duplicateGroups.length, 5);
+  assert.deepEqual(limited.duplicateGroups.map(group => group.values[0]), ['0', '1', '2', '3', '4']);
+});
+
 test('flags rounded-looking matching keys and preserves their original text', () => {
   const csv = 'order_id;sku;unit_price\n100000000000000001;00105;1.2E+3\n100000000000000002;00105;2.1E+3\n1,000E+17;00105;5.0E+3\n1,000E+17;00105;5.0E+3';
   const catalog = inspectCatalogCsv(csv, ';');
@@ -92,7 +109,8 @@ test('builds an asynchronous Dataset Merger launch URL only with an exact chosen
   for (const cap of [0, NaN, 0.015, -1, Infinity]) assert.equal(catalogLaunchUrl(cap), '');
 });
 
-test('copies normalized Dify CSV and prepares the same capped workbook for Make and MCP', async () => {
+test('previews repeated keys locally and prepares the same capped workbook for Make and MCP', async (t) => {
+  const request = t.mock.method(globalThis, 'fetch', () => { throw new Error('The local preview must not use the network'); });
   /** Build the form controls and events used by the CSV preview. @returns {object} Test control. */
   const control = () => ({
     value: '',
@@ -105,8 +123,8 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
     focus() {},
     /** @returns {void} */
     select() { this.selected = true; },
-    /** @returns {void} */
-    replaceChildren() {},
+    /** @param {...object} children Replacement children. @returns {void} */
+    replaceChildren(...children) { this.children = children; },
     /** @returns {object} Control matched by the preview. */
     querySelector() { return control(); },
     /** @returns {void} */
@@ -180,6 +198,10 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
   await controls.get('#catalog-csv-dify-keys-copy').listeners.click();
   assert.equal(difyKeys.selected, true);
   assert.match(controls.get('#catalog-csv-status').textContent, /Sample from two suppliers\. The preview keeps 2 of 3 rows/);
+  const groupPreview = controls.get('#catalog-csv-group-preview');
+  const groupList = controls.get('#catalog-csv-group-list');
+  assert.equal(groupPreview.hidden, false);
+  assert.equal(groupList.children[0].textContent, 'Supplier = "North" · sku = "00105" (2 input rows)');
   assert.equal(controls.get('#dedupe-cost-form input[name="rows"]').value, 2);
   assert.equal(form.elements.csvText.value, 'sku;Price\n00201;12,50');
   assert.equal(form.elements.csvSeparator.value, 'semicolon');
@@ -211,6 +233,8 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
   keys.querySelectorAll = () => [{ value: 'sku' }];
   priority.value = 'last-seen';
   priority.listeners.change();
+  assert.equal(groupList.children[0].textContent, 'sku = "00105" (3 input rows)');
+  assert.equal(request.mock.calls.length, 0);
   const prioritized = JSON.parse(controls.get('#catalog-csv-json').value);
   assert.equal(prioritized.survivorship, 'last-seen');
   assert.deepEqual(JSON.parse(mcpJson.value).input, prioritized);
@@ -230,6 +254,8 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
 
   await form.listeners.submit(submit);
   assert.match(controls.get('#catalog-csv-status').textContent, /1 input row\./);
+  assert.equal(groupPreview.hidden, true);
+  assert.deepEqual(groupList.children, []);
   assert.equal(controls.get('#catalog-csv-source-order').hidden, true);
   assert.equal(controls.get('#catalog-csv-json').value, '');
   assert.equal(makeUrl.value, '');

@@ -4,6 +4,8 @@ const DATASET_START_MICROS = 50;
 const MAX_INPUT_ROWS = 50_000;
 const MAX_INPUT_BYTES = 9 * 1024 * 1024;
 const MAX_MATCH_COLUMNS = 20;
+const GROUP_PREVIEW_LIMIT = 5;
+const KEY_PREVIEW_LENGTH = 80;
 const DIFY_CATALOG_MAX_LENGTH = 20_000;
 const DIFY_MATCH_COLUMNS_MAX_LENGTH = 500;
 const SCIENTIFIC_NOTATION = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)[eE][+-]\d+$/;
@@ -103,12 +105,13 @@ function matchColumns(columns, selection) {
  * @param {{columns: string[], rows: string[][]}} catalog Previously checked CSV.
  * @param {string|string[]} selection Column or columns that must match together.
  * @param {boolean} [caseSensitive=true] Whether to keep values that differ in letter case separate.
- * @returns {{outputRows: number, partialKeyRows: number, blankKeyRows: number, scientificKeyRows: number}} Estimated result count and rows with matching keys that look like scientific notation.
+ * @param {boolean} [includeGroupExamples=false] Include at most five examples of repeated keys.
+ * @returns {{outputRows: number, partialKeyRows: number, blankKeyRows: number, scientificKeyRows: number, duplicateGroupCount?: number, duplicateGroups?: {values: string[], rowCount: number}[]}} Counts and optional repeated-key examples in CSV order.
  * @throws {Error} If the key selection is unsupported.
  */
-export function previewCatalogMatches(catalog, selection, caseSensitive = true) {
+export function previewCatalogMatches(catalog, selection, caseSensitive = true, includeGroupExamples = false) {
   const indexes = matchColumns(catalog.columns, selection).map(key => catalog.columns.indexOf(key));
-  const distinct = new Set();
+  const groups = new Map();
   let partialKeyRows = 0;
   let blankKeyRows = 0;
   let scientificKeyRows = 0;
@@ -120,9 +123,20 @@ export function previewCatalogMatches(catalog, selection, caseSensitive = true) 
     }
     if (parts.includes('')) partialKeyRows++;
     if (parts.some(part => SCIENTIFIC_NOTATION.test(part))) scientificKeyRows++;
-    distinct.add(JSON.stringify(caseSensitive ? parts : parts.map(part => part.toLowerCase())));
+    const key = JSON.stringify(caseSensitive ? parts : parts.map(part => part.toLowerCase()));
+    groups.set(key, (groups.get(key) ?? 0) + 1);
   }
-  return { outputRows: distinct.size + blankKeyRows, partialKeyRows, blankKeyRows, scientificKeyRows };
+  const counts = { outputRows: groups.size + blankKeyRows, partialKeyRows, blankKeyRows, scientificKeyRows };
+  if (!includeGroupExamples) return counts;
+
+  const duplicateGroups = [];
+  let duplicateGroupCount = 0;
+  for (const [key, rowCount] of groups) {
+    if (rowCount < 2) continue;
+    duplicateGroupCount++;
+    if (duplicateGroups.length < GROUP_PREVIEW_LIMIT) duplicateGroups.push({ values: JSON.parse(key), rowCount });
+  }
+  return { ...counts, duplicateGroupCount, duplicateGroups };
 }
 
 /**
@@ -191,6 +205,9 @@ export function mountCatalogCsvInput(page) {
   const form = page.querySelector('#catalog-csv-form');
   const fields = page.querySelector('#catalog-csv-fields');
   const keys = page.querySelector('#catalog-csv-key-options');
+  const groupPreview = page.querySelector('#catalog-csv-group-preview');
+  const groupSummary = page.querySelector('#catalog-csv-group-summary');
+  const groupList = page.querySelector('#catalog-csv-group-list');
   const priority = page.querySelector('#catalog-csv-priority');
   const sourceOrder = page.querySelector('#catalog-csv-source-order');
   const json = page.querySelector('#catalog-csv-json');
@@ -221,6 +238,7 @@ export function mountCatalogCsvInput(page) {
   const mcpCopy = page.querySelector('#catalog-csv-mcp-copy');
   const mcpStatus = page.querySelector('#catalog-csv-mcp-status');
   if (!form || !fields || !keys || !priority || !sourceOrder || !json || !actions || !status || !copy || !sample
+    || !groupPreview || !groupSummary || !groupList
     || !difyCopy || !difyFallback || !difyCsv || !difyKeysPanel || !difyKeys || !difyKeysCopy
     || !difyKeysStatus || !difyMatchNote || !estimateRows || !estimateCap || !capNote
     || !quoteTier || !quoteNote || !useQuote
@@ -230,6 +248,31 @@ export function mountCatalogCsvInput(page) {
   let catalog;
   let matchedRows = 0;
   let revision = 0;
+
+  /**
+   * Show examples of repeated CSV keys without submitting the rows.
+   * @param {string[]} [selection=[]] Selected column names in key order.
+   * @param {{values: string[], rowCount: number}[]} [groups=[]] Sample of repeated keys.
+   * @param {number} [total=0] Total number of repeated keys among the input rows.
+   * @returns {void}
+   */
+  function showDuplicateGroups(selection = [], groups = [], total = 0) {
+    groupPreview.hidden = total === 0;
+    const shown = groups.length;
+    groupSummary.textContent = total > shown
+      ? `Showing ${shown} of ${total.toLocaleString('en-US')} groups with repeated keys.`
+      : `${shown} ${shown === 1 ? 'group' : 'groups'} with repeated keys.`;
+    groupList.replaceChildren(...groups.map(({ values, rowCount }) => {
+      const entry = page.createElement('li');
+      const key = selection.map((column, index) => {
+        const value = values[index];
+        const display = value.length > KEY_PREVIEW_LENGTH ? `${value.slice(0, KEY_PREVIEW_LENGTH)}…` : value;
+        return `${column} = ${JSON.stringify(display)}`;
+      }).join(' · ');
+      entry.textContent = `${key} (${rowCount.toLocaleString('en-US')} input rows)`;
+      return entry;
+    }));
+  }
 
   /** Show the current cap and refresh the launch arguments for each client. @returns {void} */
   function updateRunCap() {
@@ -275,6 +318,7 @@ export function mountCatalogCsvInput(page) {
     difyKeysStatus.textContent = '';
     difyMatchNote.textContent = '';
     status.textContent = '';
+    showDuplicateGroups();
     updateRunCap();
   }
 
@@ -360,6 +404,7 @@ export function mountCatalogCsvInput(page) {
     difyKeys.value = '';
     difyKeysStatus.textContent = '';
     difyMatchNote.textContent = '';
+    showDuplicateGroups();
     updateRunCap();
     if (!catalog) return;
     updateEstimate(catalog.rowCount);
@@ -369,7 +414,9 @@ export function mountCatalogCsvInput(page) {
     }
     try {
       json.value = catalogWorkbookJson(catalog, selection, priority.value);
-      const { outputRows, partialKeyRows, blankKeyRows, scientificKeyRows } = previewCatalogMatches(catalog, selection);
+      const { outputRows, partialKeyRows, blankKeyRows, scientificKeyRows, duplicateGroups, duplicateGroupCount } =
+        previewCatalogMatches(catalog, selection, true, true);
+      showDuplicateGroups(selection, duplicateGroups, duplicateGroupCount);
       matchedRows = outputRows;
       updateEstimate(outputRows);
       actions.hidden = false;
