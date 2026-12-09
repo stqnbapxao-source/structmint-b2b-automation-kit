@@ -177,3 +177,47 @@ test('an otherwise matching row cannot pass when the existing PDF run summary is
     });
   }
 });
+
+test('matches the same reference in different PDF sections and keeps repeated pairs in review', () => {
+  const north = { sectionTitle: 'North depot', pageNumber: 1, records: [{ Code: '001', Rate: '12.00' }] };
+  const south = { sectionTitle: 'South depot', pageNumber: 2, records: [{ Code: '001', Rate: '18.00' }] };
+  const qualified = { ...settings, reference: '001', qualifierColumn: 'section' };
+  const source = { ...document, tables: [south, north] };
+  const rows = lookupAll([source], ['North depot', 'South depot', 'Other depot'].map(qualifier => ({ ...qualified, qualifier })));
+  assert.deepEqual(rows.map(row => [row.reference, row.qualifier, row.status, row.value, row.page]), [
+    ['001', 'North depot', 'MATCHED', '12.00', 1],
+    ['001', 'South depot', 'MATCHED', '18.00', 2],
+    ['001', 'Other depot', 'REVIEW_MATCH', undefined, undefined],
+  ]);
+  const repeated = lookupAll([source], ['North depot', 'North depot', 'South depot'].map(qualifier => ({ ...qualified, qualifier })));
+  assert.equal(repeated[0].reason, 'REPEATED_LOOKUP_REFERENCE');
+  assert.equal(repeated[0].value, undefined);
+  assert.equal(repeated[1].value, '18.00');
+  const bare = lookup([source], { ...settings, reference: '001' });
+  assert.equal(bare.status, 'REVIEW_MATCH');
+  assert.equal(bare.count, 2);
+});
+
+test('supports a real second column and withholds a match if a competing row lacks that qualifier', () => {
+  const config = { ...settings, reference: '001', qualifierColumn: 'Account', qualifier: '010' };
+  const records = [{ Code: '001', Account: '10', Rate: '12.00' }, { Code: '001', Account: '010', Rate: '18.00' }];
+  assert.equal(lookup([{ ...document, tables: [{ ...table, records }] }], config).value, '18.00');
+  const mixed = { ...table, records: [...records, { Code: '001', Account: '', Rate: '80.00' }] };
+  const checked = lookup([{ ...document, tables: [mixed] }], config);
+  assert.equal(checked.reason, 'QUALIFIER_VALUE_MISSING');
+  assert.equal(checked.value, undefined);
+  assert.equal(lookup([document], config).reason, 'QUALIFIER_COLUMN_MISSING');
+});
+
+test('requires a text qualifier only when a consistent distinct qualifier column is configured', () => {
+  for (const item of [
+    { ...settings, qualifierColumn: 'Account' },
+    { ...settings, qualifier: '010' },
+    { ...settings, qualifierColumn: 'Account', qualifier: 10 },
+    { ...settings, qualifierColumn: 'Code', qualifier: '010' },
+  ]) {
+    assert.throws(() => execute('Validate Lookup', item), /qualifier column/);
+  }
+  const qualified = { ...settings, qualifierColumn: 'Account', qualifier: '010' };
+  assert.throws(() => execute('Validate Lookup', [qualified, { ...qualified, qualifierColumn: 'section' }]), /same existing PDF run ID/);
+});
