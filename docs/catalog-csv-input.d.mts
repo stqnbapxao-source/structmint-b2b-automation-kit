@@ -15,6 +15,15 @@ interface CatalogCsv {
 export function inspectCatalogCsv(csv: string, delimiter?: string): CatalogCsv;
 
 /**
+ * Check that the serving Actor preserves distinct keys.
+ * @param rows Non-empty CSV data records without the header.
+ * @param indexes Indexes of matching columns, in key order.
+ * @param caseSensitive Whether case is retained when comparing values.
+ * @throws {Error} If the Actor would merge distinct keys.
+ */
+export function assertDistinctActorKeys(rows: string[][], indexes: number[], caseSensitive: boolean): void;
+
+/**
  * Count matching rows and report up to five repeated-key groups.
  * @param catalog The checked CSV.
  * @param selection Matching column names in key order.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { catalogWorkbookJson, inspectCatalogCsv } from '../docs/catalog-csv-input.mjs';
+import { assertDistinctActorKeys, catalogWorkbookJson, inspectCatalogCsv } from '../docs/catalog-csv-input.mjs';
 import { readCsvRows } from '../docs/csv-rows.mjs';
 
 const workflow = JSON.parse(readFileSync(new URL('../workflows/n8n/17-catalog-csv-to-excel-dedupe.json', import.meta.url)));
@@ -206,6 +206,33 @@ test('both pasted CSV paths reject malformed later records before the launch bod
   }
   assert.ok(nodes.get('Prepare Catalog Input').parameters.jsCode.includes(readCsvRows.toString().split('\n').join('\n  ')),
     'The self-contained workflow must embed the exact parser used by the Catalog preview.');
+  assert.ok(nodes.get('Prepare Catalog Input').parameters.jsCode.includes(assertDistinctActorKeys.toString().split('\n').join('\n  ')),
+    'The self-contained workflow must embed the exact collision check used by the Catalog preview.');
+});
+
+test('pasted catalogs reject ambiguous headers and legacy key collisions before launch', () => {
+  const config = Object.fromEntries(nodes.get('Workbook Config').parameters.assignments.assignments.map(field => [field.name, field.value]));
+  const valid = JSON.parse(catalogWorkbookJson(inspectCatalogCsv('sku,variant,title\n00105,A,First'), ['sku', 'variant']));
+  for (const [csvText, dedupeKeys, message] of [
+    ['sku,sku\nFirst,Second', ['sku'], /unique, usable header/],
+    ['sku,title\n00105,First', ['Sku'], /matching columns from the CSV/],
+    ['sku,title\n,Unkeyed\n\n__unkeyed_0__,Keyed', ['sku'], /data rows 1 and 2 would merge/],
+    ['sku,variant,title\nA\u001fB,C,First\nA,B\u001fC,Second', ['sku', 'variant'], /data rows 1 and 2 would merge/],
+  ]) {
+    assert.throws(() => prepareBody({
+      ...config,
+      csvText,
+      dedupeColumn: dedupeKeys[0],
+      additionalDedupeColumns: dedupeKeys.slice(1).join('\n'),
+    }), message);
+    assert.throws(() => prepareBody({
+      ...config,
+      workbookInputJson: JSON.stringify({ ...valid, csvText, dedupeKeys }),
+    }), message);
+  }
+  const csvText = 'sku,title\n,Unkeyed\n__UNKEYED_0__,Keyed\n00105,First\n00105,Duplicate';
+  assert.equal(prepareBody({ ...config, csvText }).csvText, csvText);
+  assert.throws(() => prepareBody({ ...config, csvText, caseSensitive: false }), /data rows 1 and 2 would merge/);
 });
 
 test('accepts multiple exact headers for pasted or URL catalogs and keeps the original sample', () => {

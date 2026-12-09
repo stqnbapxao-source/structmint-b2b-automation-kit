@@ -187,17 +187,17 @@ export function previewCatalogMatches(catalog, selection, caseSensitive = true, 
 /**
  * Detect distinct CSV keys that serialize identically in the serving Catalog build (1.0.17).
  * Rows without a key must stay separate. Remove this check when the Actor uses structural keys.
- * @param {{columns: string[], csv: string, rows?: string[][]}} catalog Previously checked CSV.
- * @param {string[]} keys Selected matching headers in order.
+ * @param {string[][]} rows Non-empty CSV data records, excluding the header.
+ * @param {number[]} indexes Indexes of matching headers, in key order.
+ * @param {boolean} caseSensitive Whether case is retained in match values.
  * @returns {void}
  * @throws {Error} If these columns would make the Actor merge distinct records.
  */
-function assertDistinctActorKeys(catalog, keys) {
-  const indexes = keys.map(key => catalog.columns.indexOf(key));
-  const rows = catalog.rows ?? inspectCatalogCsv(catalog.csv).rows;
+export function assertDistinctActorKeys(rows, indexes, caseSensitive) {
   const seen = new Map();
   for (const [index, row] of rows.entries()) {
-    const parts = indexes.map(column => row[column]?.trim() ?? '');
+    const values = indexes.map(column => row[column]?.trim() ?? '');
+    const parts = caseSensitive ? values : values.map(value => value.toLowerCase());
     const hasKey = parts.some(Boolean);
     const actorKey = hasKey ? parts.join('\u001f') : `__unkeyed_${index}__`;
     const exactKey = hasKey ? JSON.stringify(parts) : index;
@@ -234,7 +234,8 @@ export function catalogWorkbookJson(catalog, selection, priority = 'most-complet
   if (encoder.encode(body).length > MAX_INPUT_BYTES) {
     throw new Error('This input JSON exceeds 9 MiB. Use an Apify Dataset or a public CSV URL.');
   }
-  assertDistinctActorKeys(catalog, keys);
+  assertDistinctActorKeys(catalog.rows ?? inspectCatalogCsv(catalog.csv).rows,
+    keys.map(key => catalog.columns.indexOf(key)), true);
   return body;
 }
 
