@@ -298,10 +298,11 @@ test('keeps successful chunks and the partial-run flag while ordinary skipped ep
   assert.deepEqual(expand(twoEpisodes).map(row => row.json.chunkId), ids);
 });
 
-test('recovers caption files for an existing episode with RAG disabled', () => {
+test('recovers transcript text and caption files for an existing episode with RAG disabled', () => {
   const signedUrl = 'https://example.test/caption.srt?signature=fixture';
   const { receipt, expand } = checkEpisodeOutput([{
     itemId: 'ep1', status: 'transcribed', title: 'Episode 1', ragChunks: [], billedMinutes: 2,
+    text: 'Hi, please update the CRM record.',
     kvsArtifacts: { srtKey: 'Tập 1.srt', srtUrl: signedUrl, vttKey: 'episode.vtt' },
     markdown: '# Transcript\n',
   }], { itemsTranscribed: 1 });
@@ -310,6 +311,7 @@ test('recovers caption files for an existing episode with RAG disabled', () => {
   assert.equal(receipt.datasetComplete, true);
   assert.deepEqual(receipt.episodes, [{
     itemId: 'ep1', title: 'Episode 1', billedMinutes: 2,
+    text: 'Hi, please update the CRM record.',
     srt: { key: 'Tập 1.srt', recordUrl: `${root}/T%E1%BA%ADp%201.srt` },
     vtt: { key: 'episode.vtt', recordUrl: `${root}/episode.vtt` },
     markdown: { inlineText: '# Transcript\n' },
@@ -346,6 +348,7 @@ test('keeps delivered caption files and recorded events in a run that hit its ca
 
   assert.deepEqual(receipt.billedEventsTotal, events);
   assert.equal(receipt.episodes[0].billedMinutes, 12);
+  assert.equal(receipt.episodes[0].text, null);
   assert.equal(receipt.itemsSilent, 1);
   assert.deepEqual(receipt.episodes[0].vtt, { inlineText: 'WEBVTT\n' });
   assert.match(receipt.review, /download any available captions from this run/);
