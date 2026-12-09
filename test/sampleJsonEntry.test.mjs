@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { readZipEntryPaths } from '../docs/zip-entry-paths.mjs';
 
 const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
 const section = html.match(/<details class="sample-json">([\s\S]*?)<\/details>/)[1];
@@ -325,6 +326,20 @@ test('each sample result links to the input that produces it', () => {
   }
   assert.match(html, /id="shopify-csv"[\s\S]*?id="shopify-csv-sample"[^>]*>Try the sample CSV/);
   assert.match(html, /id="audio-clip-example"[\s\S]*?id="audio-clip-load"[^>]*>Load the 12-second clip/);
+});
+
+test('the Store image example links to a ZIP containing exactly its one WebP', async () => {
+  const task = 'https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif';
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const entry = readme.split('\n').find((line) => line.startsWith('| Download or convert product images |'));
+  assert.ok(entry.includes(task));
+  assert.ok(entry.includes('#bulk-store-example-output'));
+  const output = html.split('<li id="bulk-store-example-output">')[1]?.split('</li>')[0];
+  assert.ok(output?.includes(`href="${task}"`));
+  const filename = 'bulk-store-one-webp.zip';
+  assert.ok(output.includes(`href="./sample-outputs/${filename}" download`));
+  const archive = readFileSync(new URL(`../docs/sample-outputs/${filename}`, import.meta.url));
+  assert.deepEqual([...await readZipEntryPaths(new Blob([archive]))], ['structmint-hub-screenshot.webp']);
 });
 
 test('the downloaded audio preview leads to the same capped n8n clip and recovery instructions', () => {
