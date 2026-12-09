@@ -1412,7 +1412,7 @@
           <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Open the prefilled clip in Apify</a>
         </div>
         <p id="audio-clip-budget">For the prefilled Apify clip, use built-in Whisper Base at 2 GB with RAG off. In <strong>Run options</strong>, set <strong>Maximum cost per run</strong> to <strong>$0.01</strong>. The estimated Actor charge is <strong>$0.00560</strong> on Free or Bronze for two start events and one audio minute.</p>
-        <p id="audio-rss-example"><a href="https://apify.com/structmint/audio-podcast-transcriber/examples/podcast-rss-to-transcript-and-rag-chunks">Try one episode from the sample RSS feed</a>. At 2 GB, the included 12-second episode with captions and RAG costs an estimated <strong>$0.01560</strong> on Free, with a saved <strong>$0.02</strong> cap. Before switching to your feed, estimate the charge below and check the timeout and cap in Apify.</p>
+        <p id="audio-rss-example"><a href="https://apify.com/structmint/audio-podcast-transcriber/examples/podcast-rss-to-transcript-and-rag-chunks">Try one episode from the sample RSS feed</a>. At 2 GB, the included 12-second episode with captions and RAG costs an estimated <strong>$0.01560</strong> on Free, with a saved <strong>$0.02</strong> cap. The saved trial has a 3-minute run timeout. For a longer episode, estimate the charge below and review the timeout and cap before starting.</p>
         <div id="audio-n8n-trial">
           <h3>Try the 12-second clip in n8n</h3>
           <p>Save the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json">n8n workflow JSON</a>, then choose <strong>Import from File</strong> in n8n. Select the same Apify Header Auth credential in all four HTTP nodes.</p>
@@ -1692,15 +1692,22 @@
             const rows = JSON.parse(audioRssExport.value);
             if (!Array.isArray(rows)) throw new Error('Paste the RSS Normalizer Dataset JSON array.');
             const episodes = new Map();
+            const conflictingDurations = new Set();
+            let withoutAudio = 0;
             let needsReview = 0;
             for (const row of rows) {
               const enclosure = row?.enclosureAudioUrl;
-              if (typeof enclosure !== 'string' || !enclosure.trim()) continue;
+              if (typeof enclosure !== 'string' || !enclosure.trim()) {
+                withoutAudio++;
+                continue;
+              }
               const seconds = readAudioDurationSeconds(row.durationRaw);
               try {
                 const [url] = readAudioSourceUrls(enclosure, false, 1);
                 if (!Number.isFinite(seconds)) throw new Error('Missing episode duration');
-                if (!episodes.has(url)) episodes.set(url, String(seconds));
+                const previous = episodes.get(url);
+                if (previous !== undefined && previous !== seconds) conflictingDurations.add(url);
+                episodes.set(url, previous === undefined ? seconds : Math.max(previous, seconds));
               } catch {
                 needsReview++;
               }
@@ -1710,8 +1717,12 @@
             audioSource.value = 'files';
             durations.value = [...episodes.values()].join('\n');
             mediaUrls.value = [...episodes.keys()].join('\n');
-            const review = needsReview ? ` ${needsReview} ${needsReview === 1 ? 'entry needs' : 'entries need'} a valid URL or duration before adding them to the estimate.` : '';
-            audioRssExportStatus.textContent = `Loaded ${episodes.size} ${episodes.size === 1 ? 'episode' : 'episodes'}.${review}`;
+            const notes = [`Loaded ${episodes.size} ${episodes.size === 1 ? 'episode' : 'episodes'}.`];
+            if (withoutAudio) notes.push(`Skipped ${withoutAudio} ${withoutAudio === 1 ? 'entry' : 'entries'} without an audio URL.`);
+            if (needsReview) notes.push(`${needsReview} ${needsReview === 1 ? 'entry needs' : 'entries need'} a valid URL or duration before adding them to the estimate.`);
+            const conflicts = conflictingDurations.size;
+            if (conflicts) notes.push(`Used the longest listed duration for ${conflicts} repeated ${conflicts === 1 ? 'URL' : 'URLs'}. Review those durations before running.`);
+            audioRssExportStatus.textContent = notes.join(' ');
             audioCostForm.requestSubmit();
           } catch (error) {
             audioRssExportStatus.textContent = error instanceof SyntaxError

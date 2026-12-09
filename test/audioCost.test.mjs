@@ -110,6 +110,7 @@ test('links the captions preview to the capped single-episode RSS example', () =
   const rss = page.split('id="audio-rss-example"')[1].split('</p>')[0];
   assert.match(rss, /audio-podcast-transcriber\/examples\/podcast-rss-to-transcript-and-rag-chunks/);
   assert.match(rss, /\$0\.02/);
+  assert.match(rss, /3-minute run timeout/);
   assert.ok(rss.includes(estimate({ durations: '0:12', includeRag: true }).total));
 });
 
@@ -402,6 +403,28 @@ test('loads saved RSS episode URLs and their exact quoted durations without fetc
   const noAudio = estimate({ durations: '0:12', rssExport: '[{"enclosureAudioUrl":null}]' });
   assert.equal(noAudio.input, null);
   assert.match(noAudio.rssStatus, /No episodes with a usable enclosure URL and duration/);
+});
+
+test('quotes one episode at its longest reported duration when RSS export rows disagree', () => {
+  const clip = 'https://example.test/repeated.mp3';
+  const second = 'https://example.test/second.mp3';
+  const rssExport = JSON.stringify([
+    { enclosureAudioUrl: clip + '#player', durationRaw: '11' },
+    { enclosureAudioUrl: second, durationRaw: '0:12' },
+    { enclosureAudioUrl: clip, durationRaw: '2:01' },
+    { enclosureAudioUrl: clip, durationRaw: '55' },
+    { enclosureAudioUrl: null, durationRaw: null },
+    { enclosureAudioUrl: 'https://example.test/unknown.mp3', durationRaw: null },
+  ]);
+  const result = estimate({ durations: '0:12', rssExport, includeRag: true });
+  assert.deepEqual(result.input.mediaUrls, [clip, second]);
+  assert.equal(result.total, '$0.04210');
+  assert.equal(new URL(result.makeUrl).searchParams.get('maxTotalChargeUsd'), '0.05');
+  assert.equal(result.mcpInput.callOptions.maxTotalChargeUsd, 0.05);
+  assert.match(result.rssStatus, /Loaded 2 episodes/);
+  assert.match(result.rssStatus, /1 entry without an audio URL/);
+  assert.match(result.rssStatus, /1 entry needs a valid URL or duration/);
+  assert.match(result.rssStatus, /longest listed duration for 1 repeated URL/);
 });
 
 test('prices hour-format and bare-second durations per file', () => {
