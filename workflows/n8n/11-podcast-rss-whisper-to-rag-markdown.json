@@ -184,6 +184,12 @@
               "type": "number"
             },
             {
+              "id": "audio-download-size-limit",
+              "name": "maxFileSizeMb",
+              "value": 150,
+              "type": "number"
+            },
+            {
               "id": "audio-run-cap",
               "name": "maxTotalChargeUsd",
               "value": 0.5,
@@ -219,7 +225,7 @@
         "url": "={{ (() => {\n  const cap = $json.maxTotalChargeUsd;\n  const memory = $json.memoryMbytes ?? 2048;\n  if (!Number.isFinite(cap) || cap <= 0) throw new Error('Podcast Feed Config requires a positive USD cap.');\n  if (![1024, 2048, 4096].includes(memory)) {\n    throw new Error('Set memoryMbytes in Podcast Feed Config to 1024, 2048, or 4096.');\n  }\n  return 'https://api.apify.com/v2/actors/structmint~audio-podcast-transcriber/runs?waitForFinish=0&maxTotalChargeUsd=' + cap + '&memory=' + memory;\n})() }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ (() => {\n  const maxDurationMinutes = $json.maxDurationMinutes ?? 60;\n  if (!Number.isInteger(maxDurationMinutes) || maxDurationMinutes < 1 || maxDurationMinutes > 180) {\n    throw new Error('Set maxDurationMinutes in Podcast Feed Config to a whole number from 1 to 180.');\n  }\n  const includeRagChunks = $json.includeRagChunks ?? true;\n  if (typeof includeRagChunks !== 'boolean') throw new Error('Set includeRagChunks in Podcast Feed Config to true or false.');\n  const manual = $('Manual Recovery Config');\n  const urls = manual.isExecuted ? manual.first().json.manualEpisodeUrls ?? '' : '';\n  const episodeUrls = [...new Set(urls.split(/\\r?\\n/).map(url => url.trim()).filter(Boolean))];\n  if (episodeUrls.length > 50 || episodeUrls.some(url => !/^https?:\\/\\/[^/\\s?#@]+(?:[/?#][^\\s]*)?$/i.test(url))) {\n    throw new Error('Enter up to 50 public HTTP or HTTPS episode file URLs, one per line and without credentials.');\n  }\n  const source = episodeUrls.length\n    ? { mediaUrls: episodeUrls, maxEpisodesPerFeed: 1 }\n    : { rssFeedUrls: [$json.rssFeedUrl], maxEpisodesPerFeed: $json.maxEpisodesPerFeed };\n  return JSON.stringify({ maxDurationMinutes, ...source, modelSize: 'base', includeSrt: true, includeVtt: true, includeMarkdown: true, includeRagChunks, ragMaxTokens: 300, saveFilesToKvs: true, watchMode: true, onlyNew: true, watchNamespace: $json.watchNamespace, vadFilter: true });\n})() }}",
+        "jsonBody": "={{ (() => {\n  const maxDurationMinutes = $json.maxDurationMinutes ?? 60;\n  if (!Number.isInteger(maxDurationMinutes) || maxDurationMinutes < 1 || maxDurationMinutes > 180) {\n    throw new Error('Set maxDurationMinutes in Podcast Feed Config to a whole number from 1 to 180.');\n  }\n  const maxFileSizeMb = $json.maxFileSizeMb ?? 150;\n  if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > 500) {\n    throw new Error('Set maxFileSizeMb in Podcast Feed Config to a whole number from 1 to 500.');\n  }\n  const includeRagChunks = $json.includeRagChunks ?? true;\n  if (typeof includeRagChunks !== 'boolean') throw new Error('Set includeRagChunks in Podcast Feed Config to true or false.');\n  const manual = $('Manual Recovery Config');\n  const urls = manual.isExecuted ? manual.first().json.manualEpisodeUrls ?? '' : '';\n  const episodeUrls = [...new Set(urls.split(/\\r?\\n/).map(url => url.trim()).filter(Boolean))];\n  if (episodeUrls.length > 50 || episodeUrls.some(url => !/^https?:\\/\\/[^/\\s?#@]+(?:[/?#][^\\s]*)?$/i.test(url))) {\n    throw new Error('Enter up to 50 public HTTP or HTTPS episode file URLs, one per line and without credentials.');\n  }\n  const source = episodeUrls.length\n    ? { mediaUrls: episodeUrls, maxEpisodesPerFeed: 1 }\n    : { rssFeedUrls: [$json.rssFeedUrl], maxEpisodesPerFeed: $json.maxEpisodesPerFeed };\n  return JSON.stringify({ maxDurationMinutes, ...(maxFileSizeMb !== 150 ? { maxFileSizeMb } : {}), ...source, modelSize: 'base', includeSrt: true, includeVtt: true, includeMarkdown: true, includeRagChunks, ragMaxTokens: 300, saveFilesToKvs: true, watchMode: true, onlyNew: true, watchNamespace: $json.watchNamespace, vadFilter: true });\n})() }}",
         "options": {
           "timeout": 30000
         },

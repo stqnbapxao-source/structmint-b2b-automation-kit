@@ -1143,6 +1143,9 @@
             <label>Max audio duration per file (minutes)
               <input name="maxDurationMinutes" type="number" min="1" max="180" step="1" value="60" required>
             </label>
+            <label>Largest source file size (MiB, optional)
+              <input name="largestFileMiB" type="number" min="0" max="500" step="any" aria-describedby="audio-file-size-note">
+            </label>
             <label>Apify pricing tier
               <select name="tier">
                 <option value="free">Free</option>
@@ -1159,6 +1162,7 @@
               </select>
             </label>
           </div>
+          <p id="audio-file-size-note" class="estimate-notes">Enter the largest download size if you know it. The Actor defaults to 150 MiB per file and supports up to 500 MiB. Each MiB is 1,048,576 bytes.</p>
           <p><label><input type="checkbox" name="includeRag"> Include RAG chunks</label></p>
           <details class="sample-json">
             <summary>Prepare Actor input for this batch</summary>
@@ -1252,10 +1256,10 @@
 
         /**
          * Updates the per-event quantities and estimated total for one Audio run.
-         * @returns {{valid: boolean, fileCount: number, durationLimit: number, total: number}} Rendered estimate data.
+         * @returns {{valid: boolean, fileCount: number, durationLimit: number, fileSizeLimit: number, total: number}} Rendered estimate data.
          */
         function renderAudioCost() {
-          const { durations, engine, maxDurationMinutes, tier, memoryGb, includeRag, runInput, makeUrl, audioSource, provider } = audioCostForm.elements;
+          const { durations, engine, maxDurationMinutes, largestFileMiB, tier, memoryGb, includeRag, runInput, makeUrl, audioSource, provider } = audioCostForm.elements;
           const feedMode = audioSource.value === 'feed';
           audioRunUrlsLabel.textContent = feedMode
             ? 'Public RSS or Atom feed URL'
@@ -1271,6 +1275,8 @@
           makeUrl.value = '';
           const minuteCounts = durations.value.split('\n').map(line => line.trim()).filter(Boolean).map(readStartedAudioMinutes);
           const requestedLimit = Number(maxDurationMinutes.value);
+          const fileSize = largestFileMiB.value.trim() ? Number(largestFileMiB.value) : null;
+          const fileSizeLimit = fileSize === null ? 150 : Math.max(150, Math.ceil(fileSize));
           const freeSmall = engine.value === 'hq' && tier.value === 'free';
           const durationLimit = freeSmall ? Math.min(requestedLimit, 10) : requestedLimit;
           let error = '';
@@ -1284,6 +1290,8 @@
             error = freeSmall && durationLimit === 10
               ? 'Whisper Small on Apify Free accepts up to 10 minutes per file. Choose Tiny or Base, use your own provider key, or estimate a sample up to 10 minutes.'
               : `At least one file exceeds the ${durationLimit}-minute limit. Check the file lengths or set Max Audio Duration to a higher value, up to 180 minutes.`;
+          } else if (largestFileMiB.validity?.badInput || (fileSize !== null && (!Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 500))) {
+            error = 'Enter a positive file size up to 500 MiB. For a larger file, prepare a smaller audio download first.';
           }
           const valid = !error;
           const counts = {
@@ -1305,7 +1313,7 @@
           audioCostError.hidden = valid;
           audioCostError.textContent = error;
           audioCostTotal.textContent = valid ? formatActorCharge(total) : '—';
-          return { valid, fileCount: minuteCounts.length, durationLimit, total };
+          return { valid, fileCount: minuteCounts.length, durationLimit, fileSizeLimit, total };
         }
 
         /**
@@ -1363,6 +1371,7 @@
               modelSize: engine.value === 'hq' ? 'small' : 'base',
               byokProvider: byok ? provider.value : 'none',
               maxDurationMinutes: estimate.durationLimit,
+              ...(estimate.fileSizeLimit > 150 ? { maxFileSizeMb: estimate.fileSizeLimit } : {}),
               includeSrt: true,
               includeVtt: true,
               includeMarkdown: true,
@@ -1376,7 +1385,9 @@
             makeRequest.searchParams.set('maxTotalChargeUsd', capUsd);
             makeUrl.value = makeRequest.href;
             const byokHint = byok ? ' Enter your provider key in Apify and check the provider’s separate price.' : '';
-            audioRunOptions.textContent = `Paste into the Actor’s JSON input. In Run options, select ${memoryGb.value} GB and set Maximum cost per run to $${capUsd} for the durations shown.${byokHint}`;
+            const fileSizeHint = estimate.fileSizeLimit > 150
+              ? ` The JSON sets a ${estimate.fileSizeLimit} MiB download limit per file.` : '';
+            audioRunOptions.textContent = `Paste into the Actor’s JSON input. In Run options, select ${memoryGb.value} GB and set Maximum cost per run to $${capUsd} for the durations shown.${fileSizeHint}${byokHint}`;
             audioRunStatus.textContent = namespace
               ? 'Input ready with Watch history. Keep this namespace for later runs of the same podcast.'
               : 'Input ready for one run.';

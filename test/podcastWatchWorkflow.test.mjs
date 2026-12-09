@@ -127,6 +127,17 @@ test('forwards the configured per-episode limit and rejects invalid values befor
   }
 });
 
+test('shares the Actor download size limit across scheduled and manual launches', () => {
+  const config = nodes.get('Podcast Feed Config').parameters.assignments.assignments;
+  assert.equal(config.find(entry => entry.name === 'maxFileSizeMb').value, 150);
+  assert.equal(buildLaunchInput({}).maxFileSizeMb, undefined);
+  assert.equal(buildLaunchInput({ maxFileSizeMb: 231 }).maxFileSizeMb, 231);
+  assert.equal(buildLaunchInput({ maxFileSizeMb: 500 }, { manualEpisodeUrls: 'https://example.test/episode.wav' }).maxFileSizeMb, 500);
+  for (const maxFileSizeMb of [0, 230.5, 501, '231']) {
+    assert.throws(() => buildLaunchInput({ maxFileSizeMb }), /whole number from 1 to 500/);
+  }
+});
+
 test('manual recovery uses the existing Audio run without entering the launch branch', () => {
   const branch = nodes.get('Existing Apify Run?').parameters.conditions.conditions[0].leftValue.slice(3, -2);
   assert.equal(runInNewContext(branch, { $json: { existingRunId: runId } }), true);

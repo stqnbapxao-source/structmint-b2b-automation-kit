@@ -14,7 +14,7 @@ assert.ok(script, 'The published Audio estimator imports its formatter');
  * @returns {object} Displayed charges and the prepared Audio input if requested.
  * @throws {Error} If the estimator cannot render with the supplied controls.
  */
-function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', urls, provider = 'groq', nextDurations, audioSource = 'files', watchNamespace = '' }) {
+function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', largestFileMiB = '', urls, provider = 'groq', nextDurations, audioSource = 'files', watchNamespace = '' }) {
   const rows = ['start', 'minute', 'rag'].map(event => ({ dataset: { event }, cells: [null, {}, {}, {}] }));
   const listeners = {};
   const form = {
@@ -23,6 +23,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
       durations: { value: durations }, engine: { value: engine }, tier: { value: tier },
       memoryGb: { value: memoryGb }, includeRag: { checked: includeRag },
       maxDurationMinutes: { value: maxDurationMinutes },
+      largestFileMiB: { value: largestFileMiB },
       mediaUrls: { value: urls ?? '' }, audioSource: { value: audioSource }, provider: { value: provider }, runInput: { value: '' },
       watchNamespace: { value: watchNamespace }, makeUrl: { value: '' },
     },
@@ -130,6 +131,26 @@ test('checks the configured per-file limit and supports eligible 180-minute epis
     const invalid = estimate({ durations: '0:12', maxDurationMinutes });
     assert.equal(invalid.valid, false);
     assert.match(invalid.error, /from 1 to 180 minutes/);
+  }
+});
+
+test('retains the default limit or includes sufficient download size for a declared larger source', () => {
+  const options = { durations: '60:00', urls: 'https://example.test/hour.wav' };
+  assert.equal(estimate({ ...options, largestFileMiB: '149.99' }).input.maxFileSizeMb, undefined);
+  const larger = estimate({ ...options, largestFileMiB: '230.25' });
+  assert.equal(larger.input.maxFileSizeMb, 231);
+  assert.match(larger.runOptions, /231 MiB/);
+  assert.equal(larger.total, '$0.33010');
+  assert.equal(estimate({ ...options, largestFileMiB: '500' }).input.maxFileSizeMb, 500);
+});
+
+test('rejects unprocessable or invalid size before generating a launch configuration', () => {
+  const options = { durations: '60:00', urls: 'https://example.test/hour.wav' };
+  for (const largestFileMiB of ['500.01', '-1', 'not-a-number', '0']) {
+    const result = estimate({ ...options, largestFileMiB });
+    assert.equal(result.input, null);
+    assert.equal(result.makeUrl, '');
+    assert.match(result.runStatus, /file size.*500 MiB/);
   }
 });
 
