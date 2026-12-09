@@ -195,7 +195,7 @@
       </p>
       <nav class="cta-row" id="supplier-catalog" aria-label="Start with a sample or supplier files">
         <a class="btn primary" href="#apify-samples">Try a sample &rarr;</a>
-        <a class="btn" href="#shopify-csv">Download images from a Shopify CSV</a>
+        <a class="btn" href="#shopify-csv">Download images from a product CSV</a>
         <a class="btn" href="#catalog-csv">Merge supplier CSVs into Excel</a>
         <a class="btn" href="#pdf-edition-compare">Compare supplier PDF price lists</a>
       </nav>
@@ -873,15 +873,21 @@
         <p class="estimate-notes"><strong>Try one sample image</strong> saves a WebP in <code>ARCHIVE.zip</code> when the source fields are empty. To process your own batch, paste file URLs or choose <strong>Source Apify Dataset</strong> and set <strong>Maximum Files to Process</strong> to your intended batch size.</p>
       </div>
       <div class="csv-panel" id="shopify-csv">
-        <h3>Shopify CSV to image ZIP</h3>
-        <p>Prepare Bulk Media input from the product and variant image columns. Back up the files served by those URLs or convert the images to WebP. Your CSV stays in this browser.</p>
+        <h3>Shopify or supplier CSV to image ZIP</h3>
+        <p>Prepare Bulk Media input from image URLs in a Shopify or supplier CSV. Back up the original files or convert them to WebP. Your CSV stays in this browser.</p>
         <p>The three-row sample produces two WebP images in one ZIP with a <strong>$0.01 Actor cap</strong>. Use 1 GB RAM for the estimated Free-tier charge of <strong>$0.00915</strong> with Apify storage. <a href="./sample-outputs/catalog-webp-preview.zip" download>Download the sample ZIP</a>.</p>
         <p><a href="#request-bulk-sample">Request a free sample run</a> with 5&ndash;10 public image URLs.</p>
         <form id="shopify-csv-form" hidden>
-          <label for="shopify-csv-file">Choose a Shopify CSV file</label>
+          <label for="shopify-csv-file">Choose a Shopify or supplier CSV</label>
           <input id="shopify-csv-file" name="productCsv" type="file" accept=".csv,text/csv">
           <label for="shopify-csv-pasted">Or paste CSV with its header row</label>
           <textarea id="shopify-csv-pasted" name="pastedCsv" rows="4" spellcheck="false"></textarea>
+          <details>
+            <summary>Use a supplier image column</summary>
+            <label for="shopify-csv-image-column">Image URL column name</label>
+            <input id="shopify-csv-image-column" name="imageColumn" type="text" autocomplete="off" placeholder="photo_url">
+            <p>Enter the header of a column with one public image URL per cell. Leave it blank to use the standard Shopify columns. Use the same header when continuing a batch or mapping ZIP files.</p>
+          </details>
           <label for="shopify-csv-archive-mode">Files to put in the ZIP</label>
           <select id="shopify-csv-archive-mode" name="archiveMode">
             <option value="webp">WebP images up to 1200 px wide</option>
@@ -950,7 +956,7 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=15';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=16';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script" type="module">

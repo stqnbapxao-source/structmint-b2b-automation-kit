@@ -27,6 +27,7 @@ function setupShopifyForm() {
     customBatchSize: { value: '', disabled: true },
     eventCapUsd: { value: '0.40' },
     archiveMode: { value: 'original' },
+    imageColumn: { value: '' },
     productCsv: { files: [] },
     pastedCsv: { value: 'Image Src\nhttps://example.test/customer.png\n' },
     previousDataset: { files: [] },
@@ -83,6 +84,30 @@ test('the sample cannot be interrupted by a competing submit and keeps its own f
   assert.equal(customer.optimizeImages, false);
   assert.equal(customer.maxTotalChargeUsd, 0.40);
   assert.equal(customer.urls[0].url, 'https://example.test/customer.png');
+});
+
+test('uses a supplier image column throughout preview, resumed batches and the ZIP map', async () => {
+  const csv = 'sku,photo_url,thumbnail_url\n00105,https://example.test/a.jpg,https://example.test/t.jpg\n00106,https://example.test/b.jpg,';
+  const { dispatch, elements, nodes } = setupShopifyForm();
+  elements.pastedCsv.value = csv;
+  elements.imageColumn.value = 'photo_url';
+  await dispatch('#shopify-csv-form', 'submit');
+  const input = JSON.parse(nodes.get('#shopify-csv-json').value);
+  assert.deepEqual(input.urls.map(row => row.url), ['https://example.test/a.jpg']);
+  assert.equal(input.maxTotalChargeUsd, 0.40);
+
+  const previous = [{ sourceUrl: 'https://example.test/a.jpg', status: 'downloaded', imageOptimized: false, zipEntryPath: 'a.jpg' }];
+  const resumed = prepareShopifyBulkInput(csv, 1, previous, 'original', 0.40, false, 'photo_url');
+  assert.deepEqual(resumed.input.urls.map(row => row.url), ['https://example.test/b.jpg']);
+  const map = buildShopifyArchiveMap(csv, previous, 'original', 'photo_url');
+  assert.deepEqual([map.matched, map.unmatched], [1, 1]);
+  assert.deepEqual(readCsvRows(map.csv)[1].slice(1, 5), ['00105', 'photo_url', 'https://example.test/a.jpg', 'a.jpg']);
+});
+
+test('rejects missing or repeated supplier headers without falling back to a different image column', () => {
+  const makeInput = csv => prepareShopifyBulkInput(csv, 1, null, 'webp', 0.25, false, 'photo_url');
+  assert.throws(() => makeInput('Image Src\nhttps://example.test/a.jpg'), /exactly one column/);
+  assert.throws(() => makeInput('photo_url, Photo_URL \nhttps://example.test/a.jpg,https://example.test/b.jpg'), /exactly one column/);
 });
 
 test('a failed or superseded sample load leaves the customer form ready to use', async t => {

@@ -6,16 +6,20 @@ const IMAGE_HEADERS = new Set([...PRODUCT_IMAGE_HEADERS, 'variant image url', 'v
 const MAX_FILES = 50_000;
 
 /**
- * Locate the product and variant image columns in a Shopify export.
+ * Locate one selected supplier column or the standard Shopify image columns.
  * @param {string} csv The exported CSV text.
+ * @param {string} [imageColumn] Optional exact supplier header, ignoring case and surrounding spaces.
  * @returns {{headers: string[], rows: string[][], columns: number[]}} Image columns and source rows.
  * @throws {Error} If the CSV syntax or its image headers are invalid.
  */
-function readShopifyRows(csv) {
+function readShopifyRows(csv, imageColumn = '') {
   const [header = [], ...rows] = readCsvRows(csv).filter(row => row.some(cell => cell.trim()));
   const headers = header.map(cell => cell.trim().toLowerCase());
-  const columns = headers.flatMap((cell, index) => IMAGE_HEADERS.has(cell) ? [index] : []);
-  if (!columns.length) throw new Error('Include the Product image URL, Variant image URL, Image Src or Variant Image column.');
+  const wanted = imageColumn.trim().toLowerCase();
+  const acceptedHeaders = wanted ? new Set([wanted]) : IMAGE_HEADERS;
+  const columns = headers.flatMap((cell, index) => acceptedHeaders.has(cell) ? [index] : []);
+  if (wanted && columns.length !== 1) throw new Error('Enter the header of exactly one column in this CSV.');
+  if (!columns.length) throw new Error('Include the Product image URL, Variant image URL, Image Src or Variant Image column, or enter your supplier image URL column name.');
   return { headers, rows, columns };
 }
 
@@ -108,10 +112,11 @@ function indexArchiveExports(source, archiveMode = null) {
  * @param {'webp'|'original'} [archiveMode='webp'] Convert to WebP or archive the downloaded file as served.
  * @param {number|null} [maxTotalChargeUsd=null] Optional Actor event cap in whole cents.
  * @param {boolean} [retryMissingUrls=false] Include URLs whose last recorded source response was HTTP 404 or 410.
+ * @param {string} [imageColumn] Optional supplier CSV column with one image URL per cell.
  * @returns {{input: object|null, count: number, deferred: number, completed: number, otherFormat: number, unavailable: number, duplicates: number, invalid: number}} Actor input and URL counts. Input is null if there are no eligible files.
  * @throws {Error} If the CSV, prior dataset, batch size, archive mode, or optional Actor event cap is invalid.
  */
-export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset = null, archiveMode = 'webp', maxTotalChargeUsd = null, retryMissingUrls = false) {
+export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset = null, archiveMode = 'webp', maxTotalChargeUsd = null, retryMissingUrls = false, imageColumn = '') {
   if (batchLimit !== null && (!Number.isInteger(batchLimit) || batchLimit < 1 || batchLimit > MAX_FILES)) {
     throw new Error('Choose a batch size from 1 to 50,000 image URLs.');
   }
@@ -122,7 +127,7 @@ export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset 
   )) {
     throw new Error('Enter an Actor charge limit from $0.01 to $1,000 in whole cents.');
   }
-  const { rows, columns } = readShopifyRows(csv);
+  const { rows, columns } = readShopifyRows(csv, imageColumn);
   const urls = new Set();
   let invalid = 0;
   let duplicates = 0;
@@ -200,15 +205,16 @@ function quoteArchiveMapCell(value) {
  * @param {string} csv Shopify product export used to prepare the run.
  * @param {unknown} dataset One Bulk Media dataset or {archives: [{name, rows}]}.
  * @param {'webp'|'original'|null} [archiveMode=null] Desired archived bytes, or null to map all prior archives.
+ * @param {string} [imageColumn] Optional supplier CSV column used to prepare the run.
  * @returns {{csv: string, matched: number, unmatched: number}} Downloadable CSV and reference counts.
  * @throws {Error} If the Shopify headers or dataset shape are unexpected.
  */
-export function buildShopifyArchiveMap(csv, dataset, archiveMode = null) {
-  const { headers, rows, columns } = readShopifyRows(csv);
+export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageColumn = '') {
+  const { headers, rows, columns } = readShopifyRows(csv, imageColumn);
   const { entries, named } = indexArchiveExports(dataset, archiveMode);
   const handle = headers.findIndex(key => key === 'url handle' || key === 'handle');
   const sku = headers.findIndex(key => key === 'sku' || key === 'variant sku');
-  if (handle === -1 && sku === -1) throw new Error('Include a Shopify handle or SKU column in your original CSV.');
+  if (handle === -1 && sku === -1) throw new Error('Include a SKU or Shopify handle column in your original CSV to map images to products.');
 
   const imageMetadata = [
     { label: 'Image position', index: headers.indexOf('image position') },
@@ -234,7 +240,7 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null) {
       output.push(reference);
     }
   }
-  if (matched + unmatched === 0) throw new Error('No image references found in the original Shopify CSV.');
+  if (matched + unmatched === 0) throw new Error('No image references found in the selected CSV columns.');
   return { csv: output.map(row => row.map(quoteArchiveMapCell).join(',')).join('\r\n') + '\r\n', matched, unmatched };
 }
 
@@ -274,7 +280,7 @@ export function setupShopifyBulkInput(page) {
   const sample = page.querySelector('#shopify-csv-sample');
   const prepareButton = form.querySelector('button[type="submit"]');
   const sampleFile = page.querySelector('#shopify-csv-sample-file');
-  const { batchSize, customBatchSize, eventCapUsd, retryMissingUrls } = form.elements;
+  const { batchSize, customBatchSize, eventCapUsd, retryMissingUrls, imageColumn } = form.elements;
   const customLimit = page.querySelector('#shopify-csv-custom-limit');
   const mappingForm = page.querySelector('#shopify-archive-map-form');
   const mappingStatus = page.querySelector('#shopify-map-status');
@@ -366,7 +372,10 @@ export function setupShopifyBulkInput(page) {
       const mode = form.elements.archiveMode.value;
       const prepared = isSample
         ? prepareShopifyBulkInput(csv, 2, null, 'webp', 0.01)
-        : prepareShopifyBulkInput(csv, selectedLimit === '' ? null : Number(limit), previousDataset, mode, Number(eventCapUsd.value), retryMissingUrls.checked);
+        : prepareShopifyBulkInput(
+          csv, selectedLimit === '' ? null : Number(limit), previousDataset, mode,
+          Number(eventCapUsd.value), retryMissingUrls.checked, imageColumn.value,
+        );
       const missing = prepared.unavailable
         ? ` ${prepared.unavailable.toLocaleString('en-US')} ${prepared.unavailable === 1 ? 'URL returned' : 'URLs returned'} 404 or 410 in an earlier run. Review the links before choosing to retry them.`
         : '';
@@ -439,7 +448,7 @@ export function setupShopifyBulkInput(page) {
       const datasetFiles = mappingForm.elements.bulkDataset.files;
       const [csv, datasets] = await Promise.all([readSource(), readArchiveExports(datasetFiles)]);
       if (generation !== started || mappingGeneration !== request) return;
-      const mapped = buildShopifyArchiveMap(csv, datasets, form.elements.archiveMode.value);
+      const mapped = buildShopifyArchiveMap(csv, datasets, form.elements.archiveMode.value, imageColumn.value);
       const fileUrl = URL.createObjectURL(new Blob([mapped.csv], { type: 'text/csv;charset=utf-8' }));
       const link = page.createElement('a');
       link.href = fileUrl;
