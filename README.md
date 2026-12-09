@@ -549,6 +549,8 @@ In the Dataset item, expect one table on `pageNumber: 1`, with `Code` equal to `
 
 ### Check a PDF Watch result
 
+On the PDF Watch 1.0.12 build, a recurring input with `onlyChanged: false` can return `PARTIAL_SUCCESS` and no tables when the source responds with HTTP 304. When you need the current tables, use a separate extraction with `watchMode: false`. For an existing change-alert schedule, use `onlyChanged: true`. A separate extraction starts a new run, so check its cost cap before you start.
+
 When a code repeats across sections, use both the section and the code column as the row key. The [sample comparison by section and code](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-section-key-sample) pairs two public editions and shows how to check the two rate changes after the sections move.
 
 If numeric footnotes renumber between editions, run the [two-page fee schedule sample](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-footnote-sample). The checked input uses `Code` as the row key and enables `ignoreNumericFootnoteMarkersInDiff`. The later edition reports one rate change on `020` and zero rows added or removed. The raw values `25.00 (2)` and `27.50 (4)` stay visible. With the option off, the comparison reports three changed cells, including the two changes to markers alone.
