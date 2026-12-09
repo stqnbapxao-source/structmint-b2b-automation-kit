@@ -18,6 +18,7 @@ const requests = {
     'Public sample: [PDF URL or earlier and later editions]',
     'Full batch: [pages per PDF and PDFs per month]',
     'Expected result: [page or table name, row key, and which fields to extract or compare]',
+    'Budget (optional): [an acceptable range per run or per month. Leave blank if private]',
   ],
   ocr: [
     'Public or synthetic OCR sample: [URL of one scanned PDF or image, with private details removed]',

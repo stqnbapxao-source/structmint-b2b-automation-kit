@@ -78,15 +78,18 @@ test('copies the selected request with a sample, batch size and expected result'
     assert.match(discussionLink['aria-label'], new RegExp(discussions[key].textContent));
   }
   assert.equal(new Set(texts).size, 5);
-  for (const text of texts) {
+  for (const [index, text] of texts.entries()) {
     const lines = text.split('\n');
-    assert.equal(lines.length, 3);
+    assert.equal(lines.length, index === 3 ? 4 : 3);
     assert.match(lines[0], /sample:/i);
     assert.match(lines[1], /^Full batch:/);
     assert.match(lines[2], /^Expected result:/);
   }
   assert.match(texts[2], /minutes per file/);
   assert.match(texts[3], /earlier and later editions/);
+  assert.match(texts[3], /PDFs per month/);
+  assert.match(texts[3], /Budget \(optional\):.*per run or per month/);
+  assert.match(html, /https:\/\/apify\.com\/structmint\/pdf-structured-tables-watch\/pricing/);
   assert.match(texts[4], /one scanned PDF or image, with private details removed/);
   assert.match(texts[4], /Markdown, or word boxes/);
   assert.match(status.textContent, /Template copied/);
@@ -108,6 +111,10 @@ test('selects the same request template when clipboard access fails', async () =
   assert.match(continuation['aria-label'], /Podcast or audio transcription/);
   assert.equal(discussionLink.href, discussions.audio.href);
   assert.equal(discussionLink.textContent, 'Open GitHub discussion');
+  await buttons.pdf.click();
+  assert.match(output.value, /Budget \(optional\):/);
+  assert.equal(continuation.href, actorIssues.pdf.href);
+  assert.equal(discussionLink.href, discussions.pdf.href);
 });
 
 test('keeps the copied text and support links together while a clipboard write is pending', async () => {
