@@ -353,7 +353,7 @@ Using Dify? [Convert a product image to a WebP ZIP](./workflows/dify/product-ima
 
 ### Option B — One-Command Zero-Dependency `npx` (Claude Desktop, Cursor & VS Code)
 
-Inspect the eight Actor launch tools and the read-only run tool in the prebuilt GitHub package. Tool discovery needs no Apify token.
+Inspect the eight Actor launch tools, the run reader, and the offline CSV preview in the prebuilt GitHub package. Tool discovery and the CSV preview need no Apify token.
 
 ```bash
 npx -y https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz --list
@@ -379,6 +379,17 @@ Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor
 ```
 
 *(Prefer cloning? `git clone https://github.com/stqnbapxao-source/structmint-b2b-automation-kit.git && cd structmint-b2b-automation-kit/packages/mcp-server && npm ci && npm run build` and point to `packages/mcp-server/dist/index.js`.)*
+
+For a local trial, omit the `env` entry from the stdio configuration above. Call `structmint_catalog_preview` with these arguments:
+
+```json
+{
+  "csvText": "Supplier,sku,Title\nNorth,00105,Cotton Tee\nNorth,00105,Blue Tee\nSouth,00105,Tee",
+  "dedupeKeys": ["Supplier", "sku"]
+}
+```
+
+The tool reports three input rows, two expected groups, and the repeated key `["North", "00105"]`. Comparisons preserve letter case and SKU text. It runs inside the stdio process and makes no network requests. The Actor launch and run reader still use `APIFY_TOKEN`.
 
 Set `maxTotalChargeUsd` as a JSON number from `0.01` to `50` in the prebuilt `npx` package. Leaving it out uses the tool's listed cap. A valid lower cap in `extraInput.maxTotalChargeUsd` also limits the launch. The package rejects invalid caps before calling Apify.
 

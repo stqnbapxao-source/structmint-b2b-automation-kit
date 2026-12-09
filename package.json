@@ -16,6 +16,8 @@
   },
   "files": [
     "dist",
+    "docs/catalog-csv-input.mjs",
+    "docs/csv-rows.mjs",
     "mcp",
     "workflows",
     "samples",

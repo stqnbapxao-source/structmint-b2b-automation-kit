@@ -63,7 +63,7 @@ export declare class StructMintCli {
      */
     handleRpcRequest(req: JsonRpcRequest): Promise<Record<string, unknown> | null>;
     /**
-     * Starts a capped Actor run and reads its result by ID, with a bounded status wait.
+     * Executes the local CSV preview or an authenticated Actor launch or read.
      * @param toolName Requested MCP tool name.
      * @param rawArgs Caller-supplied input arguments object.
      * @returns MCP `tools/call` payload (`isError` set on missing token or API errors).
@@ -77,6 +77,12 @@ export declare class StructMintCli {
      */
     private readExistingRun;
     /**
+     * Compare matching keys using only the supplied CSV and the shared local preview.
+     * @param rawArgs Inline CSV, matching columns, and optional separator.
+     * @returns Local counts and grouped keys, or an input error. Makes no network requests.
+     */
+    private previewCatalog;
+    /**
      * Creates an Apify client with the CLI's bounded transport.
      * @param token Token used by the caller.
      * @param waitSeconds Upper bound for the status wait on a launch.
@@ -87,7 +93,7 @@ export declare class StructMintCli {
     startStdioServer(): void;
     /** Prints concise CLI usage instructions. */
     private printHelp;
-    /** Prints all 8 StructMint Actors with transparent Store links and spend caps. */
+    /** Prints Actor links, spend caps, and read-only tools. */
     private printList;
     /** Prints copy-paste Claude Code, Cursor, and stdio JSON snippets. */
     private printMcpConfig;

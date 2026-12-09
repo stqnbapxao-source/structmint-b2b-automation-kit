@@ -34,11 +34,52 @@ test("Stdio JSON-RPC initialize and tools/list succeed without APIFY_TOKEN", asy
 	assert.equal(initResp.result.protocolVersion, "2025-03-26");
 
 	const listResp = await cli.handleRpcRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-	assert.equal(listResp.result.tools.length, 9);
+	assert.equal(listResp.result.tools.length, 10);
 	const reader = listResp.result.tools.find(({ name }) => name === "structmint_read_run");
 	assert.equal(reader.annotations.readOnlyHint, true);
 	assert.deepEqual(reader.inputSchema.required, ["actor", "runId"]);
 	assert.equal(reader.inputSchema.properties.actor.enum.length, 8);
+});
+
+test("stdio MCP previews compound catalog keys locally with no Apify requests", async () => {
+	const input = {
+		csvText: "Supplier;sku;Title\nNorth;00105;Cotton Tee\nNorth;00105;Blue Tee\nSouth;00105;Tee",
+		dedupeKeys: ["Supplier", "sku"],
+	};
+	let networkCalls = 0;
+	const cli = new StructMintCli({
+		env: {},
+		/** @returns {Promise<Response>} Reject unexpected network activity. */
+		fetchImpl: async () => {
+			networkCalls++;
+			throw new Error("Preview must be offline");
+		},
+	});
+	const preview = await cli.handleRpcRequest({
+		jsonrpc: "2.0", id: 7, method: "tools/call",
+		params: { name: "structmint_catalog_preview", arguments: input },
+	});
+	assert.equal(preview.result.isError, undefined);
+	assert.deepEqual(JSON.parse(preview.result.content[0].text), {
+		inputRows: 3,
+		outputRows: 2,
+		partialKeyRows: 0,
+		blankKeyRows: 0,
+		scientificKeyRows: 0,
+		duplicateGroupCount: 1,
+		duplicateGroups: [{ values: ["North", "00105"], rowCount: 2 }],
+	});
+	for (const invalid of [
+		{ ...input, csvText: input.csvText + "\nNorth;00106;Tee;extra" },
+		{ ...input, csvText: "x".repeat(20001) },
+		{ ...input, dedupeKeys: ["unknown"] },
+		{ ...input, dedupeKeys: ["sku", "sku"] },
+		{ ...input, sourceUrls: ["https://example.test/catalog.csv"] },
+	]) {
+		const response = await cli.executeToolCall("structmint_catalog_preview", invalid);
+		assert.equal(response.isError, true);
+	}
+	assert.equal(networkCalls, 0);
 });
 
 test("tools/call guides missing APIFY_TOKEN cleanly and redacts tokens on HTTP error", async () => {

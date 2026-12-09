@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import { inspectCatalogCsv, previewCatalogMatches } from "../docs/catalog-csv-input.mjs";
 import { StructMintClient, StructMintRunError } from "./StructMintClient.js";
 const MAX_RESPONSE_CHARS = 400_000;
 const MIN_CHARGE_USD = 0.01;
@@ -12,6 +13,26 @@ const STATUS_WAIT_SECONDS = 25;
 const ACTIVE_RUN_STATUSES = new Set(["READY", "RUNNING", "TIMING-OUT", "ABORTING"]);
 const FAILED_RUN_STATUSES = new Set(["FAILED", "TIMED-OUT", "ABORTED"]);
 const READ_RUN_TOOL = "structmint_read_run";
+const PREVIEW_CSV_LIMIT = 20_000;
+const PREVIEW_KEY_LIMIT = 20;
+const PREVIEW_DELIMITERS = ["auto", ",", ";", "\t"];
+const CSV_PREVIEW_TOOL = {
+    name: "structmint_catalog_preview",
+    description: "Preview exact matching keys in a pasted CSV. Returns expected rows and repeated groups locally without an Apify token or Actor run.",
+    inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+            csvText: { type: "string", minLength: 1, maxLength: PREVIEW_CSV_LIMIT },
+            dedupeKeys: {
+                type: "array", minItems: 1, maxItems: PREVIEW_KEY_LIMIT, uniqueItems: true, items: { type: "string", minLength: 1 },
+            },
+            delimiter: { type: "string", enum: PREVIEW_DELIMITERS, default: "auto" },
+        },
+        required: ["csvText", "dedupeKeys"],
+    },
+    annotations: { title: "Preview catalog CSV keys locally", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+};
 const REMOTE_MCP_URL = "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp";
 const PACKAGE_URL = "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz";
 /**
@@ -142,6 +163,7 @@ export class StructMintCli {
                 result: {
                     tools: [
                         ...this.catalog.map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })),
+                        CSV_PREVIEW_TOOL,
                         {
                             name: READ_RUN_TOOL,
                             description: "Check an existing StructMint Actor run. Read up to ten Dataset rows and its OUTPUT record after it succeeds.",
@@ -175,18 +197,20 @@ export class StructMintCli {
         };
     }
     /**
-     * Starts a capped Actor run and reads its result by ID, with a bounded status wait.
+     * Executes the local CSV preview or an authenticated Actor launch or read.
      * @param toolName Requested MCP tool name.
      * @param rawArgs Caller-supplied input arguments object.
      * @returns MCP `tools/call` payload (`isError` set on missing token or API errors).
      */
     async executeToolCall(toolName, rawArgs) {
+        if (toolName === CSV_PREVIEW_TOOL.name)
+            return this.previewCatalog(rawArgs);
         const token = (this.env.APIFY_TOKEN ?? this.env.APIFY_API_TOKEN ?? "").trim();
         if (toolName === READ_RUN_TOOL)
             return this.readExistingRun(rawArgs, token);
         const spec = this.byName.get(toolName);
         if (!spec) {
-            const available = this.catalog.map((t) => t.name).join(", ");
+            const available = [...this.catalog.map((t) => t.name), READ_RUN_TOOL, CSV_PREVIEW_TOOL.name].join(", ");
             return {
                 isError: true,
                 content: [{ type: "text", text: `Unknown tool "${toolName}". Available tools: ${available}.` }],
@@ -346,6 +370,36 @@ export class StructMintCli {
         }
     }
     /**
+     * Compare matching keys using only the supplied CSV and the shared local preview.
+     * @param rawArgs Inline CSV, matching columns, and optional separator.
+     * @returns Local counts and grouped keys, or an input error. Makes no network requests.
+     */
+    previewCatalog(rawArgs) {
+        const { csvText, dedupeKeys, delimiter = "auto" } = rawArgs;
+        try {
+            if (Object.keys(rawArgs).some((key) => !Object.hasOwn(CSV_PREVIEW_TOOL.inputSchema.properties, key))) {
+                throw new Error("Use only csvText, dedupeKeys, and the optional delimiter.");
+            }
+            if (typeof csvText !== "string" || !csvText.trim() || csvText.length > PREVIEW_CSV_LIMIT) {
+                throw new Error(`Paste nonempty CSV text up to ${PREVIEW_CSV_LIMIT.toLocaleString("en-US")} characters.`);
+            }
+            if (!Array.isArray(dedupeKeys) || !dedupeKeys.length || dedupeKeys.length > PREVIEW_KEY_LIMIT ||
+                dedupeKeys.some((key) => typeof key !== "string" || !key.trim()) || new Set(dedupeKeys).size !== dedupeKeys.length) {
+                throw new Error(`Choose one to ${PREVIEW_KEY_LIMIT} distinct matching column names from the CSV.`);
+            }
+            if (typeof delimiter !== "string" || !PREVIEW_DELIMITERS.includes(delimiter)) {
+                throw new Error("Choose auto, comma, semicolon, or a tab character as the delimiter.");
+            }
+            const catalog = inspectCatalogCsv(csvText, delimiter);
+            const result = { inputRows: catalog.rowCount, ...previewCatalogMatches(catalog, dedupeKeys, true, true) };
+            return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+        }
+        catch (error) {
+            const message = error instanceof Error ? error.message : "Could not preview this CSV.";
+            return { isError: true, content: [{ type: "text", text: message }] };
+        }
+    }
+    /**
      * Creates an Apify client with the CLI's bounded transport.
      * @param token Token used by the caller.
      * @param waitSeconds Upper bound for the status wait on a launch.
@@ -386,7 +440,7 @@ export class StructMintCli {
             "StructMint Automation MCP CLI (0 dependencies · Apify Pay-Per-Event)",
             "",
             "Usage:",
-            `  npx -y ${PACKAGE_URL} --list         List Actor launch tools, prices and the run reader`,
+            `  npx -y ${PACKAGE_URL} --list         List Actor tools, prices and local CSV preview`,
             `  npx -y ${PACKAGE_URL} --mcp-config   Print Claude Code / Cursor setup`,
             `  npx -y ${PACKAGE_URL}                Run stdio MCP server`,
             "",
@@ -394,7 +448,7 @@ export class StructMintCli {
             "Docs: https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/",
         ].join("\n") + "\n");
     }
-    /** Prints all 8 StructMint Actors with transparent Store links and spend caps. */
+    /** Prints Actor links, spend caps, and read-only tools. */
     printList() {
         const lines = [
             `StructMint Live Automation Actors (${this.catalog.length} launch tools):`,
@@ -403,7 +457,7 @@ export class StructMintCli {
         for (const item of this.catalog) {
             lines.push(`- ${item.name} -> https://apify.com/structmint/${item.actorSlug} (cap: $${item.defaultMaxTotalChargeUsd})`);
         }
-        lines.push(`- ${READ_RUN_TOOL} -> Read an existing run (read only)`, "", "Quick Claude Code install (replace YOUR_APIFY_TOKEN with your token):", `  claude mcp add --transport http structmint "${REMOTE_MCP_URL}" --header "Authorization: Bearer YOUR_APIFY_TOKEN"`);
+        lines.push(`- ${READ_RUN_TOOL} -> Read an existing run (read only)`, `- ${CSV_PREVIEW_TOOL.name} -> Preview catalog matches locally without Apify`, "", "Quick Claude Code install (replace YOUR_APIFY_TOKEN with your token):", `  claude mcp add --transport http structmint "${REMOTE_MCP_URL}" --header "Authorization: Bearer YOUR_APIFY_TOKEN"`);
         this.writeStdout(`${lines.join("\n")}\n`);
     }
     /** Prints copy-paste Claude Code, Cursor, and stdio JSON snippets. */
