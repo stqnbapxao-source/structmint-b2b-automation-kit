@@ -1,7 +1,7 @@
 app:
-  name: Find a Catalog workbook from an existing Apify run
-  description: Verify the Catalog run and locate OUTPUT.xlsx without starting another
-    Actor run.
+  name: Find a Catalog workbook or Bulk Media ZIP from an Apify run
+  description: Locate OUTPUT.xlsx or ARCHIVE.zip in the original run without starting
+    another Actor run.
   mode: workflow
   icon: 📄
   icon_background: '#E0EAFF'
@@ -267,25 +267,31 @@ workflow:
 
 
           def main(body: str, run_id: str) -> dict:
-              """Return the status of the expected StructMint Catalog run.
+              """Return the status and expected file key for a supported StructMint run.
 
               Args:
                   body: JSON response body from the authenticated Apify run endpoint.
                   run_id: The validated ID requested by the workflow.
 
               Returns:
-                  The Actor run status for branching in Dify.
+                  The run status and allowed artifact key for this Actor.
 
               Raises:
-                  ValueError: If Apify returns invalid JSON, another run, or another Actor.
+                  ValueError: If Apify returns invalid JSON, another run, or an unsupported Actor.
               """
               response = json.loads(body)
               run = response.get("data") if isinstance(response, dict) else None
               if not isinstance(run, dict) or not isinstance(run.get("status"), str):
                   raise ValueError("The Apify response did not include a run status.")
-              if run.get("id") != run_id or run.get("actId") != "iWnUQnzjymvDBjVAV":
-                  raise ValueError("Use a run ID from StructMint Dataset Merge & Dedupe.")
-              return {"run_status": run["status"]}
+              artifact_keys = {
+                  "iWnUQnzjymvDBjVAV": "OUTPUT.xlsx",
+                  "szxBZWVjoOwVr1MXL": "ARCHIVE.zip",
+              }
+              actor_id = run.get("actId")
+              artifact_key = artifact_keys.get(actor_id) if isinstance(actor_id, str) else None
+              if run.get("id") != run_id or not artifact_key:
+                  raise ValueError("Use an existing run ID from StructMint Dataset Merge & Dedupe or Bulk Media.")
+              return {"run_status": run["status"], "artifact_key": artifact_key}
         variables:
         - variable: body
           value_selector:
@@ -297,6 +303,9 @@ workflow:
           - run_id
         outputs:
           run_status:
+            type: string
+            children: null
+          artifact_key:
             type: string
             children: null
     - id: succeeded
@@ -340,12 +349,12 @@ workflow:
       sourcePosition: right
       targetPosition: left
       data:
-        title: Find OUTPUT.xlsx in the existing run
+        title: Find the expected file in the existing run
         desc: ''
         selected: false
         type: http-request
         method: get
-        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}/key-value-store/keys?prefix=OUTPUT.xlsx&limit=2
+        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}/key-value-store/keys?prefix={{#verify.artifact_key#}}&limit=2
         headers: Authorization:Bearer {{#env.APIFY_TOKEN#}}
         params: ''
         authorization:
@@ -376,7 +385,7 @@ workflow:
       sourcePosition: right
       targetPosition: left
       data:
-        title: Read workbook metadata
+        title: Read file metadata
         desc: ''
         selected: false
         type: code
@@ -385,37 +394,50 @@ workflow:
           import json
 
 
-          def main(body: str, run_id: str) -> dict:
-              """Return workbook metadata and an authenticated URL for this verified run.
+          def main(body: str, run_id: str, artifact_key: str) -> dict:
+              """Find the exact file and expose its metadata without returning signed URLs.
 
               Args:
-                  body: Apify's response for the OUTPUT.xlsx key search.
-                  run_id: Validated Catalog run ID.
+                  body: Apify's response for the verified file key search.
+                  run_id: Validated ID of the original run.
+                  artifact_key: The file key selected for the verified Actor.
 
               Returns:
-                  Workbook state, byte count and record URL when the workbook exists.
+                  File state, byte count and authenticated API URL, plus workbook aliases for Catalog.
+
+              Raises:
+                  ValueError: If the verified key is outside the supported pair.
               """
+              if artifact_key not in ("OUTPUT.xlsx", "ARCHIVE.zip"):
+                  raise ValueError("The run does not have a supported file key.")
               try:
                   response = json.loads(body)
               except (TypeError, json.JSONDecodeError):
                   response = None
               data = response.get("data") if isinstance(response, dict) else None
               items = data.get("items") if isinstance(data, dict) else None
-              if not isinstance(items, list):
-                  return {"workbook_state": "UNVERIFIED", "workbook_bytes": 0, "workbook_api_url": ""}
-              for item in items:
-                  if not isinstance(item, dict) or item.get("key") != "OUTPUT.xlsx":
-                      continue
-                  size = item.get("size")
-                  if type(size) is int and size > 0:
-                      return {
-                          "workbook_state": "AVAILABLE",
-                          "workbook_bytes": size,
-                          "workbook_api_url": f"https://api.apify.com/v2/actor-runs/{run_id}/key-value-store/records/OUTPUT.xlsx",
-                      }
-                  return {"workbook_state": "UNVERIFIED", "workbook_bytes": 0, "workbook_api_url": ""}
-              state = "NOT_FOUND" if data.get("isTruncated") is False else "UNVERIFIED"
-              return {"workbook_state": state, "workbook_bytes": 0, "workbook_api_url": ""}
+              state, size, url = "UNVERIFIED", 0, ""
+              if isinstance(items, list):
+                  record = next((item for item in items
+                                 if isinstance(item, dict) and item.get("key") == artifact_key), None)
+                  if record is None:
+                      if data.get("isTruncated") is False:
+                          state = "NOT_FOUND"
+                  else:
+                      record_size = record.get("size")
+                      if type(record_size) is int and record_size > 0:
+                          state, size = "AVAILABLE", record_size
+                          url = f"https://api.apify.com/v2/actor-runs/{run_id}/key-value-store/records/{artifact_key}"
+              is_workbook = artifact_key == "OUTPUT.xlsx"
+              return {
+                  "artifact_key": artifact_key,
+                  "artifact_state": state,
+                  "artifact_bytes": size,
+                  "artifact_api_url": url,
+                  "workbook_state": state if is_workbook else "",
+                  "workbook_bytes": size if is_workbook else 0,
+                  "workbook_api_url": url if is_workbook else "",
+              }
         variables:
         - variable: body
           value_selector:
@@ -425,7 +447,23 @@ workflow:
           value_selector:
           - validate
           - run_id
+        - variable: artifact_key
+          value_selector:
+          - verify
+          - artifact_key
         outputs:
+          artifact_key:
+            type: string
+            children: null
+          artifact_state:
+            type: string
+            children: null
+          artifact_bytes:
+            type: number
+            children: null
+          artifact_api_url:
+            type: string
+            children: null
           workbook_state:
             type: string
             children: null
@@ -448,7 +486,7 @@ workflow:
       sourcePosition: right
       targetPosition: left
       data:
-        title: Workbook and original run link
+        title: File and original run link
         desc: ''
         selected: false
         type: end
@@ -461,6 +499,22 @@ workflow:
           value_selector:
           - verify
           - run_status
+        - variable: artifact_key
+          value_selector:
+          - verify-workbook
+          - artifact_key
+        - variable: artifact_state
+          value_selector:
+          - verify-workbook
+          - artifact_state
+        - variable: artifact_bytes
+          value_selector:
+          - verify-workbook
+          - artifact_bytes
+        - variable: artifact_api_url
+          value_selector:
+          - verify-workbook
+          - artifact_api_url
         - variable: workbook_state
           value_selector:
           - verify-workbook

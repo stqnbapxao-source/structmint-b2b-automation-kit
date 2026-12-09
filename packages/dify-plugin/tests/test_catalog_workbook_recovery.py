@@ -1,4 +1,4 @@
-"""Check the read-only Dify Catalog workflow and its app package."""
+"""Check the read-only Dify workbook and ZIP workflow and its app package."""
 
 from hashlib import sha256
 from pathlib import Path
@@ -15,7 +15,8 @@ FLOW = APP["workflow"]
 GRAPH = FLOW["graph"]
 NODES = {node["id"]: node["data"] for node in GRAPH["nodes"]}
 RUN_ID = "CatalogRunSample"
-ACTOR_ID = "iWnUQnzjymvDBjVAV"
+CATALOG_ACTOR_ID = "iWnUQnzjymvDBjVAV"
+BULK_ACTOR_ID = "szxBZWVjoOwVr1MXL"
 
 
 def run_code(node_id: str, **inputs: str) -> dict:
@@ -44,7 +45,7 @@ def test_app_package_and_verified_read_routes():
     base = "https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}"
     assert {key: node["url"] for key, node in http_nodes.items()} == {
         "read-run": base,
-        "read-workbook-key": base + "/key-value-store/keys?prefix=OUTPUT.xlsx&limit=2",
+        "read-workbook-key": base + "/key-value-store/keys?prefix={{#verify.artifact_key#}}&limit=2",
     }
     for node in http_nodes.values():
         assert node["method"] == "get"
@@ -58,38 +59,51 @@ def test_app_package_and_verified_read_routes():
     [case] = NODES["succeeded"]["cases"]
     [condition] = case["conditions"]
     assert (condition["variable_selector"], condition["value"]) == (["verify", "run_status"], "SUCCEEDED")
+    artifact_source = {variable["variable"]: variable["value_selector"] for variable in NODES["verify-workbook"]["variables"]}
+    assert artifact_source["artifact_key"] == ["verify", "artifact_key"]
 
 
-def test_validates_the_run_and_actor_before_looking_for_a_workbook():
-    """Reject other resources and pass through genuine Catalog run status."""
+@pytest.mark.parametrize(("actor_id", "key"), ((CATALOG_ACTOR_ID, "OUTPUT.xlsx"), (BULK_ACTOR_ID, "ARCHIVE.zip")))
+def test_validates_the_run_and_actor_before_choosing_the_file(actor_id, key):
+    """Reject other resources and choose the exact key for the verified run."""
     assert run_code("validate", run_id=f" {RUN_ID} ")["run_url"].endswith(f"/runs/{RUN_ID}")
     with pytest.raises(ValueError, match="Apify run ID"):
         run_code("validate", run_id="../anotherRun")
-    run = {"id": RUN_ID, "actId": ACTOR_ID, "status": "SUCCEEDED"}
+    run = {"id": RUN_ID, "actId": actor_id, "status": "SUCCEEDED"}
     for status in ("RUNNING", "FAILED", "SUCCEEDED"):
-        assert run_code("verify", body=json.dumps({"data": {**run, "status": status}}), run_id=RUN_ID) == {"run_status": status}
-    for other in ({"id": "DifferentRun"}, {"actId": "DifferentActor"}):
-        with pytest.raises(ValueError, match="StructMint Dataset Merge"):
+        assert run_code("verify", body=json.dumps({"data": {**run, "status": status}}), run_id=RUN_ID) == {
+            "run_status": status,
+            "artifact_key": key,
+        }
+    for other in ({"id": "DifferentRun"}, {"actId": "DifferentActor"}, {"actId": []}):
+        with pytest.raises(ValueError, match="existing run ID"):
             run_code("verify", body=json.dumps({"data": {**run, **other}}), run_id=RUN_ID)
 
 
-def test_only_an_exact_nonempty_workbook_produces_a_download_url():
-    """Keep signed response URLs out of the workflow output."""
-    near_match = {"key": "OUTPUT.xlsx.bak", "size": 5}
-    workbook = {"key": "OUTPUT.xlsx", "size": 322706, "recordPublicUrl": "https://example.com/signed-fixture"}
-    payload = {"items": [near_match, workbook], "isTruncated": False}
-    assert run_code("verify-workbook", body=json.dumps({"data": payload}), run_id=RUN_ID) == {
-        "workbook_state": "AVAILABLE",
-        "workbook_bytes": 322706,
-        "workbook_api_url": f"https://api.apify.com/v2/actor-runs/{RUN_ID}/key-value-store/records/OUTPUT.xlsx",
-    }
+@pytest.mark.parametrize("key", ("OUTPUT.xlsx", "ARCHIVE.zip"))
+def test_only_an_exact_nonempty_artifact_produces_a_download_url(key):
+    """Keep signed response URLs out of the output and preserve Catalog aliases."""
+    near_match = {"key": f"{key}.bak", "size": 5}
+    artifact = {"key": key, "size": 322706, "recordPublicUrl": "https://example.com/signed-fixture"}
+    payload = {"items": [near_match, artifact], "isTruncated": False}
+    result = run_code("verify-workbook", body=json.dumps({"data": payload}), run_id=RUN_ID, artifact_key=key)
+    url = f"https://api.apify.com/v2/actor-runs/{RUN_ID}/key-value-store/records/{key}"
+    assert (result["artifact_key"], result["artifact_state"], result["artifact_bytes"], result["artifact_api_url"]) == (
+        key, "AVAILABLE", 322706, url,
+    )
+    assert (result["workbook_state"], result["workbook_bytes"], result["workbook_api_url"]) == (
+        ("AVAILABLE", 322706, url) if key == "OUTPUT.xlsx" else ("", 0, "")
+    )
     for body, state in (
         ({"data": {"items": [near_match], "isTruncated": False}}, "NOT_FOUND"),
         ({"data": {"items": [near_match], "isTruncated": True}}, "UNVERIFIED"),
-        ({"data": {"items": [{**workbook, "size": True}], "isTruncated": False}}, "UNVERIFIED"),
+        ({"data": {"items": [{**artifact, "size": True}], "isTruncated": False}}, "UNVERIFIED"),
         ({"error": {"type": "record-not-found"}}, "UNVERIFIED"),
     ):
-        assert run_code("verify-workbook", body=json.dumps(body), run_id=RUN_ID) == {
-            "workbook_state": state, "workbook_bytes": 0, "workbook_api_url": "",
-        }
-    assert run_code("verify-workbook", body="not JSON", run_id=RUN_ID)["workbook_state"] == "UNVERIFIED"
+        result = run_code("verify-workbook", body=json.dumps(body), run_id=RUN_ID, artifact_key=key)
+        assert (result["artifact_state"], result["artifact_bytes"], result["artifact_api_url"]) == (state, 0, "")
+        assert result["workbook_state"] == (state if key == "OUTPUT.xlsx" else "")
+    invalid = run_code("verify-workbook", body="not JSON", run_id=RUN_ID, artifact_key=key)
+    assert invalid["artifact_state"] == "UNVERIFIED"
+    with pytest.raises(ValueError, match="supported file key"):
+        run_code("verify-workbook", body="{}", run_id=RUN_ID, artifact_key="INPUT")

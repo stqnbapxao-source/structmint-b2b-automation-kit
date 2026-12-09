@@ -14,6 +14,8 @@ The Workflow limits the run to one file, resizes to at most 1200 px wide, saves 
 
 ## Get the ZIP from that run
 
+If you have a run ID, import the [read-only Dify app](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/recover-catalog-workbook.ifpkg) or its [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/recover-catalog-workbook.yml) into a private Workflow. Set `APIFY_TOKEN` as a secret for the account that can read the run, then enter the ID. For a successful Bulk Media run, `artifact_key` is `ARCHIVE.zip` and `artifact_state` tells you whether that file was found. With `AVAILABLE`, open `run_url` and download the ZIP under **Storage → Key-value store**. `NOT_FOUND` means no exact ZIP record was found. `UNVERIFIED` means the lookup could not establish whether the ZIP exists. For a run still processing, use the same ID again once it finishes. The recovery Workflow only reads Apify.
+
 1. Open [Bulk Media in Apify Console](https://console.apify.com/actors/szxBZWVjoOwVr1MXL) in the account connected to Dify. In **Runs**, match the start time and URL in the **Input** tab to your Dify execution. Keep the run URL for later.
 2. When that run reaches **Succeeded**, open **Storage → Key-value store** and download `ARCHIVE.zip`. Open the ZIP and check that it contains the WebP image.
 3. If Dify timed out, check the same Apify run before trying again. A run that is still processing may produce the ZIP once it finishes. [Apify run storage](https://docs.apify.com/storage/key-value-store).
