@@ -159,12 +159,20 @@
             "value": "{{4.runUrl}}"
           },
           {
-            "name": "workbookRows",
+            "name": "expectedRows",
             "value": "{{5.data.data.uniqueCount}}"
           },
           {
+            "name": "workbookRows",
+            "value": "{{if(contains(ifempty(5.data.data.exportedFiles; emptyarray); \"OUTPUT.xlsx\"); 5.data.data.uniqueCount; emptystring)}}"
+          },
+          {
+            "name": "workbookAvailable",
+            "value": "{{contains(ifempty(5.data.data.exportedFiles; emptyarray); \"OUTPUT.xlsx\")}}"
+          },
+          {
             "name": "workbookRecordUrl",
-            "value": "https://api.apify.com/v2/actor-runs/{{4.runId}}/key-value-store/records/OUTPUT.xlsx"
+            "value": "{{if(contains(ifempty(5.data.data.exportedFiles; emptyarray); \"OUTPUT.xlsx\"); replace(\"https://api.apify.com/v2/actor-runs/RUN_ID/key-value-store/records/OUTPUT.xlsx\"; \"RUN_ID\"; encodeURL(4.runId)); emptystring)}}"
           }
         ],
         "scope": "roundtrip"
@@ -173,22 +181,17 @@
         "designer": {
           "x": 1280,
           "y": 0,
-          "name": "Keep the Excel workbook reference"
+          "name": "Keep Catalog result and workbook reference"
         }
       },
       "filter": {
-        "name": "Catalog export produced OUTPUT.xlsx",
+        "name": "Catalog OUTPUT succeeded",
         "conditions": [
           [
             {
               "a": "{{5.data.status}}",
               "b": "SUCCEEDED",
               "o": "text:equal"
-            },
-            {
-              "a": "{{contains(ifempty(5.data.data.exportedFiles; emptyarray); \"OUTPUT.xlsx\")}}",
-              "b": "{{true}}",
-              "o": "boolean:equal"
             }
           ]
         ]
@@ -238,6 +241,10 @@
       "mapper": {
         "variables": [
           {
+            "name": "expectedRows",
+            "value": "{{6.expectedRows}}"
+          },
+          {
             "name": "workbookRows",
             "value": "{{6.workbookRows}}"
           },
@@ -253,7 +260,7 @@
         "scope": "roundtrip"
       },
       "filter": {
-        "name": "Dataset ID matches and every workbook row is present",
+        "name": "Dataset ID matches and every output row is present",
         "conditions": [[
           {
             "a": "{{7.data.data.id}}",
@@ -261,7 +268,7 @@
             "o": "text:equal"
           },
           {
-            "a": "{{equal(7.data.data.itemCount; 6.workbookRows)}}",
+            "a": "{{equal(7.data.data.itemCount; 6.expectedRows)}}",
             "b": "{{true}}",
             "o": "boolean:equal"
           },
@@ -278,7 +285,7 @@
           "y": 0,
           "name": "Pass the verified Dataset downstream"
         },
-        "notes": "Use sourceDatasetId here for a following Actor. Incomplete, empty, or unverified Datasets stop before this module. Use the workbook reference from the preceding step to recover the XLSX."
+        "notes": "Use sourceDatasetId here for a following Actor. Incomplete, empty, or unverified Datasets stop before this module. The Catalog result module has the XLSX link when the run produced a workbook."
       }
     }
   ],
