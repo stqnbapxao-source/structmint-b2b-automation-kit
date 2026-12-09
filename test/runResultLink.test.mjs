@@ -5,10 +5,13 @@ import { mountSavedRunLink, savedRunUrl } from '../docs/run-result-link.mjs';
 
 const runId = '3qfag5BXjRclyGJYJ';
 const expected = 'https://console.apify.com/view/runs/' + runId;
+const consoleRun = 'https://console.apify.com/actors/runs/' + runId;
 
 test('normalizes a run ID or Console run URL to an existing-run path', () => {
   assert.equal(savedRunUrl('  ' + runId + '  '), expected);
   assert.equal(savedRunUrl(expected), expected);
+  assert.equal(savedRunUrl(consoleRun + '?source=history#output'), consoleRun);
+  assert.equal(savedRunUrl('https://console.apify.com/actors/Dc3moxoOnHkdwRRAI/runs/' + runId + '#storage'), consoleRun);
   assert.equal(savedRunUrl(expected + '/?extra=discarded#storage'), expected);
   assert.equal(savedRunUrl('abc_1-2'), 'https://console.apify.com/view/runs/abc_1-2');
 
@@ -19,6 +22,10 @@ test('normalizes a run ID or Console run URL to an existing-run path', () => {
     'https://user@console.apify.com/view/runs/' + runId,
     'http://console.apify.com/view/runs/' + runId,
     'https://console.apify.com/storage/key-value-stores/' + runId,
+    'https://console.apify.com/actors/runs',
+    'https://console.apify.com/actors/runs/' + runId + '/archive',
+    'https://console.apify.com/actors/abc%2Fdef/runs/' + runId,
+    'https://console.apify.com/actors/runs/abc%2Fdef',
     'https://console.apify.com/view/runs/abc%2Fdef',
     'https://console.apify.com/view/runs/' + runId + '/archive',
     'https://api.apify.com/v2/actor-runs/' + runId,
@@ -62,6 +69,12 @@ test('shows a deliberate Console link and removes it when the input becomes inva
   assert.equal(link.hidden, false);
   assert.equal(status.textContent, '');
 
+  input.value = consoleRun + '#output';
+  input.update();
+  assert.equal(link.href, consoleRun);
+  assert.equal(link.hidden, false);
+  assert.equal(status.textContent, '');
+
   input.value = 'https://example.invalid/view/runs/' + runId;
   input.update();
   assert.equal(link.href, undefined);
@@ -79,6 +92,7 @@ test('the public page places the lookup beside the storage instructions and reta
   assert.match(section, /id="open-saved-run"[^>]+target="_blank" rel="noopener noreferrer"/);
   assert.match(section, /href="https:\/\/console\.apify\.com\/actors\/runs"/);
   assert.match(section, /Storage (?:&rarr;|→) Key-value store/);
+  assert.match(section, /kvsArtifacts[\s\S]*?srtKey[\s\S]*?vttKey[\s\S]*?markdownKey/);
   for (const title of ['pricing-comparison-title', 'community-benchmarks-title']) {
     assert.ok(html.includes(`class="table-scroll" role="region" aria-labelledby="${title}" tabindex="0"`));
   }

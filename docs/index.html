@@ -715,13 +715,13 @@
       </div>
       <p>Open your completed run or <a href="https://console.apify.com/actors/runs">find it in Apify run history</a>. Go to <strong>Storage &rarr; Key-value store</strong> and use the download icon next to the file. The <strong>Output</strong> tab shows the dataset preview.</p>
       <script type="module">
-        import { mountSavedRunLink } from './run-result-link.mjs?v=1';
+        import { mountSavedRunLink } from './run-result-link.mjs?v=2';
         mountSavedRunLink(document.querySelector('#saved-run-link'));
       </script>
       <ul class="sample-outputs" aria-labelledby="own-run-files">
         <li><strong>Catalog merge</strong> &middot; Download <code>OUTPUT.xlsx</code> for Excel or <code>OUTPUT.csv</code> for CSV. If the Dataset has fewer rows than expected, open the <code>OUTPUT</code> JSON in the same key-value store and compare <code>data.uniqueCount</code> with the Dataset row count. Use the existing export if it contains the rows you need.</li>
         <li><strong>Catalog images</strong> &middot; Download <code>ARCHIVE.zip</code> if the run saved a ZIP to Apify storage.</li>
-        <li><strong>Audio</strong> &middot; Download the requested <code>.srt</code>, <code>.vtt</code>, or <code>.md</code> files.</li>
+        <li><strong>Audio</strong> &middot; In the Dataset row for your episode, open <code>kvsArtifacts</code> to find <code>srtKey</code>, <code>vttKey</code>, or <code>markdownKey</code>. Download the matching files from Key-value store. If a file is missing, check <code>OUTPUT</code> for skipped, silent, or failed episodes.</li>
         <li><strong>PDF tables</strong> &middot; On the <strong>Output</strong> tab, open the file's result and use the <code>csv</code> field in each entry under <code>tables</code>. For a recurring report, <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#check-a-pdf-watch-result">check the Watch status</a> before using the result.</li>
         <li><strong>Scanned PDF OCR</strong> &middot; Download <code>OUTPUT.md</code> or <code>OUTPUT.txt</code> from the key-value store when file output is enabled.</li>
       </ul>

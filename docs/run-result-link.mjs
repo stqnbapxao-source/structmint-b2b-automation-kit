@@ -1,10 +1,11 @@
 const CONSOLE_ORIGIN = 'https://console.apify.com';
 const RUN_ID = /^[A-Za-z0-9_-]{1,64}$/;
-const RUN_PATH = /^\/view\/runs\/([A-Za-z0-9_-]{1,64})\/?$/;
+const SHARED_RUN_PATH = /^\/view\/runs\/([A-Za-z0-9_-]{1,64})\/?$/;
+const CONSOLE_RUN_PATH = /^\/actors\/(?:[A-Za-z0-9_-]{1,64}\/)?runs\/([A-Za-z0-9_-]{1,64})\/?$/;
 
 /**
  * Build the canonical Console link for an existing run. Discard any query or fragment.
- * @param {string} input A run ID or an Apify Console run URL.
+ * @param {string} input A run ID, shared run link, or URL copied from Apify Console.
  * @returns {string} Console URL, or an empty string for an unsupported value.
  */
 export function savedRunUrl(input) {
@@ -14,8 +15,10 @@ export function savedRunUrl(input) {
   try {
     const url = new URL(value);
     if (url.origin !== CONSOLE_ORIGIN || url.username || url.password) return '';
-    const runId = RUN_PATH.exec(url.pathname)?.[1];
-    return runId ? `${CONSOLE_ORIGIN}/view/runs/${runId}` : '';
+    const sharedRunId = SHARED_RUN_PATH.exec(url.pathname)?.[1];
+    if (sharedRunId) return `${CONSOLE_ORIGIN}/view/runs/${sharedRunId}`;
+    const consoleRunId = CONSOLE_RUN_PATH.exec(url.pathname)?.[1];
+    return consoleRunId ? `${CONSOLE_ORIGIN}/actors/runs/${consoleRunId}` : '';
   } catch {
     return '';
   }
@@ -38,7 +41,7 @@ export function mountSavedRunLink(panel) {
     else link.removeAttribute('href');
     link.hidden = !url;
     status.textContent = !url && input.value.trim()
-      ? 'Paste a run ID or a console.apify.com/view/runs link.'
+      ? 'Paste a run ID or a link to a specific run in Apify Console.'
       : '';
   }
 
