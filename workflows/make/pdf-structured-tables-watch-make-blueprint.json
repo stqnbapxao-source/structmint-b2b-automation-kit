@@ -145,18 +145,57 @@
       }
     },
     {
+      "id": 9,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "{{6.runId}}"
+          },
+          {
+            "name": "runUrl",
+            "value": "{{6.runUrl}}"
+          },
+          {
+            "name": "documentsEmitted",
+            "value": "{{7.data.documentsEmitted}}"
+          },
+          {
+            "name": "datasetRecords",
+            "value": "{{length(8.data)}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Keep PDF record counts"
+        }
+      }
+    },
+    {
       "id": 2,
       "module": "builtin:BasicFeeder",
       "version": 1,
       "parameters": {},
       "filter": {
-        "name": "Dataset has PDF rows",
+        "name": "Complete PDF Dataset has records",
         "conditions": [
           [
             {
-              "a": "{{length(8.data)}}",
+              "a": "{{9.datasetRecords}}",
               "b": "0",
               "o": "number:greater"
+            },
+            {
+              "a": "{{9.datasetRecords}}",
+              "b": "{{9.documentsEmitted}}",
+              "o": "number:equal"
             }
           ]
         ]
@@ -166,7 +205,7 @@
       },
       "metadata": {
         "designer": {
-          "x": 1200,
+          "x": 1500,
           "y": 0
         }
       }
@@ -239,7 +278,7 @@
       },
       "metadata": {
         "designer": {
-          "x": 1500,
+          "x": 1800,
           "y": 0,
           "name": "Keep verified PDF changes"
         }

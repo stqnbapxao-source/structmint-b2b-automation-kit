@@ -239,7 +239,8 @@ test('both imports store hashes by default and n8n requires explicit opt-in for 
 });
 
 test('Make PDF Watch uses one capped launch, keeps the run ID, and skips uncertain launches', () => {
-  const [request, receipt, summary, dataset, iterator] = makeBlueprint.flow;
+  const [request, receipt, summary, dataset] = makeBlueprint.flow;
+  const iterator = makeBlueprint.flow.find(node => node.module === 'builtin:BasicFeeder');
   const input = JSON.parse(request.mapper.data);
   assert.equal(input.watchNamespace, 'public-cloud-fee-schedule');
   assert.equal(input.watchStateKey, undefined);
@@ -293,6 +294,32 @@ test('Make distinguishes unchanged reports from total processing failures before
     const alert = blueprint.flow.at(-1);
     assert.equal(alert.mapper.variables.find(v => v.name === 'documentsFailed').value, `{{${summaryId}.data.documentsFailed}}`);
     assert.equal(alert.mapper.variables.find(v => v.name === 'processingStatus').value, `{{${summaryId}.data.status}}`);
+  }
+});
+
+test('both Make blueprints expose the PDF counts and forward only a complete Dataset for alerts', () => {
+  for (const [blueprint, summaryId, datasetId, runId, existingRun] of [
+    [makeBlueprint, 7, 8, 6, false],
+    [makeRecovery, 6, 3, 2, true],
+  ]) {
+    const datasetPosition = blueprint.flow.findIndex(module => module.id === datasetId);
+    const receipt = blueprint.flow[datasetPosition + 1];
+    const iterator = blueprint.flow[datasetPosition + 2];
+    assert.equal(receipt.module, 'util:SetVariables');
+    assert.equal(receipt.metadata.designer.name, 'Keep PDF record counts');
+    assert.equal(iterator.module, 'builtin:BasicFeeder');
+    const values = Object.fromEntries(receipt.mapper.variables.map(field => [field.name, field.value]));
+    assert.deepEqual(values, {
+      runId: existingRun ? `{{${runId}.data.data.id}}` : `{{${runId}.runId}}`,
+      runUrl: existingRun ? `https://console.apify.com/view/runs/{{${runId}.data.data.id}}` : `{{${runId}.runUrl}}`,
+      documentsEmitted: `{{${summaryId}.data.documentsEmitted}}`,
+      datasetRecords: `{{length(${datasetId}.data)}}`,
+    });
+    assert.deepEqual(iterator.filter.conditions, [[
+      { a: `{{${receipt.id}.datasetRecords}}`, b: '0', o: 'number:greater' },
+      { a: `{{${receipt.id}.datasetRecords}}`, b: `{{${receipt.id}.documentsEmitted}}`, o: 'number:equal' },
+    ]]);
+    assert.equal(iterator.mapper.array, `{{${datasetId}.data}}`);
   }
 });
 

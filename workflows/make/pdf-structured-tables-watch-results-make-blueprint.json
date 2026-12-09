@@ -122,18 +122,57 @@
       }
     },
     {
+      "id": 7,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "runId",
+            "value": "{{2.data.data.id}}"
+          },
+          {
+            "name": "runUrl",
+            "value": "https://console.apify.com/view/runs/{{2.data.data.id}}"
+          },
+          {
+            "name": "documentsEmitted",
+            "value": "{{6.data.documentsEmitted}}"
+          },
+          {
+            "name": "datasetRecords",
+            "value": "{{length(3.data)}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Keep PDF record counts"
+        }
+      }
+    },
+    {
       "id": 4,
       "module": "builtin:BasicFeeder",
       "version": 1,
       "parameters": {},
       "filter": {
-        "name": "Dataset has PDF rows",
+        "name": "Complete PDF Dataset has records",
         "conditions": [
           [
             {
-              "a": "{{length(3.data)}}",
+              "a": "{{7.datasetRecords}}",
               "b": "0",
               "o": "number:greater"
+            },
+            {
+              "a": "{{7.datasetRecords}}",
+              "b": "{{7.documentsEmitted}}",
+              "o": "number:equal"
             }
           ]
         ]
@@ -143,7 +182,7 @@
       },
       "metadata": {
         "designer": {
-          "x": 1200,
+          "x": 1500,
           "y": 0
         }
       }
@@ -222,7 +261,7 @@
       },
       "metadata": {
         "designer": {
-          "x": 1500,
+          "x": 1800,
           "y": 0,
           "name": "Keep verified PDF changes"
         }
