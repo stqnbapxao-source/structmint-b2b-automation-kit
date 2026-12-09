@@ -40,6 +40,7 @@ const listing = {
  */
 function format(summary, records, options = {}) {
   const linked = {
+    'Digest Settings': { notifyEmptyFeeds: options.notifyEmptyFeeds ?? false },
     'Check Apify Run Status': { runId, runUrl, apifyStatus: options.apifyStatus ?? 'SUCCEEDED' },
     'Read Remote Jobs OUTPUT': options.summaryResponse ?? { statusCode: 200, body: JSON.stringify(summary) },
   };
@@ -69,6 +70,11 @@ test('keeps one capped launch for the schedule and lets manual recovery bypass l
   const next = name => workflow.connections[name].main.map(branch => branch.map(item => item.node));
   assert.deepEqual(next('Every Hour (Watch Schedule)'), [['1. Configure Watch Filters']]);
   assert.deepEqual(next('Existing Apify Run?'), [['Keep Apify Run ID'], ['1. Configure Watch Filters']]);
+  assert.deepEqual(next('Keep Apify Run ID'), [['Digest Settings']]);
+  assert.deepEqual(next('Digest Settings'), [['Read Apify Run Status']]);
+  const settings = workflow.nodes.find(node => node.name === 'Digest Settings');
+  assert.equal(settings.parameters.assignments.assignments[0].value, false);
+  assert.equal(settings.parameters.includeOtherFields, true);
   assert.deepEqual(next('Still Running?'), [['Wait Before Checking Again'], ['Read Remote Jobs OUTPUT']]);
   assert.deepEqual(next('Read Remote Jobs OUTPUT'), [['Read Remote Jobs Dataset']]);
   assert.deepEqual(next(formatter.name), [[notify.name]]);
@@ -177,4 +183,25 @@ test('warns when the checkpoint or delivery counts cannot be verified', () => {
   const mismatch = format({ ...healthy, deliveredCount: 2 }, [listing]);
   assert.equal(mismatch.newJobsCount, 0);
   assert.equal(mismatch.shouldNotify, true);
+});
+
+test('empty-feed notifications require opt-in and explicit zero counts from the feed', () => {
+  const summary = { ...healthy, perSourceStats: {
+    jobicy: { readStatus: 'empty', candidates: 0, normalized: 0, matched: 0, unique: 0 },
+    remoteok: { readStatus: 'ok', candidates: 3, normalized: 3, matched: 0, unique: 0 },
+  } };
+  const quiet = format(summary, []);
+  assert.equal(quiet.shouldNotify, false);
+  const enabled = format(summary, [], { notifyEmptyFeeds: true });
+  assert.equal(enabled.shouldNotify, true);
+  assert.equal(enabled.status, 'EMPTY_FEED');
+  assert.equal(enabled.digestId, runId);
+  assert.deepEqual(enabled.emptyFeeds, ['Jobicy']);
+  assert.match(enabled.digestMarkdown, /Jobicy: feed returned 0 listings/);
+  assert.equal(format(healthy, [], { notifyEmptyFeeds: true }).shouldNotify, false);
+  assert.equal(format(summary, [], { notifyEmptyFeeds: 'true' }).shouldNotify, false);
+  const delivered = format({ ...summary, deliveredCount: 1 }, [{ ...listing, sourceBoard: 'remoteok' }], { notifyEmptyFeeds: true });
+  assert.equal(delivered.status, 'NEW_JOBS');
+  const incident = format({ ...summary, warnings: ['Remote OK is unavailable.'] }, [], { notifyEmptyFeeds: true });
+  assert.equal(incident.status, 'REVIEW_RUN');
 });
