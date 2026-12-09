@@ -118,10 +118,70 @@ workflow:
         isInLoop: false
         sourceType: http-request
         targetType: code
-    - id: verify-workbook-source-workbook-output-target
+    - id: verify-workbook-source-check-catalog-dataset-target
       source: verify-workbook
       sourceHandle: source
+      target: check-catalog-dataset
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: if-else
+    - id: check-catalog-dataset-false-workbook-output-target
+      source: check-catalog-dataset
+      sourceHandle: 'false'
       target: workbook-output
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: end
+    - id: check-catalog-dataset-true-read-catalog-summary-target
+      source: check-catalog-dataset
+      sourceHandle: 'true'
+      target: read-catalog-summary
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+    - id: read-catalog-summary-source-read-catalog-dataset-target
+      source: read-catalog-summary
+      sourceHandle: source
+      target: read-catalog-dataset
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: read-catalog-dataset-source-compare-catalog-rows-target
+      source: read-catalog-dataset
+      sourceHandle: source
+      target: compare-catalog-rows
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: code
+    - id: compare-catalog-rows-source-catalog-output-target
+      source: compare-catalog-rows
+      sourceHandle: source
+      target: catalog-output
       targetHandle: target
       type: custom
       zIndex: 0
@@ -264,6 +324,7 @@ workflow:
         code_language: python3
         code: |
           import json
+          import re
 
 
           def main(body: str, run_id: str) -> dict:
@@ -291,7 +352,18 @@ workflow:
               artifact_key = artifact_keys.get(actor_id) if isinstance(actor_id, str) else None
               if run.get("id") != run_id or not artifact_key:
                   raise ValueError("Use an existing run ID from StructMint Dataset Merge & Dedupe or Bulk Media.")
-              return {"run_status": run["status"], "artifact_key": artifact_key}
+              dataset_id = run.get("defaultDatasetId")
+              can_compare = (
+                  artifact_key == "OUTPUT.xlsx"
+                  and isinstance(dataset_id, str)
+                  and re.fullmatch(r"[A-Za-z0-9]{10,64}", dataset_id) is not None
+              )
+              return {
+                  "run_status": run["status"],
+                  "artifact_key": artifact_key,
+                  "dataset_id": dataset_id if can_compare else "",
+                  "compare_dataset": "yes" if can_compare else "no",
+              }
         variables:
         - variable: body
           value_selector:
@@ -306,6 +378,12 @@ workflow:
             type: string
             children: null
           artifact_key:
+            type: string
+            children: null
+          dataset_id:
+            type: string
+            children: null
+          compare_dataset:
             type: string
             children: null
     - id: succeeded
@@ -478,11 +556,11 @@ workflow:
       height: 100
       width: 244
       position:
-        x: 2158
-        y: 160
+        x: 2462
+        y: 415
       positionAbsolute:
-        x: 2158
-        y: 160
+        x: 2462
+        y: 415
       sourcePosition: right
       targetPosition: left
       data:
@@ -553,6 +631,311 @@ workflow:
           value_selector:
           - verify
           - run_status
+    - id: check-catalog-dataset
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 2158
+        y: 160
+      positionAbsolute:
+        x: 2158
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Workbook and Dataset available?
+        desc: ''
+        selected: false
+        type: if-else
+        cases:
+        - case_id: 'true'
+          logical_operator: and
+          conditions:
+          - id: catalog-dataset-available
+            variable_selector:
+            - verify
+            - compare_dataset
+            comparison_operator: is
+            value: 'yes'
+            varType: string
+          - id: catalog-workbook-available
+            variable_selector:
+            - verify-workbook
+            - artifact_state
+            comparison_operator: is
+            value: AVAILABLE
+            varType: string
+    - id: read-catalog-summary
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 2462
+        y: 160
+      positionAbsolute:
+        x: 2462
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Read Catalog OUTPUT
+        desc: ''
+        selected: false
+        type: http-request
+        method: get
+        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}/key-value-store/records/OUTPUT
+        headers: Authorization:Bearer {{#env.APIFY_TOKEN#}}
+        params: ''
+        authorization:
+          type: no-auth
+          config: null
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 10
+          read: 25
+          write: 10
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 0
+        error_strategy: default-value
+        default_value:
+        - key: body
+          type: string
+          value: '{}'
+        - key: status_code
+          type: number
+          value: 0
+    - id: read-catalog-dataset
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 2766
+        y: 160
+      positionAbsolute:
+        x: 2766
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Read original Dataset count
+        desc: ''
+        selected: false
+        type: http-request
+        method: get
+        url: https://api.apify.com/v2/datasets/{{#verify.dataset_id#}}
+        headers: Authorization:Bearer {{#env.APIFY_TOKEN#}}
+        params: ''
+        authorization:
+          type: no-auth
+          config: null
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 10
+          read: 25
+          write: 10
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 0
+        error_strategy: default-value
+        default_value:
+        - key: body
+          type: string
+          value: '{}'
+        - key: status_code
+          type: number
+          value: 0
+    - id: compare-catalog-rows
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 3070
+        y: 160
+      positionAbsolute:
+        x: 3070
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Compare cleaned and saved row counts
+        desc: ''
+        selected: false
+        type: code
+        code_language: python3
+        code: |
+          import json
+
+
+          def read_record(body: str, status: int) -> dict:
+              """Read a JSON object from a verified successful HTTP response.
+
+              Args:
+                  body: Received HTTP response body.
+                  status: Received HTTP status, or the workflow's fallback status.
+
+              Returns:
+                  A JSON object, or an empty dictionary when provenance is unavailable.
+              """
+              if status != 200:
+                  return {}
+              try:
+                  result = json.loads(body)
+              except (TypeError, json.JSONDecodeError):
+                  return {}
+              return result if isinstance(result, dict) else {}
+
+
+          def main(summary_body: str, summary_status: int, dataset_body: str,
+                   dataset_status: int, run_id: str, dataset_id: str) -> dict:
+              """Compare the cleaned total with metadata for the run's original Dataset.
+
+              Args:
+                  summary_body: Original run's OUTPUT record as JSON.
+                  summary_status: HTTP status of the OUTPUT read.
+                  dataset_body: Response from the original Dataset's metadata endpoint.
+                  dataset_status: HTTP status of the Dataset metadata read.
+                  run_id: Run identity already verified by the workflow.
+                  dataset_id: Dataset ID supplied by that run's verified metadata.
+
+              Returns:
+                  Counts, readiness state and the Dataset ID only after a positive match.
+              """
+              summary = read_record(summary_body, summary_status)
+              data = summary.get("data")
+              expected_rows = data.get("uniqueCount") if isinstance(data, dict) else None
+              exports = data.get("exportedFiles") if isinstance(data, dict) else None
+              if (summary.get("actorSlug") != "dataset-lead-dedupe-normalizer"
+                  or summary.get("status") != "SUCCEEDED"
+                  or not isinstance(exports, list) or "OUTPUT.xlsx" not in exports
+                  or type(expected_rows) is not int or expected_rows < 0):
+                  expected_rows = None
+
+              metadata = read_record(dataset_body, dataset_status).get("data")
+              dataset_rows = metadata.get("itemCount") if isinstance(metadata, dict) else None
+              if (not isinstance(metadata, dict)
+                  or metadata.get("id") != dataset_id or metadata.get("actRunId") != run_id
+                  or type(dataset_rows) is not int or dataset_rows < 0):
+                  dataset_rows = None
+
+              if expected_rows is None or dataset_rows is None:
+                  status = "UNVERIFIED"
+              elif dataset_rows < expected_rows:
+                  status = "INCOMPLETE"
+              elif dataset_rows > expected_rows:
+                  status = "COUNT_MISMATCH"
+              else:
+                  status = "READY" if dataset_rows > 0 else "EMPTY"
+
+              return {
+                  "dataset_readiness": {
+                      "status": status, "expected_rows": expected_rows, "dataset_rows": dataset_rows,
+                  },
+                  "source_dataset_id": dataset_id if status == "READY" else "",
+              }
+        variables:
+        - variable: summary_body
+          value_selector:
+          - read-catalog-summary
+          - body
+        - variable: summary_status
+          value_selector:
+          - read-catalog-summary
+          - status_code
+        - variable: dataset_body
+          value_selector:
+          - read-catalog-dataset
+          - body
+        - variable: dataset_status
+          value_selector:
+          - read-catalog-dataset
+          - status_code
+        - variable: run_id
+          value_selector:
+          - validate
+          - run_id
+        - variable: dataset_id
+          value_selector:
+          - verify
+          - dataset_id
+        outputs:
+          dataset_readiness:
+            type: object
+            children: null
+          source_dataset_id:
+            type: string
+            children: null
+    - id: catalog-output
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 3374
+        y: 160
+      positionAbsolute:
+        x: 3374
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Workbook and Dataset readiness
+        desc: ''
+        selected: false
+        type: end
+        outputs:
+        - variable: run_url
+          value_selector:
+          - validate
+          - run_url
+        - variable: run_status
+          value_selector:
+          - verify
+          - run_status
+        - variable: artifact_key
+          value_selector:
+          - verify-workbook
+          - artifact_key
+        - variable: artifact_state
+          value_selector:
+          - verify-workbook
+          - artifact_state
+        - variable: artifact_bytes
+          value_selector:
+          - verify-workbook
+          - artifact_bytes
+        - variable: artifact_api_url
+          value_selector:
+          - verify-workbook
+          - artifact_api_url
+        - variable: workbook_state
+          value_selector:
+          - verify-workbook
+          - workbook_state
+        - variable: workbook_bytes
+          value_selector:
+          - verify-workbook
+          - workbook_bytes
+        - variable: workbook_api_url
+          value_selector:
+          - verify-workbook
+          - workbook_api_url
+        - variable: dataset_readiness
+          value_selector:
+          - compare-catalog-rows
+          - dataset_readiness
+        - variable: source_dataset_id
+          value_selector:
+          - compare-catalog-rows
+          - source_dataset_id
     viewport:
       x: 0
       y: 0
