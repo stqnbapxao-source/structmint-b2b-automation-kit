@@ -300,9 +300,11 @@ test('keeps successful chunks and the partial-run flag while ordinary skipped ep
 
 test('recovers transcript text and caption files for an existing episode with RAG disabled', () => {
   const signedUrl = 'https://example.test/caption.srt?signature=fixture';
+  const segments = [{ index: 0, startSec: 0, endSec: 2.41, text: 'Hi, please update the CRM record.' }];
   const { receipt, expand } = checkEpisodeOutput([{
     itemId: 'ep1', status: 'transcribed', title: 'Episode 1', ragChunks: [], billedMinutes: 2,
     text: 'Hi, please update the CRM record.',
+    segments,
     kvsArtifacts: { srtKey: 'Tập 1.srt', srtUrl: signedUrl, vttKey: 'episode.vtt' },
     markdown: '# Transcript\n',
   }], { itemsTranscribed: 1 });
@@ -312,6 +314,7 @@ test('recovers transcript text and caption files for an existing episode with RA
   assert.deepEqual(receipt.episodes, [{
     itemId: 'ep1', title: 'Episode 1', billedMinutes: 2,
     text: 'Hi, please update the CRM record.',
+    segments,
     srt: { key: 'Tập 1.srt', recordUrl: `${root}/T%E1%BA%ADp%201.srt` },
     vtt: { key: 'episode.vtt', recordUrl: `${root}/episode.vtt` },
     markdown: { inlineText: '# Transcript\n' },
@@ -365,6 +368,7 @@ test('preserves the absence of billing counts in older Audio records', () => {
   assert.equal(receipt.watchStateKey, null);
   assert.equal(receipt.billedEventsTotal, null);
   assert.equal(receipt.episodes[0].billedMinutes, null);
+  assert.deepEqual(receipt.episodes[0].segments, []);
   assert.equal(receipt.review, null);
 });
 
