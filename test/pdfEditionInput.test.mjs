@@ -45,7 +45,7 @@ test('rejects credentials, non-web sources, duplicate editions, and wrapped rows
   assert.throws(() => preparePdfEditionInput({ ...base, tableStrategy: 'unknown' }, 'a'), /supported table layout/);
 });
 
-test('regenerates the isolated input and clears stale JSON when the form changes', () => {
+test('prepares the same comparison for MCP and Console, then clears both on edit or validation failure', () => {
   const result = { hidden: true };
   const status = { textContent: '' };
   const elements = {
@@ -57,6 +57,7 @@ test('regenerates the isolated input and clears stale JSON when the form changes
     ignoreFootnotes: { checked: false },
     mergeWrappedRows: { checked: false },
     editionInput: { value: '' },
+    editionMcp: { value: '' },
   };
   const form = {
     elements,
@@ -70,15 +71,29 @@ test('regenerates the isolated input and clears stale JSON when the form changes
   setupPdfEditionInput(form);
   form.submit({ preventDefault() {} });
   const first = JSON.parse(elements.editionInput.value);
+  assert.deepEqual(JSON.parse(elements.editionMcp.value), {
+    actor: 'structmint/pdf-structured-tables-watch',
+    input: first,
+    waitSecs: 0,
+    callOptions: { memory: 512, maxTotalChargeUsd: 0.02 },
+  });
   assert.equal(result.hidden, false);
   elements.currentUrl.value = base.currentUrl + '&released=yes';
   elements.tableStrategy.value = 'text';
   form.input();
   assert.equal(elements.editionInput.value, '');
+  assert.equal(elements.editionMcp.value, '');
   assert.equal(result.hidden, true);
   form.submit({ preventDefault() {} });
   const second = JSON.parse(elements.editionInput.value);
   assert.notEqual(first.watchNamespace, second.watchNamespace);
   assert.equal(second.pdfUrls[1], elements.currentUrl.value);
   assert.equal(second.tableStrategy, 'text');
+  assert.deepEqual(JSON.parse(elements.editionMcp.value).input, second);
+  elements.currentUrl.value = base.previousUrl;
+  form.submit({ preventDefault() {} });
+  assert.equal(elements.editionInput.value, '');
+  assert.equal(elements.editionMcp.value, '');
+  assert.equal(result.hidden, true);
+  assert.match(status.textContent, /distinct URL/);
 });

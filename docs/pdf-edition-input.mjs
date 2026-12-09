@@ -53,11 +53,20 @@ export function setupPdfEditionInput(form) {
   const result = form.querySelector('#pdf-edition-result');
   const status = form.querySelector('#pdf-edition-status');
   const output = fields.editionInput;
-  form.addEventListener('input', () => {
+  const mcpOutput = fields.editionMcp;
+
+  /**
+   * Remove prepared payloads when the data is edited or a new preparation fails.
+   * @returns {void}
+   */
+  function clearResults() {
     output.value = '';
+    mcpOutput.value = '';
     result.hidden = true;
     status.textContent = '';
-  });
+  }
+
+  form.addEventListener('input', clearResults);
   form.addEventListener('submit', event => {
     event.preventDefault();
     try {
@@ -71,23 +80,37 @@ export function setupPdfEditionInput(form) {
         mergeWrappedRows: fields.mergeWrappedRows.checked,
       }, crypto.randomUUID());
       output.value = JSON.stringify(input, null, 2);
+      mcpOutput.value = JSON.stringify({
+        actor: 'structmint/pdf-structured-tables-watch',
+        input,
+        waitSecs: 0,
+        callOptions: { memory: 512, maxTotalChargeUsd: 0.02 },
+      }, null, 2);
       result.hidden = false;
       status.textContent = 'Input ready for one comparison.';
     } catch (error) {
-      output.value = '';
-      result.hidden = true;
+      clearResults();
       status.textContent = error instanceof Error ? error.message : 'Could not prepare the comparison.';
     }
   });
-  form.querySelector('#pdf-edition-copy').addEventListener('click', async () => {
+  /**
+   * Copy the selected payload, with a selection fallback for restricted clipboards.
+   * @param {HTMLTextAreaElement} field Prepared JSON to copy.
+   * @param {string} label Label displayed with the clipboard status.
+   * @returns {Promise<void>} Settles after the status is shown.
+   */
+  async function copyPrepared(field, label) {
     try {
-      await navigator.clipboard.writeText(output.value);
-      status.textContent = 'Comparison input copied.';
+      await navigator.clipboard.writeText(field.value);
+      status.textContent = `${label} copied.`;
     } catch {
-      output.focus();
-      output.select();
-      status.textContent = 'Input selected. Use your device’s Copy command.';
+      field.focus();
+      field.select();
+      status.textContent = `${label} selected. Use your device’s Copy command.`;
     }
-  });
+  }
+
+  form.querySelector('#pdf-edition-copy').addEventListener('click', () => copyPrepared(output, 'Comparison input'));
+  form.querySelector('#pdf-edition-mcp-copy').addEventListener('click', () => copyPrepared(mcpOutput, 'MCP arguments'));
   form.hidden = false;
 }

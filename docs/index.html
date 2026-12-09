@@ -512,11 +512,19 @@
               <button class="btn" type="button" id="pdf-edition-copy">Copy JSON</button>
               <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener">Open PDF Table Watch</a>
             </div>
+            <details class="sample-json" id="pdf-edition-mcp">
+              <summary>Use these editions with Apify MCP</summary>
+              <label for="pdf-edition-mcp-json">Apify MCP call-actor arguments</label>
+              <textarea id="pdf-edition-mcp-json" name="editionMcp" rows="8" readonly spellcheck="false"></textarea>
+              <p>Sign in with <code>https://mcp.apify.com?tools=fetch-actor-details,call-actor</code>. After confirming the two PDFs and the $0.02 cap, pass the copied arguments to <code>call-actor</code> once.</p>
+              <button class="btn" type="button" id="pdf-edition-mcp-copy">Copy MCP arguments</button>
+              <p>Save the run ID. Use <code>get-actor-run</code> with that ID, then read the successful run’s default Dataset with <code>get-dataset-items</code> and <code>limit: 2</code>. Check the later edition’s <code>reportDiff</code> or export the Dataset JSON to the <a href="#pdf-cell-export">PDF change CSV tool</a>.</p>
+            </details>
           </div>
         </form>
       </div>
       <script type="module">
-        import { setupPdfEditionInput } from './pdf-edition-input.mjs';
+        import { setupPdfEditionInput } from './pdf-edition-input.mjs?v=2';
         setupPdfEditionInput(document.querySelector('#pdf-edition-form'));
       </script>
       <div class="csv-panel" id="pdf-rotation-check">

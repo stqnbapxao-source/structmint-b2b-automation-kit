@@ -1,6 +1,6 @@
 ---
 name: structmint-automation
-version: 1.2.2
+version: 1.2.3
 description: "Automate document OCR, deterministic PDF table extraction and diffing, Whisper podcast/video transcription, bulk media WebP/R2/S3 downloads, AI image upscaling, CSV/Excel deduplication, Google Sheets upserts, and bulk PageSpeed Core Web Vitals audits via StructMint's zero-dependency MCP server or Remote Streamable HTTP gateway."
 ---
 
@@ -57,6 +57,12 @@ You can [preview sample files](https://stqnbapxao-source.github.io/structmint-b2
 ```
 
 Save the returned run ID. Use `get-actor-run` with that ID in `runId`. When the run is `SUCCEEDED`, open `output.archive` if present, or download `ARCHIVE.zip` from the run's key-value store in [Apify Console](https://console.apify.com/actors/runs). Keep signed download URLs private. If the launch response times out before returning an ID, check the Actor's recent runs by time and input before submitting the same request.
+
+#### Compare two editions of a public PDF
+
+Use the [PDF edition form](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-edition-compare) to prepare the earlier and later URLs. Select the row key columns if codes repeat across sections. Enable literal cell values only for public, non-sensitive reports.
+
+After the user confirms both URLs and the **$0.02 cap**, use **Copy MCP arguments** to send the prepared comparison once with `call-actor`. It uses 512 MB and a fresh Watch namespace. Save the run ID and check that run with `get-actor-run`. After success, pass its default Dataset ID as `datasetId` to `get-dataset-items` with `limit: 2` and `fields: "sourceUrl,reportDiff"`. Check the later edition for `hasPreviousBaseline: true` and `diffGated: false`. Review any note that says the comparison was skipped. Use the [CSV tool](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-cell-export) for a full Dataset JSON export.
 
 ### StructMint gateway or pinned stdio
 
