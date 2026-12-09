@@ -1386,7 +1386,7 @@
         </div>
         <form id="audio-cost-form" aria-describedby="audio-cost-notes" hidden>
           <div class="estimate-fields">
-            <label>File durations (m:ss)
+            <label>File durations (m:ss, h:mm:ss or seconds)
               <textarea name="durations" rows="3" spellcheck="false" required>60:00</textarea>
             </label>
             <label>Transcription mode
@@ -1422,6 +1422,14 @@
           <p><label><input type="checkbox" name="includeRag"> Include RAG chunks</label></p>
           <details class="sample-json" id="audio-run-config">
             <summary>Prepare Actor input for this batch</summary>
+            <details class="sample-json">
+              <summary>Use a saved RSS Normalizer export</summary>
+              <label for="audio-rss-export">Paste the completed RSS Normalizer Dataset JSON (All fields)</label>
+              <textarea id="audio-rss-export" rows="3" spellcheck="false"></textarea>
+              <p class="estimate-notes">Loads the episode URLs and durations from the export. Review both lists before starting. Your JSON stays in this browser.</p>
+              <button class="btn" id="audio-rss-export-load" type="button">Load episodes into the estimate</button>
+              <p id="audio-rss-export-status" role="status"></p>
+            </details>
             <label for="audio-run-source">Audio source</label>
             <select id="audio-run-source" name="audioSource">
               <option value="files">Audio/video files or episode links</option>
@@ -1469,7 +1477,7 @@
           </details>
         </form>
         <noscript><p class="estimate-notes">The table shows one 60-minute file using built-in Whisper at 2 GB on Free, with RAG off.</p></noscript>
-        <p class="estimate-error" id="audio-cost-error" role="status" hidden>Enter at least one positive duration in m:ss format, with seconds from 00 to 59.</p>
+        <p class="estimate-error" id="audio-cost-error" role="status" hidden>Enter at least one positive duration in m:ss, h:mm:ss, or whole seconds.</p>
         <p class="estimate-total">Estimated Apify Actor charge <output id="audio-cost-total" aria-live="polite">$0.33010</output></p>
         <table class="estimate-table" aria-label="Estimated Audio Actor charges in USD">
           <thead><tr><th scope="col">Event</th><th scope="col">Units</th><th scope="col">Rate</th><th scope="col">Cost</th></tr></thead>
@@ -1510,17 +1518,30 @@
         const audioRunConfig = document.querySelector('#audio-run-config');
         const audioVerifiedExample = document.querySelector('#audio-verified-example');
         const audioClipLoad = document.querySelector('#audio-clip-load');
+        const audioRssExport = document.querySelector('#audio-rss-export');
+        const audioRssExportStatus = document.querySelector('#audio-rss-export-status');
+        const audioRssExportLoad = document.querySelector('#audio-rss-export-load');
 
         /**
-         * Parses a single m:ss duration, rounding up any started minute.
-         * @param {string} duration A positive audio duration in m:ss format.
+         * Parses the duration formats used by podcast feeds and the estimate form.
+         * @param {string|number} duration Duration in seconds, m:ss or h:mm:ss.
+         * @returns {number} Positive seconds, or NaN for malformed or zero-length values.
+         */
+        function readAudioDurationSeconds(duration) {
+          if (typeof duration !== 'string' && typeof duration !== 'number') return Number.NaN;
+          const text = String(duration).trim();
+          if (!/^(?:\d{1,8}|\d{1,5}:[0-5]\d|\d{1,5}:[0-5]\d:[0-5]\d)$/.test(text)) return Number.NaN;
+          const seconds = text.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+          return seconds > 0 ? seconds : Number.NaN;
+        }
+
+        /**
+         * Rounds up a positive audio duration to the started minute charged by Apify.
+         * @param {string} duration Duration in seconds, m:ss or h:mm:ss.
          * @returns {number} Started audio minutes, or NaN for invalid input.
          */
         function readStartedAudioMinutes(duration) {
-          const match = /^(\d{1,5}):([0-5]\d)$/.exec(duration);
-          if (!match) return Number.NaN;
-          const seconds = Number(match[1]) * 60 + Number(match[2]);
-          return seconds > 0 ? Math.ceil(seconds / 60) : Number.NaN;
+          return Math.ceil(readAudioDurationSeconds(duration) / 60);
         }
 
         /**
@@ -1552,7 +1573,7 @@
           const durationLimit = freeSmall ? Math.min(requestedLimit, 10) : requestedLimit;
           let error = '';
           if (!minuteCounts.length || !minuteCounts.every(Number.isSafeInteger)) {
-            error = 'Enter at least one positive duration in m:ss format, with seconds from 00 to 59.';
+            error = 'Enter at least one positive duration in m:ss, h:mm:ss, or whole seconds.';
           } else if (feedMode && minuteCounts.length > 50) {
             error = 'Enter up to 50 episode durations for a single feed.';
           } else if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 180) {
@@ -1623,6 +1644,44 @@
           });
           if (new Set(urls).size !== urls.length) throw new Error('Enter each source URL once.');
           return urls;
+        }
+
+        /**
+         * Transfers distinct episodes with a duration from a saved RSS Normalizer Dataset.
+         * @returns {void}
+         */
+        function loadAudioRssExport() {
+          renderAudioCost();
+          try {
+            const rows = JSON.parse(audioRssExport.value);
+            if (!Array.isArray(rows)) throw new Error('Paste the RSS Normalizer Dataset JSON array.');
+            const episodes = new Map();
+            let needsReview = 0;
+            for (const row of rows) {
+              const enclosure = row?.enclosureAudioUrl;
+              if (typeof enclosure !== 'string' || !enclosure.trim()) continue;
+              const seconds = readAudioDurationSeconds(row.durationRaw);
+              try {
+                const [url] = readAudioSourceUrls(enclosure, false, 1);
+                if (!Number.isFinite(seconds)) throw new Error('Missing episode duration');
+                if (!episodes.has(url)) episodes.set(url, String(seconds));
+              } catch {
+                needsReview++;
+              }
+            }
+            if (!episodes.size) throw new Error('No episodes with a usable enclosure URL and duration were found.');
+            const { audioSource, durations, mediaUrls } = audioCostForm.elements;
+            audioSource.value = 'files';
+            durations.value = [...episodes.values()].join('\n');
+            mediaUrls.value = [...episodes.keys()].join('\n');
+            const review = needsReview ? ` ${needsReview} ${needsReview === 1 ? 'entry needs' : 'entries need'} a valid URL or duration before adding them to the estimate.` : '';
+            audioRssExportStatus.textContent = `Loaded ${episodes.size} ${episodes.size === 1 ? 'episode' : 'episodes'}.${review}`;
+            audioCostForm.requestSubmit();
+          } catch (error) {
+            audioRssExportStatus.textContent = error instanceof SyntaxError
+              ? 'Paste valid JSON from the RSS Normalizer Dataset.'
+              : error instanceof Error ? error.message : 'Could not load episodes from the export.';
+          }
         }
 
         /**
@@ -1750,6 +1809,7 @@
 
         audioVerifiedExample.addEventListener('click', () => loadAudioExample(verifiedAudioExample));
         audioClipLoad.addEventListener('click', () => loadAudioExample(shortAudioExample));
+        audioRssExportLoad.addEventListener('click', loadAudioRssExport);
         window.addEventListener('hashchange', loadLinkedAudioClip);
         audioCostForm.addEventListener('input', renderAudioCost);
         audioCostForm.addEventListener('submit', prepareAudioRunInput);

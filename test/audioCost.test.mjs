@@ -14,7 +14,7 @@ assert.ok(script, 'The published Audio estimator imports its formatter');
  * @returns {object} Displayed charges and the prepared Audio input if requested.
  * @throws {Error} If the estimator cannot render with the supplied controls.
  */
-function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', largestFileMiB = '', urls, provider = 'groq', nextDurations, audioSource = 'files', watchNamespace = '', useVerifiedExample = false, hash = '', exampleAction }) {
+function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', largestFileMiB = '', urls, provider = 'groq', nextDurations, audioSource = 'files', watchNamespace = '', useVerifiedExample = false, hash = '', exampleAction, rssExport }) {
   const rows = ['start', 'minute', 'rag'].map(event => ({ dataset: { event }, cells: [null, {}, {}, {}] }));
   const listeners = {};
   const form = {
@@ -41,6 +41,9 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
   const runUrlsLabel = {};
   const runSourceNotes = {};
   const runConfig = { open: false };
+  const rssSource = { value: rssExport ?? '' };
+  const rssStatus = {};
+  const rssLoad = { addEventListener: (type, handler) => { listeners.rssLoad = handler; } };
   const verifiedExample = { addEventListener: (type, handler) => { listeners.verifiedExample = handler; } };
   const clipLoad = { hidden: true, addEventListener: (type, handler) => { listeners.clipLoad = handler; } };
   const runCopy = { addEventListener: () => {} };
@@ -51,7 +54,8 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     ['#audio-openai-retirement', openAiRetirement],
     ['#audio-make-copy', runCopy], ['#audio-mcp-copy', runCopy], ['#audio-mcp-result', mcpResult],
     ['#audio-run-urls-label', runUrlsLabel], ['#audio-run-source-notes', runSourceNotes],
-    ['#audio-run-config', runConfig], ['#audio-verified-example', verifiedExample], ['#audio-clip-load', clipLoad],
+    ['#audio-rss-export', rssSource], ['#audio-rss-export-status', rssStatus],
+    ['#audio-rss-export-load', rssLoad], ['#audio-run-config', runConfig], ['#audio-verified-example', verifiedExample], ['#audio-clip-load', clipLoad],
   ]);
   const window = { location: { hash }, addEventListener: (type, handler) => { listeners[type] = handler; } };
   runInNewContext(script, {
@@ -62,7 +66,8 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
   });
   assert.equal(form.hidden, false);
   assert.equal(clipLoad.hidden, false);
-  if (useVerifiedExample) listeners.verifiedExample();
+  if (rssExport !== undefined) listeners.rssLoad();
+  else if (useVerifiedExample) listeners.verifiedExample();
   else if (exampleAction === 'clip-button') listeners.clipLoad();
   else if (exampleAction === 'clip-link') {
     window.location.hash = '#audio-clip-example';
@@ -85,6 +90,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     providerHidden: runProvider.hidden,
     openAiRetirementHidden: openAiRetirement.hidden,
     runStatus: runStatus.textContent,
+    rssStatus: rssStatus.textContent,
     runOptions: runOptions.textContent,
     runUrlsLabel: runUrlsLabel.textContent,
     rows: Object.fromEntries(rows.map(row => [row.dataset.event, row.cells.slice(1).map(cell => cell.textContent)])),
@@ -362,4 +368,35 @@ test('uses the quoted episode count as the limit for a single RSS or Atom feed',
   const multiple = estimate({ audioSource: 'feed', durations: '0:12', urls: feed + '\nhttps://example.test/other.xml' });
   assert.equal(multiple.input, null);
   assert.match(multiple.runStatus, /one public podcast feed URL/);
+});
+
+
+test('loads saved RSS episode URLs and their exact quoted durations without fetching the feed', () => {
+  const clip = 'https://example.test/clip.mp3';
+  const episode = 'https://example.test/episode.mp3';
+  const rssExport = JSON.stringify([
+    { enclosureAudioUrl: null, durationRaw: null },
+    { enclosureAudioUrl: clip, durationRaw: '00:00:11' },
+    { enclosureAudioUrl: episode, durationRaw: '3601' },
+    { enclosureAudioUrl: clip, durationRaw: '11' },
+    { enclosureAudioUrl: 'https://example.test/unknown.mp3', durationRaw: null },
+  ]);
+  const result = estimate({ durations: '0:12', rssExport, audioSource: 'feed', maxDurationMinutes: '90', tier: 'bronze' });
+  assert.deepEqual(result.input.mediaUrls, [clip, episode]);
+  assert.equal(result.input.rssFeedUrls, undefined);
+  assert.equal(result.total, '$0.34110');
+  assert.equal(new URL(result.makeUrl).searchParams.get('maxTotalChargeUsd'), '0.35');
+  assert.match(result.rssStatus, /Loaded 2 episodes.*1 entry needs a valid URL or duration/);
+  const limited = estimate({ durations: '0:12', rssExport, maxDurationMinutes: '60' });
+  assert.equal(limited.input, null);
+  assert.match(limited.runStatus, /exceeds the 60-minute limit/);
+  const noAudio = estimate({ durations: '0:12', rssExport: '[{"enclosureAudioUrl":null}]' });
+  assert.equal(noAudio.input, null);
+  assert.match(noAudio.rssStatus, /No episodes with a usable enclosure URL and duration/);
+});
+
+test('prices hour-format and bare-second durations per file', () => {
+  const quote = estimate({ durations: '1:00:00\n1:00:01\n11', maxDurationMinutes: '90' });
+  assert.equal(quote.total, '$0.67110');
+  assert.equal(estimate({ durations: '1:61:00' }).valid, false);
 });
