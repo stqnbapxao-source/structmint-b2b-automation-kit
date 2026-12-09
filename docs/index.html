@@ -965,6 +965,9 @@
             <p>Try with the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/catalog-product-images.csv">sample Shopify CSV</a> and <a href="./sample-outputs/catalog-webp-dataset.json" download>sample dataset JSON</a> to see how they match the sample ZIP.</p>
             <label for="shopify-map-dataset">Bulk Media dataset JSON files</label>
             <input id="shopify-map-dataset" name="bulkDataset" type="file" accept=".json,application/json" multiple required>
+            <label for="shopify-map-minimum">Minimum width and height in pixels (optional)</label>
+            <input id="shopify-map-minimum" name="minimumPixels" type="number" min="1" step="1" placeholder="600" aria-describedby="shopify-map-size-help">
+            <p id="shopify-map-size-help">Reviews the exported images using the dimensions reported by Bulk Media. Files without both dimensions are marked Unknown.</p>
             <div class="cta-row">
               <button type="submit" class="btn">Download product-to-ZIP CSV</button>
             </div>
@@ -974,7 +977,7 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=17';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=18';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script" type="module">

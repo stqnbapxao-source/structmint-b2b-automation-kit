@@ -2,11 +2,15 @@
   {
     "sourceUrl": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png",
     "status": "downloaded",
-    "zipEntryPath": "structmint-hub-screenshot.webp"
+    "zipEntryPath": "structmint-hub-screenshot.webp",
+    "imageWidth": 1200,
+    "imageHeight": 750
   },
   {
     "sourceUrl": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/pdf-structured-tables-watch.png",
     "status": "downloaded",
-    "zipEntryPath": "pdf-structured-tables-watch.webp"
+    "zipEntryPath": "pdf-structured-tables-watch.webp",
+    "imageWidth": 512,
+    "imageHeight": 512
   }
 ]

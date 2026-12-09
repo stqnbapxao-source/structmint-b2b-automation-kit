@@ -555,4 +555,40 @@ test('maps the downloadable Shopify sample dataset and CSV to the sample ZIP pat
   assert.equal(mapped.csv.match(/"00105"/g).length, 3);
   assert.equal(mapped.csv.match(/"structmint-hub-screenshot\.webp"/g).length, 2);
   assert.equal(mapped.csv.match(/"pdf-structured-tables-watch\.webp"/g).length, 1);
+
+  const withSizes = buildShopifyArchiveMap(sample, dataset, 'webp', '', 600);
+  const [header, ...rows] = readCsvRows(withSizes.csv);
+  assert.deepEqual(header.slice(-4), ['Image width (px)', 'Image height (px)', 'Minimum (px)', 'Image size']);
+  assert.deepEqual(withSizes.sizeReview, { below: 1, unknown: 0 });
+  assert.deepEqual(rows.map(row => row.slice(-4)), [
+    ['1200', '750', '600', 'Meets minimum'],
+    ['512', '512', '600', 'Below minimum'],
+    ['1200', '750', '600', 'Meets minimum'],
+  ]);
+  assert.equal(mapped.sizeReview, undefined);
+});
+
+test('checks both recorded dimensions of the matched file, including deduplicated references', () => {
+  const first = 'https://example.test/first.png';
+  const duplicate = 'https://example.test/duplicate.png';
+  const equal = 'https://example.test/equal.png';
+  const unknown = 'https://example.test/old.png';
+  const missing = 'https://example.test/missing.png';
+  const csv = `Handle,Image Src\nproduct,${first}\nproduct,${duplicate}\nproduct,${equal}\nproduct,${unknown}\nproduct,${missing}`;
+  const rows = [
+    { sourceUrl: first, status: 'downloaded', zipEntryPath: 'first.webp', imageWidth: 800, imageHeight: 480 },
+    { sourceUrl: duplicate, status: 'deduplicated', duplicateOfUrl: first },
+    { sourceUrl: equal, status: 'downloaded', zipEntryPath: 'equal.webp', imageWidth: 501, imageHeight: 500 },
+    { sourceUrl: unknown, status: 'downloaded', zipEntryPath: 'old.webp', imageWidth: 800 },
+  ];
+  const map = buildShopifyArchiveMap(csv, rows, 'webp', '', 500);
+  assert.deepEqual(map.sizeReview, { below: 2, unknown: 2 });
+  assert.deepEqual(readCsvRows(map.csv).slice(1).map(row => row.slice(-4)), [
+    ['800', '480', '500', 'Below minimum'],
+    ['800', '480', '500', 'Below minimum'],
+    ['501', '500', '500', 'Meets minimum'],
+    ['800', '', '500', 'Unknown'],
+    ['', '', '500', 'Unknown'],
+  ]);
+  assert.throws(() => buildShopifyArchiveMap(csv, rows, 'webp', '', 0), /positive whole number/);
 });

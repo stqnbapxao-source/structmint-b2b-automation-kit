@@ -71,7 +71,7 @@ function matchesArchiveMode(file, archiveMode) {
  * Index one legacy dataset or multiple named exports, resolving duplicates within each ZIP.
  * @param {unknown} source A dataset array, or an object containing named archive exports.
  * @param {'webp'|'original'|null} archiveMode Expected archive mode, or null to match any archived file.
- * @returns {{entries: Map<string, {status: string, zipEntry: string, archive: string}>, lastResponse: Map<string, {time: number, missing: boolean}>, named: boolean}} ZIP entries and most recent known source responses.
+ * @returns {{entries: Map<string, {status: string, zipEntry: string, archive: string, imageWidth: unknown, imageHeight: unknown}>, lastResponse: Map<string, {time: number, missing: boolean}>, named: boolean}} ZIP entries and most recent known source responses.
  * @throws {Error} If any included export is malformed.
  */
 function indexArchiveExports(source, archiveMode = null) {
@@ -97,6 +97,8 @@ function indexArchiveExports(source, archiveMode = null) {
           status,
           zipEntry,
           archive: named && zipEntry ? `${index + 1}. ${archive.name}` : '',
+          imageWidth: zipEntry ? file.imageWidth : null,
+          imageHeight: zipEntry ? file.imageHeight : null,
         });
       }
     }
@@ -201,15 +203,26 @@ function quoteArchiveMapCell(value) {
 }
 
 /**
+ * Check that an exported image dimension or minimum represents a positive pixel count.
+ * @param {unknown} value Value from an Actor export or the local form.
+ * @returns {boolean} Whether the value can be compared as pixels.
+ */
+function isPixelCount(value) {
+  return Number.isSafeInteger(value) && value > 0;
+}
+
+/**
  * Join Shopify image references to paths reported by one or more Bulk Media runs.
  * @param {string} csv Shopify product export used to prepare the run.
  * @param {unknown} dataset One Bulk Media dataset or {archives: [{name, rows}]}.
  * @param {'webp'|'original'|null} [archiveMode=null] Desired archived bytes, or null to map all prior archives.
  * @param {string} [imageColumn] Optional supplier CSV column used to prepare the run.
- * @returns {{csv: string, matched: number, unmatched: number}} Downloadable CSV and reference counts.
- * @throws {Error} If the Shopify headers or dataset shape are unexpected.
+ * @param {number|null} [minimumPixels=null] Minimum allowed width and height, when reviewing size.
+ * @returns {{csv: string, matched: number, unmatched: number, sizeReview?: {below: number, unknown: number}}} Downloadable CSV and reference counts.
+ * @throws {Error} If the Shopify headers, dataset shape, or minimum dimensions are invalid.
  */
-export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageColumn = '') {
+export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageColumn = '', minimumPixels = null) {
+  if (minimumPixels !== null && !isPixelCount(minimumPixels)) throw new Error('Enter a positive whole number of pixels.');
   const { headers, rows, columns } = readShopifyRows(csv, imageColumn);
   const { entries, named } = indexArchiveExports(dataset, archiveMode);
   const handle = headers.findIndex(key => key === 'url handle' || key === 'handle');
@@ -223,6 +236,8 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageCo
   const output = [['Handle', 'SKU', 'Image column', 'Source URL', 'ZIP entry', 'Status']];
   if (named) output[0].push('Dataset export');
   output[0].push(...imageMetadata.map(field => field.label));
+  const sizeReview = minimumPixels === null ? null : { below: 0, unknown: 0 };
+  if (sizeReview) output[0].push('Image width (px)', 'Image height (px)', 'Minimum (px)', 'Image size');
   let matched = 0;
   let unmatched = 0;
   for (const row of rows) {
@@ -237,11 +252,24 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageCo
       if (named) reference.push(record?.archive ?? '');
       const isProductImage = PRODUCT_IMAGE_HEADERS.has(headers[column]);
       for (const field of imageMetadata) reference.push(isProductImage ? (row[field.index] ?? '') : '');
+      if (sizeReview) {
+        const width = isPixelCount(record?.imageWidth) ? record.imageWidth : null;
+        const height = isPixelCount(record?.imageHeight) ? record.imageHeight : null;
+        const known = width !== null && height !== null;
+        const below = known && (width < minimumPixels || height < minimumPixels);
+        sizeReview.below += Number(below);
+        sizeReview.unknown += Number(!known);
+        reference.push(String(width ?? ''), String(height ?? ''), String(minimumPixels),
+          known ? (below ? 'Below minimum' : 'Meets minimum') : 'Unknown');
+      }
       output.push(reference);
     }
   }
   if (matched + unmatched === 0) throw new Error('No image references found in the selected CSV columns.');
-  return { csv: output.map(row => row.map(quoteArchiveMapCell).join(',')).join('\r\n') + '\r\n', matched, unmatched };
+  return {
+    csv: output.map(row => row.map(quoteArchiveMapCell).join(',')).join('\r\n') + '\r\n', matched, unmatched,
+    ...(sizeReview ? { sizeReview } : {}),
+  };
 }
 
 /**
@@ -466,16 +494,21 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
     const request = ++mappingGeneration;
     try {
       const datasetFiles = mappingForm.elements.bulkDataset.files;
+      const minimumField = mappingForm.elements.minimumPixels;
+      const minimum = minimumField.value ? minimumField.valueAsNumber : null;
       const [csv, datasets] = await Promise.all([readSource(), readArchiveExports(datasetFiles)]);
       if (generation !== started || mappingGeneration !== request) return;
-      const mapped = buildShopifyArchiveMap(csv, datasets, form.elements.archiveMode.value, imageColumn.value);
+      const mapped = buildShopifyArchiveMap(csv, datasets, form.elements.archiveMode.value, imageColumn.value, minimum);
       const fileUrl = URL.createObjectURL(new Blob([mapped.csv], { type: 'text/csv;charset=utf-8' }));
       const link = page.createElement('a');
       link.href = fileUrl;
       link.download = 'shopify-image-zip-map.csv';
       link.click();
       setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
-      mappingStatus.textContent = `${mapped.matched} references linked to ZIP entries. ${mapped.unmatched} have no ZIP entry in the selected exports.`;
+      const sizes = mapped.sizeReview
+        ? ` ${mapped.sizeReview.below} references below ${minimum} px. ${mapped.sizeReview.unknown} have no complete dimensions.`
+        : '';
+      mappingStatus.textContent = `${mapped.matched} references linked to ZIP entries. ${mapped.unmatched} have no ZIP entry in the selected exports.${sizes}`;
     } catch (error) {
       if (generation === started && mappingGeneration === request) {
         mappingStatus.textContent = error instanceof Error ? error.message : 'Could not read the dataset JSON.';
