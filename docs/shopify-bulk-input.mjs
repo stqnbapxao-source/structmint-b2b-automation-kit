@@ -277,18 +277,19 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageCo
  * @param {number} files Planned successful file downloads.
  * @param {boolean} webp Whether each selected file is expected to be converted to WebP.
  * @param {number} capUsd Chosen event cap in USD.
- * @returns {{warning: string, smallerBatch: number}} Warning and suggested file count at Free rates, 1 GB and one storage block.
+ * @returns {{minimumUsd: string, warning: string, smallerBatch: number}} Estimated charge, warning and suggested file count.
  */
 function estimateShopifyBudget(files, webp, capUsd) {
   const { start, download, optimize, store } = bulkMediaPrices.free;
   const perFile = download + (webp ? optimize : 0);
   const capUnits = Math.round(capUsd * 1_000_000);
   const minimum = start + files * perFile + store;
-  if (capUnits >= minimum) return { warning: '', smallerBatch: 0 };
+  const minimumUsd = (minimum / 1_000_000).toFixed(5);
+  if (capUnits >= minimum) return { minimumUsd, warning: '', smallerBatch: 0 };
   const workload = webp ? 'downloading and converting' : 'downloading';
   const smallerBatch = Math.max(0, Math.floor((capUnits - start - store) / perFile));
-  const warning = `At Free rates and 1 GB, ${workload} all ${files.toLocaleString('en-US')} selected files would cost at least $${(minimum / 1_000_000).toFixed(5)} with one storage block. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. The smaller batch assumes up to 10 MiB of billed storage. For more, estimate storage and reduce the batch further.`;
-  return { warning, smallerBatch };
+  const warning = `At Free rates and 1 GB, ${workload} all ${files.toLocaleString('en-US')} selected files would cost at least $${minimumUsd} with one storage block. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. The smaller batch assumes up to 10 MiB of billed storage. For more, estimate storage and reduce the batch further.`;
+  return { minimumUsd, warning, smallerBatch };
 }
 
 /**
@@ -303,6 +304,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
   const output = page.querySelector('#shopify-csv-json');
   const mcpOutput = page.querySelector('#shopify-csv-mcp-json');
   const status = page.querySelector('#shopify-csv-status');
+  const budgetEstimate = page.querySelector('#shopify-csv-budget-estimate');
   const budgetWarning = page.querySelector('#shopify-csv-budget-warning');
   const smallerBatchButton = page.querySelector('#shopify-csv-smaller-batch');
   const copy = page.querySelector('#shopify-csv-copy');
@@ -366,6 +368,8 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
     output.value = '';
     mcpOutput.value = '';
     result.hidden = true;
+    budgetEstimate.hidden = true;
+    budgetEstimate.textContent = '';
     budgetWarning.hidden = true;
     budgetWarning.textContent = '';
     smallerBatchButton.hidden = true;
@@ -437,6 +441,9 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
       status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred}${missing}${otherFormat} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.${sampleCap}`;
       const budget = estimateShopifyBudget(count, prepared.input.optimizeImages, prepared.input.maxTotalChargeUsd);
       smallerBatch = budget.smallerBatch;
+      budgetEstimate.hidden = Boolean(budget.warning);
+      budgetEstimate.textContent = budget.warning ? '' :
+        'Estimated Actor charge: $' + budget.minimumUsd + ' if all selected files complete at Free rates with 1 GB RAM and one 10 MiB storage block. Use the cost calculator for larger ZIPs.';
       budgetWarning.textContent = budget.warning;
       budgetWarning.hidden = !budget.warning;
       smallerBatchButton.hidden = !smallerBatch;

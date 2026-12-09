@@ -75,6 +75,9 @@ test('the sample cannot be interrupted by a competing submit and keeps its own f
   const output = nodes.get('#shopify-csv-json');
   assert.deepEqual(JSON.parse(output.value), prepareShopifyBulkInput(csv, 2, null, 'webp', 0.01).input);
   assert.match(status.textContent, /\$0\.01 Actor cap/);
+  const estimate = nodes.get('#shopify-csv-budget-estimate');
+  assert.equal(estimate.hidden, false);
+  assert.match(estimate.textContent, /Estimated Actor charge: \$0\.00915/);
   assert.equal(sample.disabled, false);
   assert.equal(submit.disabled, false);
   assert.equal(elements.eventCapUsd.value, '0.40');
@@ -178,10 +181,12 @@ test('warns about the selected ZIP workload without raising the cap or slicing t
   elements.batchSize.value = '';
   elements.eventCapUsd.value = '0.25';
   elements.archiveMode.value = 'webp';
+  const estimate = nodes.get('#shopify-csv-budget-estimate');
   const warning = nodes.get('#shopify-csv-budget-warning');
   const output = nodes.get('#shopify-csv-json');
   await dispatch('#shopify-csv-form', 'submit');
   assert.equal(warning.hidden, false);
+  assert.equal(estimate.hidden, true);
   assert.match(warning.textContent, /converting all 100 selected files would cost at least \$0\.33255/);
   assert.match(warning.textContent, /Your \$0\.25 cap/);
   assert.equal(JSON.parse(output.value).maxTotalChargeUsd, 0.25);
@@ -193,12 +198,16 @@ test('warns about the selected ZIP workload without raising the cap or slicing t
   assert.equal(warning.textContent, '');
   await dispatch('#shopify-csv-form', 'submit');
   assert.equal(warning.hidden, true);
+  assert.equal(estimate.hidden, false);
+  assert.match(estimate.textContent, /\$0\.18255 if all selected files complete at Free rates with 1 GB RAM and one 10 MiB storage block/);
   assert.equal(JSON.parse(output.value).optimizeImages, false);
 
   elements.eventCapUsd.value = '0.18';
   await dispatch('#shopify-csv-form', 'submit');
   assert.equal(warning.hidden, false);
   assert.match(warning.textContent, /downloading all 100 selected files would cost at least \$0\.18255/);
+  assert.equal(estimate.hidden, true);
+  assert.equal(estimate.textContent, '');
 });
 
 test('prepares an explicitly selected smaller ZIP without raising its cap or reprocessing prior files', async () => {
