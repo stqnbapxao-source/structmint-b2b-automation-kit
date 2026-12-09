@@ -18,6 +18,18 @@ test('opens the three supplier catalog tools from the Shopify landing page', () 
   assert.ok(html.indexOf(catalogNav) < html.indexOf('HF MCP Playground'));
 });
 
+test('visitors can reach the downloadable results before the sign-in instructions', () => {
+  const start = html.indexOf('<section id="apify-samples"');
+  const opening = html.slice(start, html.indexOf('<div class="cta-row">', start));
+  const preview = opening.indexOf('href="#sample-outputs"');
+  const signIn = opening.indexOf('Sign in to Apify');
+  assert.ok(preview >= 0 && signIn > preview);
+  assert.match(html, /<h3 id="sample-outputs">Download sample results<\/h3>/);
+  assert.match(html, /href="\.\/sample-outputs\/catalog-sku-merged\.xlsx" download/);
+  assert.match(html, /href="\.\/sample-outputs\/bulk-store-one-webp\.zip" download/);
+  assert.match(html, /href="\.\/sample-outputs\/whisper-sample\.vtt" download/);
+});
+
 test('the public sample landing offers a capped WebP run via MCP', () => {
   const landing = html.match(/id="apify-samples"[^>]*>([\s\S]*?)<details class="sample-json">/)?.[1];
   const link = landing?.match(/href="([^"]+)">Try one WebP via MCP \(\$0\.01 cap\)<\/a>/)?.[1];
