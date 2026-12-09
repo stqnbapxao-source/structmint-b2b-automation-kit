@@ -431,6 +431,8 @@ Set a run charge limit after checking the episode duration with the [audio cost 
 
 If you plan to keep watching that feed after the trial, enter a unique **Watch namespace** before preparing the first input. Then copy the same value to `watchNamespace` in n8n or Make and use the same Apify account. This preserves the history of successfully transcribed episodes. Review the first run's receipt before starting another run.
 
+For built-in Whisper, open **Use this quote with Apify MCP** after preparing the input. Copy the `call-actor` arguments with the same RAM and charge cap. Keep the returned ID and use `get-actor-run` to check that run. Its Dataset row names the caption files in `kvsArtifacts`. [Connect to Apify MCP](#apify-oauth-with-a-run-budget).
+
 For a large WAV or video, enter the largest source download size in the estimate. The Actor defaults to 150 MiB per file and supports up to 500 MiB. If the generated JSON includes `maxFileSizeMb`, use that same value in n8n **Podcast Feed Config**, or copy the JSON into the Make launch body.
 
 In n8n, use a **built-in Whisper Tiny or Base** quote, since the template runs Whisper Base. Match the maximum duration, episode count, RAM and charge limit in **Podcast Feed Config**. Set `memoryMbytes` to `1024`, `2048`, or `4096`. Turn `includeRagChunks` off if the quote has RAG off and you only need SRT, WebVTT or Markdown. Read those files in **Keep Audio Caption Receipt**. Turn RAG on when you want the separate vector-ready output and include the per-episode RAG charge in the quote. Watch skips previously processed episodes in that namespace. To index an episode you already transcribed with RAG off, use the Markdown from that run.

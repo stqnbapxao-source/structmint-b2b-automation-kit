@@ -1341,6 +1341,14 @@
               </div>
               <p class="estimate-notes">Paste this URL and the JSON above into the launcher's HTTP module. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/make/README.md#start-the-run">Set up the Make launcher</a>.</p>
               <button class="btn" type="button" id="audio-make-copy" data-copy-field="makeUrl" data-copy-label="Make URL">Copy Make URL</button>
+              <details id="audio-mcp-result" hidden>
+                <summary>Use this quote with Apify MCP</summary>
+                <p class="estimate-notes">Connect to <code>https://mcp.apify.com?tools=fetch-actor-details,call-actor</code>. Check the audio source and cap, then submit the copied arguments once to <code>call-actor</code>.</p>
+                <label for="audio-mcp-input">Apify MCP call-actor arguments</label>
+                <textarea id="audio-mcp-input" name="mcpInput" rows="7" readonly spellcheck="false"></textarea>
+                <button class="btn" type="button" id="audio-mcp-copy" data-copy-field="mcpInput" data-copy-label="Audio MCP arguments">Copy MCP arguments</button>
+                <p class="estimate-notes">Keep the run ID and use <code>get-actor-run</code> to check it. In the completed run, read <code>kvsArtifacts</code> in Output for the SRT and VTT keys, then download those files from Storage. If the launch response is missing, check Apify Runs before starting again.</p>
+              </details>
             </div>
           </details>
         </form>
@@ -1379,6 +1387,8 @@
         const audioRunOptions = document.querySelector('#audio-run-options');
         const audioRunCopy = document.querySelector('#audio-run-copy');
         const audioMakeCopy = document.querySelector('#audio-make-copy');
+        const audioMcpResult = document.querySelector('#audio-mcp-result');
+        const audioMcpCopy = document.querySelector('#audio-mcp-copy');
         const audioRunUrlsLabel = document.querySelector('#audio-run-urls-label');
         const audioRunSourceNotes = document.querySelector('#audio-run-source-notes');
         const audioRunConfig = document.querySelector('#audio-run-config');
@@ -1402,7 +1412,7 @@
          * @returns {{valid: boolean, fileCount: number, durationLimit: number, fileSizeLimit: number, total: number}} Rendered estimate data.
          */
         function renderAudioCost() {
-          const { durations, engine, maxDurationMinutes, largestFileMiB, tier, memoryGb, includeRag, runInput, makeUrl, audioSource, provider } = audioCostForm.elements;
+          const { durations, engine, maxDurationMinutes, largestFileMiB, tier, memoryGb, includeRag, runInput, makeUrl, mcpInput, audioSource, provider } = audioCostForm.elements;
           const feedMode = audioSource.value === 'feed';
           audioRunUrlsLabel.textContent = feedMode
             ? 'Public RSS or Atom feed URL or Apple Podcasts show link'
@@ -1416,6 +1426,8 @@
           audioRunStatus.textContent = '';
           runInput.value = '';
           makeUrl.value = '';
+          mcpInput.value = '';
+          audioMcpResult.hidden = true;
           const minuteCounts = durations.value.split('\n').map(line => line.trim()).filter(Boolean).map(readStartedAudioMinutes);
           const requestedLimit = Number(maxDurationMinutes.value);
           const fileSize = largestFileMiB.value.trim() ? Number(largestFileMiB.value) : null;
@@ -1509,7 +1521,7 @@
             audioRunStatus.textContent = audioCostError.textContent;
             return;
           }
-          const { mediaUrls, audioSource, engine, provider, memoryGb, includeRag, watchNamespace, runInput, makeUrl } = audioCostForm.elements;
+          const { mediaUrls, audioSource, engine, provider, memoryGb, includeRag, watchNamespace, runInput, makeUrl, mcpInput } = audioCostForm.elements;
           try {
             const feedMode = audioSource.value === 'feed';
             const urls = readAudioSourceUrls(mediaUrls.value, feedMode, estimate.fileCount);
@@ -1523,7 +1535,7 @@
               throw new Error('Use up to 64 letters, digits, periods, underscores, or internal hyphens for the watch namespace.');
             }
             const byok = engine.value === 'byok';
-            runInput.value = JSON.stringify({
+            const input = {
               ...source,
               modelSize: engine.value === 'hq' ? 'small' : 'base',
               byokProvider: byok ? provider.value : 'none',
@@ -1535,12 +1547,23 @@
               saveFilesToKvs: true,
               includeRagChunks: includeRag.checked,
               ...(namespace ? { watchMode: true, onlyNew: true, watchNamespace: namespace } : { watchMode: false }),
-            }, null, 2);
+            };
+            runInput.value = JSON.stringify(input, null, 2);
             const capUsd = (Math.ceil(estimate.total / 10000) / 100).toFixed(2);
+            const memory = Number(memoryGb.value) * 1024;
             const makeRequest = new URL('https://api.apify.com/v2/actors/structmint~audio-podcast-transcriber/runs');
-            makeRequest.searchParams.set('memory', String(Number(memoryGb.value) * 1024));
+            makeRequest.searchParams.set('memory', String(memory));
             makeRequest.searchParams.set('maxTotalChargeUsd', capUsd);
             makeUrl.value = makeRequest.href;
+            if (!byok) {
+              mcpInput.value = JSON.stringify({
+                actor: 'structmint/audio-podcast-transcriber',
+                input,
+                waitSecs: 0,
+                callOptions: { memory, maxTotalChargeUsd: Number(capUsd) },
+              }, null, 2);
+              audioMcpResult.hidden = false;
+            }
             const byokHint = byok ? ' Enter your provider key in Apify and check the provider’s separate price.' : '';
             const fileSizeHint = estimate.fileSizeLimit > 150
               ? ` The JSON sets a ${estimate.fileSizeLimit} MiB download limit per file.` : '';
@@ -1616,6 +1639,7 @@
         audioCostForm.addEventListener('submit', prepareAudioRunInput);
         audioRunCopy.addEventListener('click', copyAudioRunValue);
         audioMakeCopy.addEventListener('click', copyAudioRunValue);
+        audioMcpCopy.addEventListener('click', copyAudioRunValue);
         audioCostForm.hidden = false;
         audioClipLoad.hidden = false;
         renderAudioCost();
@@ -1685,7 +1709,7 @@
             <h3>Audio &amp; Podcast RSS Transcriber (Whisper + BYOK)</h3>
             <p>Transcribe MP3/MP4/WAV/OGG audio and monitor Podcast RSS feeds incrementally into text, free SRT/VTT/Markdown files, and optional token-bounded RAG chunks.</p>
             <p>At 2 GB, a 60-minute episode with built-in Whisper base and a RAG pack is about $0.34010 on Free or $0.33910 on Bronze. Budget separately for each additional episode.</p>
-            <div class="metric"><strong>Verified 59.1-min LibriVox run:</strong> 8,678 words, 691 segments, 755 MB peak RAM via 5-min WAV streaming. <strong>Audio sample estimate:</strong> $0.00560 on Free or Bronze at 2 GB with built-in Whisper. The clip uses no provider key. Each transcribed file rounds up to a full minute. For your own files, budget for Actor start, transcription, any optional RAG pack, and provider fees if you bring a key. <a href="https://apify.com/structmint/audio-podcast-transcriber/pricing">Audio pricing</a>.</div>
+            <div class="metric"><strong>Verified 59.1-minute LibriVox run:</strong> 8,678 words, 691 segments and 46 RAG chunks in 9 minutes 5 seconds at 4 GB on build 1.0.8. Peak memory was 671 MiB. <a href="https://console.apify.com/view/runs/ZfusjCHaTrf9o9fcR">View the benchmark run</a>. <strong>Audio sample estimate:</strong> $0.00560 on Free or Bronze at 2 GB with built-in Whisper. The clip uses no provider key. Each transcribed file rounds up to a full minute. For your own files, budget for Actor start, transcription, any optional RAG pack, and provider fees if you bring a key. <a href="https://apify.com/structmint/audio-podcast-transcriber/pricing">Audio pricing</a>.</div>
           </div>
           <div class="card-links">
             <a href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Try the audio sample &rarr;</a>

@@ -25,7 +25,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
       maxDurationMinutes: { value: maxDurationMinutes },
       largestFileMiB: { value: largestFileMiB },
       mediaUrls: { value: urls ?? '' }, audioSource: { value: audioSource }, provider: { value: provider }, runInput: { value: '' },
-      watchNamespace: { value: watchNamespace }, makeUrl: { value: '' },
+      watchNamespace: { value: watchNamespace }, makeUrl: { value: '' }, mcpInput: { value: '' },
     },
     addEventListener: (type, handler) => { listeners[type] = handler; },
     requestSubmit() { listeners.submit({ preventDefault() {} }); },
@@ -34,6 +34,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
   const error = {};
   const runStatus = {};
   const runResult = {};
+  const mcpResult = {};
   const runOptions = {};
   const runProvider = {};
   const openAiRetirement = {};
@@ -48,7 +49,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     ['#audio-run-status', runStatus], ['#audio-run-result', runResult], ['#audio-run-options', runOptions],
     ['#audio-run-provider', runProvider], ['#audio-run-copy', runCopy],
     ['#audio-openai-retirement', openAiRetirement],
-    ['#audio-make-copy', runCopy],
+    ['#audio-make-copy', runCopy], ['#audio-mcp-copy', runCopy], ['#audio-mcp-result', mcpResult],
     ['#audio-run-urls-label', runUrlsLabel], ['#audio-run-source-notes', runSourceNotes],
     ['#audio-run-config', runConfig], ['#audio-verified-example', verifiedExample], ['#audio-clip-load', clipLoad],
   ]);
@@ -77,6 +78,8 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     error: error.textContent,
     input: form.elements.runInput.value ? JSON.parse(form.elements.runInput.value) : null,
     makeUrl: form.elements.makeUrl.value,
+    mcpInput: form.elements.mcpInput.value ? JSON.parse(form.elements.mcpInput.value) : null,
+    mcpHidden: mcpResult.hidden,
     runHidden: runResult.hidden,
     runConfigOpen: runConfig.open,
     providerHidden: runProvider.hidden,
@@ -120,6 +123,14 @@ test('loads the verified 59-minute run at the selected pricing tier', () => {
   const free = estimate({ durations: '60:00', useVerifiedExample: true });
   assert.equal(free.total, '$0.34020');
   assert.equal(new URL(free.makeUrl).searchParams.get('maxTotalChargeUsd'), '0.35');
+  assert.equal(free.mcpHidden, false);
+  assert.deepEqual(free.mcpInput, {
+    actor: 'structmint/audio-podcast-transcriber',
+    input: free.input,
+    waitSecs: 0,
+    callOptions: { memory: 4096, maxTotalChargeUsd: 0.35 },
+  });
+  assert.deepEqual(result.mcpInput.callOptions, { memory: 4096, maxTotalChargeUsd: 0.31 });
 });
 
 test('loads the caption clip from a direct link, an in-page link, or the sample button', () => {
@@ -144,6 +155,8 @@ test('loads the caption clip from a direct link, an in-page link, or the sample 
     const launcher = new URL(result.makeUrl);
     assert.equal(launcher.searchParams.get('memory'), '2048');
     assert.equal(launcher.searchParams.get('maxTotalChargeUsd'), '0.01');
+    assert.deepEqual(result.mcpInput.input, result.input);
+    assert.deepEqual(result.mcpInput.callOptions, { memory: 2048, maxTotalChargeUsd: 0.01 });
   }
 });
 
@@ -154,6 +167,8 @@ test('shows the OpenAI retirement note only for OpenAI BYOK without changing the
     assert.equal(result.openAiRetirementHidden, provider !== 'openai');
     assert.equal(result.total, '$0.00260');
     assert.equal(result.input.byokProvider, provider);
+    assert.equal(result.mcpHidden, true);
+    assert.equal(result.mcpInput, null);
   }
   assert.equal(estimate({ ...options, provider: 'openai' }).openAiRetirementHidden, true);
   assert.match(page, /id="audio-openai-retirement"[^>]+hidden>.*February 26, 2027/);
@@ -277,6 +292,8 @@ test('transfers the quoted memory and cap to a credential-free Make launch URL',
     assert.deepEqual([...request.searchParams], [['memory', memory], ['maxTotalChargeUsd', '0.35']]);
     assert.equal(result.input.watchNamespace, 'show-001');
     assert.equal(result.input.includeRagChunks, true);
+    assert.deepEqual(result.mcpInput.input, result.input);
+    assert.deepEqual(result.mcpInput.callOptions, { memory: Number(memory), maxTotalChargeUsd: 0.35 });
   }
   const clip = estimate({ urls, durations: '0:12', engine: 'byok' });
   assert.equal(new URL(clip.makeUrl).searchParams.get('maxTotalChargeUsd'), '0.01');
@@ -291,6 +308,8 @@ test('rejects mismatched or duplicate file URLs and clears prepared input when t
   const changed = estimate({ durations: '0:12', urls, nextDurations: '1:12' });
   assert.equal(changed.input, null);
   assert.equal(changed.makeUrl, '');
+  assert.equal(changed.mcpInput, null);
+  assert.equal(changed.mcpHidden, true);
   assert.equal(changed.runHidden, true);
 });
 
