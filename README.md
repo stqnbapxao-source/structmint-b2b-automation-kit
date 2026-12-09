@@ -401,7 +401,7 @@ Import a `.json` file from [`workflows/n8n/`](./workflows/n8n/) with **Import fr
 
 ### Install the StructMint node on self-hosted n8n
 
-The workflow templates above use built-in n8n nodes and can be imported as-is. If your self-hosted instance allows community nodes, install the compiled [StructMint v0.1.1 release](https://github.com/stqnbapxao-source/n8n-nodes-structmint/releases/tag/v0.1.1) from GitHub. This package was checked with Node.js 24 and n8n 2.49.9.
+The workflow templates above use built-in n8n nodes and can be imported as-is. If your self-hosted instance allows community nodes, install the compiled [StructMint v0.1.2 release](https://github.com/stqnbapxao-source/n8n-nodes-structmint/releases/tag/v0.1.2) from GitHub. This package was checked with Node.js 24 and n8n 2.49.9.
 
 Run these commands as the n8n service user. For Docker, use the shell inside the n8n container and its persistent data directory. Set `N8N_USER_FOLDER` in that shell to the same value used by your n8n service if you configured a custom folder.
 
@@ -409,7 +409,7 @@ Run these commands as the n8n service user. For Docker, use the shell inside the
 n8n_nodes_dir="${N8N_USER_FOLDER:-$HOME}/.n8n/nodes"
 mkdir -p "$n8n_nodes_dir"
 npm install --prefix "$n8n_nodes_dir" --omit=peer \
-  https://github.com/stqnbapxao-source/n8n-nodes-structmint/releases/download/v0.1.1/n8n-nodes-structmint-0.1.1.tgz
+  https://github.com/stqnbapxao-source/n8n-nodes-structmint/releases/download/v0.1.2/n8n-nodes-structmint-0.1.2.tgz
 ```
 
 Restart n8n and select **StructMint** in the node picker. Add a **StructMint (Apify API)** credential and set the maximum charge before starting an Actor. [n8n manual installation](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation)
@@ -422,7 +422,7 @@ Open the node output and keep `runId`. Use `consoleRunUrl` to check the run. Onc
 
 #### Recover the result of an existing run
 
-If the native node returns a `runId`, open its `consoleRunUrl` to check the status and output in Apify. To load the result into n8n, import a matching template, configure its Apify Header Auth credential, and enter `runId` in `existingRunId` before running the manual trigger. The recovery path only reads the existing run.
+With the native StructMint node, select **Read Existing Run**, use the same **StructMint (Apify API)** credential, and paste `runId` into **Existing Run ID**. The node reads the status, result preview and file links for the original run without submitting another Actor run. Open `consoleRunUrl` for the full storage view. The built-in workflows below also support recovery with the original `runId` and an Apify Header Auth credential.
 
 - [Bulk Media](./workflows/n8n/10-bulk-media-downloader-webp-to-r2-s3.json) uses **Manual Recovery Config** to open an existing run. **Keep Bulk ZIP Receipt** returns the archive key, byte count, and `zipRecordUrl` before checking the file manifest. If the Dataset count differs from `OUTPUT`, use the receipt to inspect or download the ZIP from that same run.
 - [Podcast transcription](./workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json) uses **Manual Recovery Config**. Open **Keep Audio Caption Receipt** for the episode’s SRT, VTT and Markdown, including runs with RAG disabled. If a format has a `recordUrl`, use it with the Apify Header Auth credential and **Response Format → File**. If it has `inlineText`, use that text as the file content. The final vector step sends only existing RAG chunks when the Dataset count agrees with `OUTPUT`.
