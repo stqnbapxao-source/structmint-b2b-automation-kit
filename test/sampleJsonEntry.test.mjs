@@ -325,3 +325,21 @@ test('each sample result links to the input that produces it', () => {
   assert.match(html, /id="shopify-csv"[\s\S]*?id="shopify-csv-sample"[^>]*>Try the sample CSV/);
   assert.match(html, /id="audio-clip-example"[\s\S]*?id="audio-clip-load"[^>]*>Load the 12-second clip/);
 });
+
+test('the downloaded audio preview leads to the same capped n8n clip and recovery instructions', () => {
+  const sample = html.match(/<li id="audio-example-output">([\s\S]*?)<\/li>/)?.[1];
+  assert.match(sample, /href="#audio-n8n-trial">Try in n8n/);
+  const trial = html.match(/<div id="audio-n8n-trial">([\s\S]*?)<\/div>/)?.[1];
+  assert.match(trial, /blob\/main\/workflows\/n8n\/11-podcast-rss-whisper-to-rag-markdown\.json/);
+  assert.match(trial, /Import from File/);
+  assert.match(trial, /tryShortClip[\s\S]*?\$0\.01[\s\S]*?Keep Audio Caption Receipt/);
+  assert.match(trial, /enter its ID in <strong>Manual Recovery Config/);
+
+  const workflow = JSON.parse(readFileSync(new URL('../workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json', import.meta.url), 'utf8'));
+  assert.equal(workflow.active, false);
+  const nodeNames = workflow.nodes.map(node => node.name);
+  for (const step of ['Manual Recovery Config', 'Try Sample Feed Manually', 'Keep Audio Caption Receipt', 'Podcast Feed Config']) {
+    assert.ok(nodeNames.includes(step), step);
+    assert.ok(trial.includes(step), step);
+  }
+});

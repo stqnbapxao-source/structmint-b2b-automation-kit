@@ -522,7 +522,7 @@
           <a href="./sample-outputs/catalog-webp-preview.zip" download>Download ZIP</a> or <a href="#shopify-csv">prepare the same ZIP</a> with <strong>Try the sample CSV</strong>.
         </li>
         <li id="audio-example-output"><strong>Audio captions</strong> &middot; Three cues from the 12-second clip.
-          <a href="./sample-outputs/whisper-sample.vtt" download>Download WebVTT</a> or <a href="#audio-clip-example">prepare the same clip</a> with built-in Whisper.
+          <a href="./sample-outputs/whisper-sample.vtt" download>Download WebVTT</a> &middot; <a href="#audio-clip-example">Try in Apify</a> &middot; <a href="#audio-n8n-trial">Try in n8n</a>
         </li>
         <li id="pdf-example-output"><strong>PDF table</strong> &middot; Four rows from page 1 of the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf">sample fee schedule</a>.
           <a href="./sample-outputs/pdf-fee-schedule-table.csv" download>Download table CSV</a> or <a href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">extract this table on Apify</a>.
@@ -1346,6 +1346,12 @@
         <div class="cta-row" id="audio-clip-example">
           <button class="btn" type="button" id="audio-clip-load" hidden>Load the 12-second clip</button>
           <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Open the prefilled clip in Apify</a>
+        </div>
+        <div id="audio-n8n-trial">
+          <h3>Try the 12-second clip in n8n</h3>
+          <p>Open the <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json">n8n workflow JSON</a>, use <strong>Download raw file</strong>, then choose <strong>Import from File</strong> in n8n. Select the same Apify Header Auth credential in all four HTTP nodes.</p>
+          <p>In <strong>Manual Recovery Config</strong>, turn on <code>tryShortClip</code> and leave the run ID and episode URLs blank. Run <strong>Try Sample Feed Manually</strong> once. At 2 GB, the Actor event cap is <strong>$0.01</strong> and estimated events cost <strong>$0.00560</strong> on Free or Bronze. Open <strong>Keep Audio Caption Receipt</strong> for SRT, WebVTT and Markdown.</p>
+          <p>For your own RSS feed, turn off <code>tryShortClip</code> and use the calculator below to set the charge cap in <strong>Podcast Feed Config</strong>. The imported schedule starts inactive. If a run has already started, enter its ID in <strong>Manual Recovery Config</strong> to read its files.</p>
         </div>
         <form id="audio-cost-form" aria-describedby="audio-cost-notes" hidden>
           <div class="estimate-fields">
