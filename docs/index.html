@@ -226,7 +226,7 @@
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
         <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-with-a-run-budget">Try one WebP via MCP ($0.01 cap)</a>
         <a class="btn" href="#bulk-mixed-sample">Download a PNG and PDF in one ZIP</a>
-        <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Transcribe a 12-second audio clip</a>
+        <a class="btn" href="#audio-clip-example">Prepare a 12-second audio clip</a>
         <a class="btn" href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">Extract tables from a text-based PDF</a>
         <a class="btn" href="#pdf-compare-sample">Compare two PDF editions</a>
         <a class="btn" href="https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr">Read a scanned PDF with OCR</a>
@@ -466,7 +466,7 @@
           <a href="./sample-outputs/catalog-webp-preview.zip" download>Download ZIP</a> or <a href="#shopify-csv">prepare the same ZIP</a> with <strong>Try the sample CSV</strong>.
         </li>
         <li id="audio-example-output"><strong>Audio captions</strong> &middot; Three cues from the 12-second clip.
-          <a href="./sample-outputs/whisper-sample.vtt" download>Download WebVTT</a> or <a href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">transcribe the clip on Apify</a> with built-in Whisper.
+          <a href="./sample-outputs/whisper-sample.vtt" download>Download WebVTT</a> or <a href="#audio-clip-example">prepare the same clip</a> with built-in Whisper.
         </li>
         <li id="pdf-example-output"><strong>PDF table</strong> &middot; Four rows from page 1 of the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf">sample fee schedule</a>.
           <a href="./sample-outputs/pdf-fee-schedule-table.csv" download>Download table CSV</a> or <a href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">extract this table on Apify</a>.
@@ -1207,6 +1207,10 @@
       <h2 id="audio-cost-title">Estimate an audio batch</h2>
       <div class="estimate-panel">
         <p class="estimate-notes" id="audio-cost-notes">Use one duration per file in minutes and seconds, such as <code>59:07</code> or <code>0:12</code>. Use the episodes you expect to process in one run for a podcast feed. Round any fractional second up.</p>
+        <div class="cta-row" id="audio-clip-example">
+          <button class="btn" type="button" id="audio-clip-load" hidden>Load the 12-second clip</button>
+          <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Open the prefilled clip in Apify</a>
+        </div>
         <form id="audio-cost-form" aria-describedby="audio-cost-notes" hidden>
           <div class="estimate-fields">
             <label>File durations (m:ss)
@@ -1271,6 +1275,7 @@
               <textarea id="audio-run-json" name="runInput" rows="7" readonly spellcheck="false"></textarea>
               <p class="estimate-notes">Replace the Actor’s entire <strong>JSON</strong> input with the copied configuration.</p>
               <p id="audio-run-options"></p>
+              <p class="estimate-notes">When the run finishes, open <strong>Storage → Key-value store</strong> and download the <code>.srt</code> or <code>.vtt</code> file. The Dataset row’s <code>kvsArtifacts</code> identifies both file keys.</p>
               <button class="btn" type="button" id="audio-run-copy" data-copy-field="runInput" data-copy-label="Audio JSON">Copy JSON</button>
               <div class="estimate-fields">
                 <label for="audio-make-url">Make asynchronous launcher URL
@@ -1296,7 +1301,6 @@
         <p class="estimate-notes">Rates checked December 8, 2026. Each successfully transcribed file rounds up to a full minute. RAG adds one pack per transcribed file when selected. Your BYOK provider charges separately. Match <strong>Max Audio Duration</strong> in Apify to this estimate and check <strong>Maximum cost per run</strong> before starting. <a href="https://apify.com/structmint/audio-podcast-transcriber/pricing">Check current Audio pricing</a>.</p>
         <div class="cta-row">
           <a class="btn primary" href="https://console.apify.com/actors/Dc3moxoOnHkdwRRAI?addFromActorId=Dc3moxoOnHkdwRRAI">Transcribe your own audio</a>
-          <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Try it with a 12-second clip</a>
         </div>
       </div>
       <script id="audio-cost-script" type="module">
@@ -1322,6 +1326,7 @@
         const audioRunSourceNotes = document.querySelector('#audio-run-source-notes');
         const audioRunConfig = document.querySelector('#audio-run-config');
         const audioVerifiedExample = document.querySelector('#audio-verified-example');
+        const audioClipLoad = document.querySelector('#audio-clip-load');
 
         /**
          * Parses a single m:ss duration, rounding up any started minute.
@@ -1511,31 +1516,53 @@
         }
 
         /**
-         * Loads the public LibriVox benchmark and generates its input using the selected pricing tier.
+         * Loads one public audio example and prepares input at the current pricing tier.
+         * @param {{duration: string, limitMinutes: string, memory: string, rag: boolean, url: string}} example Sample input and run options.
          * @returns {void}
          */
-        function loadVerifiedAudioExample() {
+        function loadAudioExample(example) {
           const { durations, engine, maxDurationMinutes, largestFileMiB, memoryGb, includeRag, audioSource, mediaUrls, watchNamespace } = audioCostForm.elements;
-          durations.value = '59:07';
+          durations.value = example.duration;
           engine.value = 'local';
-          maxDurationMinutes.value = '70';
+          maxDurationMinutes.value = example.limitMinutes;
           largestFileMiB.value = '';
-          memoryGb.value = '4';
-          includeRag.checked = true;
+          memoryGb.value = example.memory;
+          includeRag.checked = example.rag;
           audioSource.value = 'files';
-          mediaUrls.value = 'https://archive.org/download/iliad_of_homer_1011_librivox/theiliadofhomer_02_homer.mp3';
+          mediaUrls.value = example.url;
           watchNamespace.value = '';
           audioRunConfig.open = true;
           audioCostForm.requestSubmit();
         }
 
-        audioVerifiedExample.addEventListener('click', loadVerifiedAudioExample);
+        const shortAudioExample = {
+          duration: '0:12', limitMinutes: '1', memory: '2', rag: false,
+          url: 'https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-clip.mp3',
+        };
+        const verifiedAudioExample = {
+          duration: '59:07', limitMinutes: '70', memory: '4', rag: true,
+          url: 'https://archive.org/download/iliad_of_homer_1011_librivox/theiliadofhomer_02_homer.mp3',
+        };
+
+        /**
+         * Loads the short clip for links from elsewhere on the page or from the README.
+         * @returns {void}
+         */
+        function loadLinkedAudioClip() {
+          if (window.location.hash === '#audio-clip-example') loadAudioExample(shortAudioExample);
+        }
+
+        audioVerifiedExample.addEventListener('click', () => loadAudioExample(verifiedAudioExample));
+        audioClipLoad.addEventListener('click', () => loadAudioExample(shortAudioExample));
+        window.addEventListener('hashchange', loadLinkedAudioClip);
         audioCostForm.addEventListener('input', renderAudioCost);
         audioCostForm.addEventListener('submit', prepareAudioRunInput);
         audioRunCopy.addEventListener('click', copyAudioRunValue);
         audioMakeCopy.addEventListener('click', copyAudioRunValue);
         audioCostForm.hidden = false;
+        audioClipLoad.hidden = false;
         renderAudioCost();
+        loadLinkedAudioClip();
       </script>
     </section>
 

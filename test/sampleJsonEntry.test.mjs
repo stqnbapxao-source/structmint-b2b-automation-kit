@@ -257,7 +257,7 @@ test('each sample result links to the input that produces it', () => {
   const samples = [
     ['catalog-example-output', 'catalog-sku-merged.xlsx', apify + 'dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx'],
     ['zip-example-output', 'catalog-webp-preview.zip', '#shopify-csv'],
-    ['audio-example-output', 'whisper-sample.vtt', apify + 'audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber'],
+    ['audio-example-output', 'whisper-sample.vtt', '#audio-clip-example'],
     ['pdf-example-output', 'pdf-fee-schedule-table.csv', apify + 'pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv'],
   ];
   for (const [id, file, input] of samples) {
@@ -266,4 +266,5 @@ test('each sample result links to the input that produces it', () => {
     assert.ok(sample.includes(`href="${input}"`), id);
   }
   assert.match(html, /id="shopify-csv"[\s\S]*?id="shopify-csv-sample"[^>]*>Try the sample CSV/);
+  assert.match(html, /id="audio-clip-example"[\s\S]*?id="audio-clip-load"[^>]*>Load the 12-second clip/);
 });

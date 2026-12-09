@@ -14,7 +14,7 @@ assert.ok(script, 'The published Audio estimator imports its formatter');
  * @returns {object} Displayed charges and the prepared Audio input if requested.
  * @throws {Error} If the estimator cannot render with the supplied controls.
  */
-function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', largestFileMiB = '', urls, provider = 'groq', nextDurations, audioSource = 'files', watchNamespace = '', useVerifiedExample = false }) {
+function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', largestFileMiB = '', urls, provider = 'groq', nextDurations, audioSource = 'files', watchNamespace = '', useVerifiedExample = false, hash = '', exampleAction }) {
   const rows = ['start', 'minute', 'rag'].map(event => ({ dataset: { event }, cells: [null, {}, {}, {}] }));
   const listeners = {};
   const form = {
@@ -41,6 +41,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
   const runSourceNotes = {};
   const runConfig = { open: false };
   const verifiedExample = { addEventListener: (type, handler) => { listeners.verifiedExample = handler; } };
+  const clipLoad = { hidden: true, addEventListener: (type, handler) => { listeners.clipLoad = handler; } };
   const runCopy = { addEventListener: () => {} };
   const selectors = new Map([
     ['#audio-cost-form', form], ['#audio-cost-total', total], ['#audio-cost-error', error],
@@ -49,16 +50,23 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     ['#audio-openai-retirement', openAiRetirement],
     ['#audio-make-copy', runCopy],
     ['#audio-run-urls-label', runUrlsLabel], ['#audio-run-source-notes', runSourceNotes],
-    ['#audio-run-config', runConfig], ['#audio-verified-example', verifiedExample],
+    ['#audio-run-config', runConfig], ['#audio-verified-example', verifiedExample], ['#audio-clip-load', clipLoad],
   ]);
+  const window = { location: { hash }, addEventListener: (type, handler) => { listeners[type] = handler; } };
   runInNewContext(script, {
     formatActorCharge,
     document: { querySelector: selector => selectors.get(selector), querySelectorAll: () => rows },
     URL,
+    window,
   });
   assert.equal(form.hidden, false);
+  assert.equal(clipLoad.hidden, false);
   if (useVerifiedExample) listeners.verifiedExample();
-  else if (urls !== undefined) form.requestSubmit();
+  else if (exampleAction === 'clip-button') listeners.clipLoad();
+  else if (exampleAction === 'clip-link') {
+    window.location.hash = '#audio-clip-example';
+    listeners.hashchange();
+  } else if (urls !== undefined && hash !== '#audio-clip-example') form.requestSubmit();
   if (nextDurations !== undefined) {
     form.elements.durations.value = nextDurations;
     listeners.input();
@@ -112,6 +120,31 @@ test('loads the verified 59-minute run at the selected pricing tier', () => {
   const free = estimate({ durations: '60:00', useVerifiedExample: true });
   assert.equal(free.total, '$0.34020');
   assert.equal(new URL(free.makeUrl).searchParams.get('maxTotalChargeUsd'), '0.35');
+});
+
+test('loads the caption clip from a direct link, an in-page link, or the sample button', () => {
+  const clipInput = page.match(/id="audio-sample-input"[^>]*>([\s\S]*?)<\/textarea>/)?.[1];
+  assert.ok(clipInput);
+  for (const action of [{ hash: '#audio-clip-example' }, { exampleAction: 'clip-link' }, { exampleAction: 'clip-button' }]) {
+    const result = estimate({
+      durations: '75:00', urls: 'https://example.com/feed.xml', engine: 'byok',
+      audioSource: 'feed', watchNamespace: 'previous-podcast', includeRag: true,
+      memoryGb: '4', largestFileMiB: '400', ...action,
+    });
+    assert.equal(result.runConfigOpen, true);
+    assert.equal(result.runHidden, false);
+    assert.equal(result.total, '$0.00560');
+    assert.deepEqual(result.input, {
+      ...JSON.parse(clipInput),
+      maxEpisodesPerFeed: 1,
+      maxDurationMinutes: 1,
+      saveFilesToKvs: true,
+      watchMode: false,
+    });
+    const launcher = new URL(result.makeUrl);
+    assert.equal(launcher.searchParams.get('memory'), '2048');
+    assert.equal(launcher.searchParams.get('maxTotalChargeUsd'), '0.01');
+  }
 });
 
 test('shows the OpenAI retirement note only for OpenAI BYOK without changing the quote', () => {
