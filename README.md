@@ -531,14 +531,16 @@ OpenAI has scheduled `whisper-1` to shut down on February 26, 2027. The Audio Ac
 
 Use the [three-page synthetic PDF](./samples/rotated-table-reordered-text.pdf) and compare the extracted cells with the [expected rows](./samples/rotated-table-expected-rows.csv). Page 1 is upright. Pages 2 and 3 rotate the same table Form XObject by 90° and 270° while writing the cells and the words within each cell in reverse order. All three pages have a page rotation of zero. The visual rows should stay `001`, `007`, `019`, with the matching service and rate on each row.
 
-To try it with [PDF Table Watch](https://apify.com/structmint/pdf-structured-tables-watch), open the Actor's JSON input and use the following. Set **Maximum cost per run** to `$0.01` before starting.
+Open the [rotated-table example](https://apify.com/structmint/pdf-structured-tables-watch/examples/rotated-and-multipage-pdf-table-extractor) to use the prefilled three-page sample. Confirm **512 MB** and a **$0.01** maximum cost before starting. To use the Actor's JSON tab, paste this input.
 
 ```json
 {
-  "pdfUrls": ["https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/rotated-table-reordered-text.pdf"],
+  "pdfUrls": ["https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/bfa1453490f08096c74a2688a09ab1c768640026/samples/rotated-table-reordered-text.pdf"],
   "tableStrategy": "auto",
+  "includeMarkdown": true,
   "watchMode": false,
-  "includeRagChunks": false
+  "includeRagChunks": false,
+  "maxPagesPerPdf": 3
 }
 ```
 
