@@ -50,12 +50,14 @@ function renderEstimate({ tier = 'free', memoryGb = 1, downloaded = 100, optimiz
   const fileInput = { files: [] };
   const sampleStatus = {};
   let onSampleClick;
+  let onBenchmarkClick;
   selectors.set('#bulk-media-cost-form', form);
   selectors.set('#bulk-media-cost-total', total);
   selectors.set('#bulk-media-cost-error', error);
   selectors.set('#bulk-media-sample', sample);
   selectors.set('#bulk-media-sample-output', fileInput);
   selectors.set('#bulk-media-use-sample', { addEventListener: (event, click) => { onSampleClick = click; } });
+  selectors.set('#bulk-media-use-benchmark', { addEventListener: (event, click) => { onBenchmarkClick = click; } });
   selectors.set('#bulk-media-sample-status', sampleStatus);
 
   runInNewContext(script, {
@@ -80,6 +82,11 @@ function renderEstimate({ tier = 'free', memoryGb = 1, downloaded = 100, optimiz
   });
   return {
     ...snapshot(),
+    /** Loads the published benchmark and returns the displayed estimate. */
+    applyBenchmark() {
+      onBenchmarkClick();
+      return { ...snapshot(), sampleMessage: sampleStatus.textContent };
+    },
     /**
      * Applies a local sample and returns the updated measurements and status.
      * @param {object} output Parsed sample data to serialize as a local file.
@@ -117,6 +124,17 @@ test('matches the one-image ZIP sample and charges nothing for unused cloud uplo
   assert.deepEqual(free.rows.upload, ['0', '$0.00500', '$0.00000']);
   const bronze = renderEstimate({ tier: 'bronze', downloaded: 1, optimized: 1, storedMiB: 0.08 });
   assert.equal(bronze.total, '$0.00565');
+});
+
+test('loads the recorded 50-image batch at its measured memory and preserves the visitor’s pricing tier', () => {
+  const preview = renderEstimate({ memoryGb: 8 });
+  const measured = preview.applyBenchmark();
+  assert.equal(measured.total, '$0.16760');
+  assert.deepEqual(measured.rows.start, ['2', '$0.00005', '$0.00010']);
+  assert.deepEqual(measured.rows.download, ['50', '$0.00180', '$0.09000']);
+  assert.deepEqual(measured.rows.store, ['1', '$0.00250', '$0.00250']);
+  assert.equal(preview.changeField('downloaded', 1000).total, '$3.33010');
+  assert.equal(renderEstimate({ tier: 'gold' }).applyBenchmark().total, '$0.13230');
 });
 
 test('rounds storage and upload separately and counts one start event per GB', () => {

@@ -1069,6 +1069,10 @@
       <h2 id="bulk-media-cost-title">Bulk image batch cost</h2>
       <div class="estimate-panel">
         <p class="estimate-notes" id="estimate-notes">Estimate the Actor event charges for one run. Enter the expected output size after conversion. Apify storage and cloud upload are counted separately in started 10 MiB blocks.</p>
+        <div class="cta-row">
+          <button class="btn" type="button" id="bulk-media-use-benchmark" hidden>Load the 50-image benchmark</button>
+          <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/blob/16134a60428c5e790667f8dfbeda88a4b078b6c6/scale-proof-2026-12-08/BENCHMARK_REPORT.md">See the benchmark results</a>
+        </div>
         <form id="bulk-media-cost-form" aria-describedby="estimate-notes" hidden>
           <div class="estimate-fields">
             <label>Apify pricing tier
@@ -1108,8 +1112,8 @@
           <label for="bulk-media-sample-output">Bulk Media OUTPUT JSON</label>
           <input id="bulk-media-sample-output" type="file" accept=".json,application/json">
           <button id="bulk-media-use-sample" class="btn" type="button">Apply sample measurements</button>
-          <p id="bulk-media-sample-status" role="status"></p>
         </details>
+        <p id="bulk-media-sample-status" role="status"></p>
         <p id="bulk-media-cost-error" class="estimate-error" role="status" hidden></p>
         <p class="estimate-total">Estimated Actor charge <output id="bulk-media-cost-total" aria-live="polite">$0.33505</output></p>
         <table class="estimate-table" aria-label="Estimated Bulk Media Actor charges in USD">
@@ -1260,7 +1264,16 @@
         const bulkMediaSample = document.querySelector('#bulk-media-sample');
         const bulkMediaSampleOutput = document.querySelector('#bulk-media-sample-output');
         const bulkMediaUseSample = document.querySelector('#bulk-media-use-sample');
+        const bulkMediaUseBenchmark = document.querySelector('#bulk-media-use-benchmark');
         const bulkMediaSampleStatus = document.querySelector('#bulk-media-sample-status');
+        // Output counters from the December 8 Bulk Media benchmark.
+        const bulkMediaBenchmark = {
+          status: 'SUCCEEDED',
+          budgetLimitReached: false,
+          downloadedCount: 50,
+          optimizedImagesCount: 50,
+          billing: { totalStoredBytes: 6_220_062, totalCloudBytes: 0 },
+        };
         let bulkMediaAppliedSample = null;
 
         /**
@@ -1299,6 +1312,21 @@
                 : error instanceof Error ? error.message : 'Could not read the sample file.';
             }
           }
+        }
+
+        /**
+         * Applies the published benchmark at its run settings and the selected pricing tier.
+         * @returns {void}
+         */
+        function applyBulkMediaBenchmark() {
+          const { memoryGb, downloaded } = bulkMediaCostForm.elements;
+          bulkMediaSampleOutput.value = '';
+          downloaded.value = String(bulkMediaBenchmark.downloadedCount);
+          memoryGb.value = '2';
+          writeBulkMediaProjection(bulkMediaBenchmark, bulkMediaBenchmark.downloadedCount);
+          bulkMediaAppliedSample = bulkMediaBenchmark;
+          renderBulkMediaCost();
+          bulkMediaSampleStatus.textContent = 'Benchmark loaded. Change the download count to estimate a batch with similar files and storage settings.';
         }
 
         /**
@@ -1363,6 +1391,8 @@
 
         bulkMediaCostForm.hidden = false;
         bulkMediaSample.hidden = false;
+        bulkMediaUseBenchmark.hidden = false;
+        bulkMediaUseBenchmark.addEventListener('click', applyBulkMediaBenchmark);
         bulkMediaUseSample.addEventListener('click', applyBulkMediaSample);
         bulkMediaCostForm.addEventListener('input', updateBulkMediaCost);
         bulkMediaCostForm.addEventListener('submit', (event) => event.preventDefault());
