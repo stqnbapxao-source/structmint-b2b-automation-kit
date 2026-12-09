@@ -386,19 +386,17 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageCo
 }
 
 /**
- * Compare the cap with file events and projected storage, using one block without a sample.
+ * Quote plan charges and compare the cap against the Free rates used by Bulk Media.
  * @param {number} files Planned successful file downloads.
  * @param {boolean} webp Whether each selected file is expected to be converted to WebP.
  * @param {number} capUsd Chosen event cap in USD.
  * @param {object|null} sample Representative successful ZIP run summary when supplied.
  * @param {keyof typeof bulkMediaPrices} tier Charge tier for the selected Apify plan.
  * @param {string} planName Display name for the selected plan.
- * @returns {{minimumUsd: string, warning: string, smallerBatch: number, storedMiB: number|null, storageLabel: string}} Estimated charge, matching storage and suggested file count.
+ * @returns {{minimumUsd: string, warning: string, smallerBatch: number, storedMiB: number|null, storageLabel: string, recommendedCapUsd: string}} Estimated charge, cap, storage and suggested file count.
  * @throws {Error} If the sample is not from a matching ZIP run.
  */
 function estimateShopifyBudget(files, webp, capUsd, sample, tier, planName) {
-  const { start, download, optimize, store } = bulkMediaPrices[tier];
-  const perFile = download + (webp ? optimize : 0);
   const capUnits = Math.round(capUsd * 1_000_000);
   if (sample !== null && (typeof sample?.zipArchiveKey !== 'string' || !sample.zipArchiveKey ||
       !Number.isSafeInteger(sample.zipArchiveBytes) || sample.zipArchiveBytes <= 0 ||
@@ -416,23 +414,45 @@ function estimateShopifyBudget(files, webp, capUsd, sample, tier, planName) {
   const storedMiB = sample === null ? null : estimatedStorage;
   const storageBlocks = Math.ceil(estimatedStorage / 10);
   const storageLabel = `${storageBlocks} storage ${storageBlocks === 1 ? 'block' : 'blocks'}`;
-  const minimum = start + files * perFile + storageBlocks * store;
-  const minimumUsd = (minimum / 1_000_000).toFixed(5);
-  if (capUnits >= minimum) return { minimumUsd, warning: '', smallerBatch: 0, storedMiB, storageLabel };
+  /**
+   * Price one batch with an explicit schedule of event rates.
+   * @param {number} count Number of files.
+   * @param {number} blocks Billable storage blocks.
+   * @param {typeof bulkMediaPrices.free} rates Event rates in microdollars.
+   * @returns {number} Estimated event charge in microdollars.
+   */
+  function chargeFor(count, blocks, rates) {
+    return rates.start + count * (rates.download + (webp ? rates.optimize : 0)) + blocks * rates.store;
+  }
+
+  const plannedCharge = chargeFor(files, storageBlocks, bulkMediaPrices[tier]);
+  const guardCharge = chargeFor(files, storageBlocks, bulkMediaPrices.free);
+  const minimumUsd = (plannedCharge / 1_000_000).toFixed(5);
+  const recommendedCapUsd = (Math.ceil(guardCharge / 10_000) / 100).toFixed(2);
+  const estimate = { minimumUsd, recommendedCapUsd, storedMiB, storageLabel };
+  if (capUnits >= guardCharge) return { ...estimate, warning: '', smallerBatch: 0 };
 
   let low = 0;
   let high = files - 1;
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
-    const charge = start + middle * perFile + Math.ceil(storageFor(middle) / 10) * store;
+    const charge = chargeFor(middle, Math.ceil(storageFor(middle) / 10), bulkMediaPrices.free);
     if (charge <= capUnits) low = middle;
     else high = middle - 1;
   }
+  if (tier !== 'free') {
+    const storage = storedMiB === null
+      ? 'assuming up to 10 MiB of billed storage'
+      : `using the sample estimate of ${storageLabel}`;
+    const warning = `Bulk Media checks the cap at Free rates. Your $${capUsd.toFixed(2)} cap can stop this ZIP early. Use at least $${recommendedCapUsd} for this batch, ${storage}, or prepare fewer files.`;
+    return { ...estimate, warning, smallerBatch: low };
+  }
+
   const workload = webp ? 'downloading and converting' : 'downloading';
   const warning = sample === null
     ? `At ${planName} rates and 1 GB, ${workload} all ${files.toLocaleString('en-US')} selected files would cost at least $${minimumUsd} with one storage block. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. The smaller batch assumes up to 10 MiB of billed storage. For more, estimate storage and reduce the batch further.`
     : `At ${planName} rates and 1 GB, ${workload} the selected files is estimated at $${minimumUsd} with ${storageLabel} projected from the sample. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. The smaller batch uses the same sample; larger files can increase storage costs.`;
-  return { minimumUsd, warning, smallerBatch: low, storedMiB, storageLabel };
+  return { ...estimate, warning, smallerBatch: low };
 }
 
 /**
@@ -622,9 +642,12 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
       const storageNote = budget.storedMiB === null
         ? 'one 10 MiB storage block. Use the cost calculator for larger ZIPs.'
         : `${budget.storageLabel} projected from the sample (${budget.storedMiB.toFixed(2)} MiB). Larger files can increase storage costs.`;
-      budgetEstimate.hidden = Boolean(budget.warning);
-      budgetEstimate.textContent = budget.warning ? '' :
-        `Estimated Actor charge: $${budget.minimumUsd} if all selected files complete at ${planName} rates with 1 GB RAM and ${storageNote}`;
+      budgetEstimate.hidden = tier === 'free' && Boolean(budget.warning);
+      const capNote = tier !== 'free' && !budget.warning
+        ? ` Bulk Media checks the cap at Free rates. For this batch, set a cap of at least $${budget.recommendedCapUsd}.`
+        : '';
+      budgetEstimate.textContent = budgetEstimate.hidden ? '' :
+        `Estimated Actor charge: $${budget.minimumUsd} if all selected files complete at ${planName} rates with 1 GB RAM and ${storageNote}${capNote}`;
       budgetWarning.textContent = budget.warning;
       budgetWarning.hidden = !budget.warning;
       smallerBatchButton.hidden = !smallerBatch;

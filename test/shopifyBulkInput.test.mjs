@@ -235,8 +235,10 @@ test('uses the selected Apify plan to quote the whole batch and carry the quote 
   assert.equal(smaller.hidden, true);
   await dispatch('#shopify-csv-form', 'submit');
   assert.match(estimate.textContent, /\$0\.26225.*at Business rates/);
-  assert.equal(warning.hidden, true);
-  assert.equal(smaller.hidden, true);
+  assert.equal(warning.hidden, false);
+  assert.match(warning.textContent, /Free rates.*\$0\.30.*\$0\.34/);
+  assert.equal(smaller.hidden, false);
+  assert.equal(smaller.textContent, 'Prepare first 90 images');
   assert.equal(JSON.parse(output.value).maxFiles, 100);
   assert.equal(JSON.parse(output.value).maxTotalChargeUsd, 0.30);
   assert.equal(JSON.parse(nodes.get('#shopify-csv-mcp-json').value).callOptions.maxTotalChargeUsd, 0.30);
@@ -257,6 +259,13 @@ test('uses the selected Apify plan to quote the whole batch and carry the quote 
   assert.equal(calculator.elements.tier.value, 'gold');
   assert.equal(calculator.elements.memoryGb.value, '1');
   assert.equal(calculator.elements.downloaded.value, '100');
+
+  elements.eventCapUsd.value = '0.34';
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.equal(warning.hidden, true);
+  assert.equal(smaller.hidden, true);
+  assert.match(estimate.textContent, /\$0\.26225.*Business.*Free rates.*\$0\.34/);
+  assert.equal(JSON.parse(output.value).maxTotalChargeUsd, 0.34);
 });
 
 test('uses measured storage to reduce a resumed ZIP batch while keeping its cap', async () => {
