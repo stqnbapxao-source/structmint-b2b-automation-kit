@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Test a real table change before scheduling\n1. Create a **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select it in **Start PDF Watch Run**, **Read Apify Run Status**, **Read PDF Watch Summary**, and **Read PDF Watch Dataset**.\n2. For the two-edition demo, set `previousPdfUrl` to the supplied Q4 URL and set `pdfUrl` to the same folder’s `public-cloud-fee-schedule-q1-2027.pdf`. Use a dedicated test `watchStateKey`.\n3. Run **Manual Test** with the recovery field empty. The previous edition becomes the baseline, and the current edition produces a digest in **Format Table Change Digest**. A baseline-only or unchanged run can finish with no digest. **Check PDF Watch Summary** shows the Actor’s processing status. If all PDFs fail or no URLs were supplied, the execution stops with the same run link. When some PDFs fail, valid change digests include `documentsFailed`. If there are no verified changes to send, the execution stops and links to the same run’s OUTPUT for review.\n\nIf waiting or reading fails, copy the ID from **Keep Apify Run ID** into **Manual Recovery Config** and use **Manual Test**. This reads the existing run. Use `digestId` to deduplicate downstream alerts after recovery. If a start never returned an ID, [check Apify run history](https://console.apify.com/actors/structmint~pdf-structured-tables-watch/runs) first.\n\nFor scheduled monitoring, clear `previousPdfUrl`, set the report URL and watch key in **Watch Config**, and enable one schedule per feed. Disable the old schedule before activating a replacement. The schedule does not read the manual recovery field. To continue a previous baseline, verify the watch namespace in an earlier run’s Input and use the same value.\n\nEnable `matchBaselineByWatchKey` in **Watch Config** when successive URLs are editions of the same report. For tables with aligned text and no grid lines, set `tableStrategy` to `text` in **Watch Config**. Use a fresh `watchStateKey` when switching layouts for an existing baseline. Set `rowKeyColumns` for stable row matching. The baseline stores hashes by default. If a public report needs literal values, set `storeCellValuesForDiff` and seed a fresh watch key. The Actor charge cap is $0.05 per run.",
+        "content": "## Test a real table change before scheduling\n1. Create a **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select it in **Start PDF Watch Run**, **Read Apify Run Status**, **Read PDF Watch Summary**, and **Read PDF Watch Dataset**.\n2. Prepare two public editions in the [comparison form](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-edition-compare). Paste its comparison JSON into `comparisonInputJson` in **Manual Recovery Config**. The prepared trial uses 512 MB and a $0.02 Actor charge cap.\n3. Run **Manual Test** with the recovery field empty. The previous edition becomes the baseline, and the current edition produces a digest in **Format Table Change Digest**. A baseline-only or unchanged run can finish with no digest. **Check PDF Watch Summary** shows the Actor’s processing status. If all PDFs fail or no URLs were supplied, the execution stops with the same run link. When some PDFs fail, valid change digests include `documentsFailed`. If there are no verified changes to send, the execution stops and links to the same run’s OUTPUT for review.\n\nIf waiting or reading fails, copy the ID from **Keep Apify Run ID** into **Manual Recovery Config** and use **Manual Test**. This reads the existing run. Use `digestId` to deduplicate downstream alerts after recovery. If a start never returned an ID, [check Apify run history](https://console.apify.com/actors/structmint~pdf-structured-tables-watch/runs) first.\n\nFor scheduled monitoring, clear `previousPdfUrl`, set the report URL and watch key in **Watch Config**, and enable one schedule per feed. Disable the old schedule before activating a replacement. The schedule rejects a filled `previousPdfUrl` and uses only the report URL in **Watch Config**. It bypasses the manual trial and recovery fields. To continue a previous baseline, verify the watch namespace in an earlier run’s Input and use the same value.\n\nEnable `matchBaselineByWatchKey` in **Watch Config** when successive URLs are editions of the same report. For tables with aligned text and no grid lines, set `tableStrategy` to `text` in **Watch Config**. Use a fresh `watchStateKey` when switching layouts for an existing baseline. Set `rowKeyColumns` for stable row matching. The baseline stores hashes by default. If a public report needs literal values, set `storeCellValuesForDiff` and seed a fresh watch key. The Actor charge cap for Watch Config runs is $0.05.",
         "width": 520,
         "height": 775
       },
@@ -47,6 +47,12 @@
             {
               "id": "existing-run-id",
               "name": "existingRunId",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "comparison-input-json",
+              "name": "comparisonInputJson",
               "value": "",
               "type": "string"
             }
@@ -157,13 +163,23 @@
     },
     {
       "parameters": {
+        "jsCode": "const config = $input.first().json;\nconst manual = $('Manual Recovery Config');\nconst comparisonJson = manual.isExecuted ? manual.first().json.comparisonInputJson?.trim() : '';\n\nif (comparisonJson) {\n  let input;\n  try {\n    input = JSON.parse(comparisonJson);\n  } catch {\n    throw new Error('Paste the comparison JSON from the PDF comparison form.');\n  }\n  const urls = input?.pdfUrls;\n  if (!Array.isArray(urls) || urls.length !== 2 || urls[0] === urls[1]\n    || !urls.every(url => typeof url === 'string' && /^https?:\\/\\/[^\\s/?#@]+(?:[/?#][^\\s]*)?$/i.test(url))\n    || input.watchMode !== true || input.matchBaselineAcrossSeries !== true\n    || input.onlyChanged !== false || input.includeRagChunks !== false\n    || !/^pdf-edition-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.watchNamespace)) {\n    throw new Error('Prepare a fresh comparison for two public PDFs in the PDF comparison form.');\n  }\n  return [{ json: { input, runOptions: '&memory=512&maxTotalChargeUsd=0.02' } }];\n}\n\nif (!manual.isExecuted && config.previousPdfUrl) {\n  throw new Error('Clear previousPdfUrl in Watch Config before scheduling. Run an edition pair manually.');\n}\n\nconst input = {\n  pdfUrls: config.previousPdfUrl ? [config.previousPdfUrl, config.pdfUrl] : [config.pdfUrl],\n  watchMode: true,\n  onlyChanged: true,\n  watchNamespace: config.watchStateKey,\n  matchBaselineAcrossSeries: Boolean(config.previousPdfUrl) || config.matchBaselineByWatchKey,\n  rowKeyColumns: config.rowKeyColumns,\n  ignoreNumericFootnoteMarkersInDiff: config.ignoreNumericFootnoteMarkersInDiff,\n  mergeWrappedContinuationRows: config.mergeWrappedContinuationRows,\n  storeCellValuesForDiff: config.storeCellValuesForDiff === true,\n  tableStrategy: config.tableStrategy || 'auto',\n  includeMarkdown: false,\n  includeRagChunks: false,\n};\nreturn [{ json: { input, runOptions: '&maxTotalChargeUsd=0.05' } }];"
+      },
+      "id": "prepare-pdf-watch-input",
+      "name": "Prepare PDF Watch Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [790, 125]
+    },
+    {
+      "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/actors/structmint~pdf-structured-tables-watch/runs?waitForFinish=0&maxTotalChargeUsd=0.05",
+        "url": "={{ 'https://api.apify.com/v2/actors/structmint~pdf-structured-tables-watch/runs?waitForFinish=0' + $json.runOptions }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  pdfUrls: $json.previousPdfUrl ? [$json.previousPdfUrl, $json.pdfUrl] : [$json.pdfUrl],\n  watchMode: true,\n  onlyChanged: true,\n  watchNamespace: $json.watchStateKey,\n  matchBaselineAcrossSeries: Boolean($json.previousPdfUrl) || $json.matchBaselineByWatchKey,\n  rowKeyColumns: $json.rowKeyColumns,\n  ignoreNumericFootnoteMarkersInDiff: $json.ignoreNumericFootnoteMarkersInDiff,\n  mergeWrappedContinuationRows: $json.mergeWrappedContinuationRows,\n  storeCellValuesForDiff: $json.storeCellValuesForDiff === true,\n  tableStrategy: $json.tableStrategy || 'auto',\n  includeMarkdown: false,\n  includeRagChunks: false,\n}) }}",
+        "jsonBody": "={{ JSON.stringify($json.input) }}",
         "options": {
           "timeout": 30000
         }
@@ -380,6 +396,17 @@
       ]
     },
     "Watch Config": {
+      "main": [
+        [
+          {
+            "node": "Prepare PDF Watch Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare PDF Watch Input": {
       "main": [
         [
           {

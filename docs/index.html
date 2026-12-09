@@ -568,6 +568,10 @@
               <button class="btn" type="button" id="pdf-edition-copy">Copy JSON</button>
               <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener">Open PDF Table Watch</a>
             </div>
+            <details class="sample-json" id="pdf-edition-n8n">
+              <summary>Use these editions in n8n</summary>
+              <p>Import the <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/09-pdf-structured-tables-change-watch.json">PDF Watch workflow</a> and select your Apify Header Auth credential in its four HTTP nodes. Paste the comparison JSON above into <code>comparisonInputJson</code> in <strong>Manual Recovery Config</strong>. Leave <code>existingRunId</code> empty and run <strong>Manual Test</strong> once at 512 MB with a $0.02 Actor charge cap. Keep the resulting run ID for recovery.</p>
+            </details>
             <details class="sample-json" id="pdf-edition-make">
               <summary>Use these editions in Make</summary>
               <p>Use the URL below and the copied comparison JSON in the first HTTP module of the <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/make/README.md#compare-your-own-pdf-editions">PDF Watch blueprint</a>. The URL uses 512 MB and a $0.02 Actor charge cap for the two editions.</p>

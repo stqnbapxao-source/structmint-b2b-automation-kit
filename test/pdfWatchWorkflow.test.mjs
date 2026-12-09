@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { preparePdfEditionInput } from '../docs/pdf-edition-input.mjs';
 
 const path = new URL('../workflows/n8n/09-pdf-structured-tables-change-watch.json', import.meta.url);
 const workflow = JSON.parse(readFileSync(path, 'utf8'));
@@ -9,6 +10,7 @@ const makePath = new URL('../workflows/make/pdf-structured-tables-watch-make-blu
 const makeBlueprint = JSON.parse(readFileSync(makePath, 'utf8'));
 const makeRecovery = JSON.parse(readFileSync(new URL('../workflows/make/pdf-structured-tables-watch-results-make-blueprint.json', import.meta.url), 'utf8'));
 const requestNode = workflow.nodes.find(node => node.id === 'apify-pdf-tables-watch');
+const preparationNode = workflow.nodes.find(node => node.id === 'prepare-pdf-watch-input');
 const digestNode = workflow.nodes.find(node => node.id === 'format-pdf-change-digest');
 const statusNode = workflow.nodes.find(node => node.id === 'check-run-status');
 const summaryReadNode = workflow.nodes.find(node => node.id === 'read-pdf-watch-summary');
@@ -17,15 +19,35 @@ const unpackNode = workflow.nodes.find(node => node.id === 'unpack-pdf-watch-doc
 const receipt = { runId: 'PdfWatchSample', runUrl: 'https://console.apify.com/view/runs/PdfWatchSample', pollUntil: Date.now() + 60_000 };
 
 /**
- * Evaluates the JSON expression n8n will send to the Actor.
- * @param {object} config Values passed from the Watch Config node.
- * @returns {object} Parsed Apify request body.
- * @throws {Error} If the exported n8n expression or resulting JSON is invalid.
+ * Evaluate the n8n launch preparation and HTTP expressions for one trigger path.
+ * @param {object} config Values from the Watch Config node.
+ * @param {object|null} manualInput Values from the manual node, or null for a schedule.
+ * @returns {{input: object, url: URL}} The prepared request body and URL.
+ * @throws {Error} If the run input is invalid or a scheduled run contains a trial pair.
+ */
+function prepareWatchRequest(config, manualInput = {}) {
+  const prepared = runInNewContext(`(function () {\n${preparationNode.parameters.jsCode}\n})()`, {
+    $input: { first: () => ({ json: config }) },
+    $: name => {
+      assert.equal(name, 'Manual Recovery Config');
+      return { isExecuted: manualInput !== null, first: () => ({ json: manualInput }) };
+    },
+  })[0].json;
+  const evaluate = expression => runInNewContext(expression.slice(3, -2).trim(), { $json: prepared });
+  return {
+    input: JSON.parse(evaluate(requestNode.parameters.jsonBody)),
+    url: new URL(evaluate(requestNode.parameters.url)),
+  };
+}
+
+/**
+ * Prepare a legacy Watch Config request and return its parsed Actor input.
+ * @param {object} config Values from the Watch Config node.
+ * @returns {object} Request body using the current Actor field names.
+ * @throws {Error} If the n8n launch preparation fails.
  */
 function prepareWatchInput(config) {
-  const expression = requestNode.parameters.jsonBody.match(/^=\{\{\s*([\s\S]+?)\s*\}\}$/)?.[1];
-  assert.ok(expression);
-  return JSON.parse(runInNewContext(expression, { $json: config }));
+  return prepareWatchRequest(config).input;
 }
 
 /**
@@ -51,7 +73,8 @@ test('the two launch paths share one capped POST and manual recovery bypasses it
   assert.equal(workflow.connections['Manual Recovery Config'].main[0][0].node, 'Existing Apify Run?');
   assert.equal(workflow.connections['Existing Apify Run?'].main[0][0].node, 'Keep Apify Run ID');
   assert.equal(workflow.connections['Existing Apify Run?'].main[1][0].node, 'Watch Config');
-  assert.equal(workflow.connections['Watch Config'].main[0][0].node, 'Start PDF Watch Run');
+  assert.equal(workflow.connections['Watch Config'].main[0][0].node, preparationNode.name);
+  assert.equal(workflow.connections[preparationNode.name].main[0][0].node, 'Start PDF Watch Run');
   assert.equal(workflow.connections['Still Running?'].main[0][0].node, 'Wait Before Checking Again');
   assert.equal(workflow.connections['Wait Before Checking Again'].main[0][0].node, 'Read Apify Run Status');
   assert.equal(workflow.connections['Still Running?'].main[1][0].node, summaryReadNode.name);
@@ -62,7 +85,7 @@ test('the two launch paths share one capped POST and manual recovery bypasses it
   const requests = workflow.nodes.filter(node => node.type === 'n8n-nodes-base.httpRequest');
   assert.deepEqual(requests.filter(node => node.parameters.method === 'POST'), [requestNode]);
   assert.ok(requests.every(node => node.parameters.genericAuthType === 'httpHeaderAuth' && !node.credentials));
-  const launchUrl = new URL(requestNode.parameters.url);
+  const launchUrl = prepareWatchRequest({}).url;
   assert.match(launchUrl.pathname, /\/runs$/);
   assert.equal(launchUrl.searchParams.get('maxTotalChargeUsd'), '0.05');
   assert.equal(launchUrl.searchParams.get('waitForFinish'), '0');
@@ -84,6 +107,34 @@ test('the edition pair sets the live series option only when needed', () => {
   assert.equal(comparison.matchBaselineByWatchKey, undefined);
   assert.deepEqual(comparison.rowKeyColumns, ['Code']);
   assert.equal(comparison.mergeWrappedContinuationRows, true);
+});
+
+test('manual n8n trial uses the same prepared pair and options as the browser form', () => {
+  const input = preparePdfEditionInput({
+    previousUrl: 'https://example.com/2025.pdf', currentUrl: 'https://example.com/2026.pdf',
+    keyColumns: 'Section\nCode', tableStrategy: 'text', storeValues: true, ignoreFootnotes: true, mergeWrappedRows: true,
+  }, '9c47719b-8205-4ba3-9c56-1a806db62abd');
+
+  const request = prepareWatchRequest({ pdfUrl: 'https://example.com/scheduled.pdf', previousPdfUrl: 'https://example.com/legacy.pdf' }, {
+    comparisonInputJson: JSON.stringify(input),
+  });
+  assert.deepEqual(request.input, input);
+  assert.equal(request.url.searchParams.get('maxTotalChargeUsd'), '0.02');
+  assert.equal(request.url.searchParams.get('memory'), '512');
+  assert.throws(() => prepareWatchRequest({}, { comparisonInputJson: '{' }), /Paste the comparison JSON/);
+  assert.throws(() => prepareWatchRequest({}, { comparisonInputJson: JSON.stringify({ ...input, watchNamespace: 'production' }) }), /fresh comparison/);
+  assert.throws(() => prepareWatchRequest({}, { comparisonInputJson: JSON.stringify({ ...input, pdfUrls: [input.pdfUrls[0], input.pdfUrls[0]] }) }), /two public PDFs/);
+});
+
+test('scheduled runs use one report and reject a leftover previous edition before HTTP', () => {
+  const config = { pdfUrl: 'https://example.com/scheduled.pdf', watchStateKey: 'current-watch' };
+  const request = prepareWatchRequest(config, null);
+
+  assert.deepEqual(request.input.pdfUrls, [config.pdfUrl]);
+  assert.equal(request.input.watchNamespace, 'current-watch');
+  assert.equal(request.url.searchParams.get('maxTotalChargeUsd'), '0.05');
+  assert.throws(() => prepareWatchRequest({ ...config, previousPdfUrl: 'https://example.com/old.pdf' }, null), /Clear previousPdfUrl/);
+  assert.equal(prepareWatchRequest({ ...config, previousPdfUrl: 'https://example.com/old.pdf' }).input.pdfUrls.length, 2);
 });
 
 test('Watch Config passes through the selected layout and defaults to automatic', () => {
