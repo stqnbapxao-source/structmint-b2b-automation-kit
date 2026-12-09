@@ -2,6 +2,16 @@
 
 > Pay-per-event Apify Actors, Cloudflare Remote Streamable HTTP MCP gateway (zero-auth discovery), zero-dependency stdio CLI, Agent Skill (`SKILL.md`), Official Dify Marketplace plugin (`structmint/structmint_automation`), and MIT n8n/Make workflows.
 
+## Preview Catalog matches offline
+
+Use the free stdio tool `structmint_catalog_preview` to count matching CSV rows and inspect repeated keys before running an Actor. Add this configuration to a local MCP client:
+
+```json
+{"mcpServers":{"structmint":{"command":"npx","args":["-y","--ignore-scripts","https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/012233b81c1cc2c01991f8ad38576839ddd0002a.tar.gz"]}}}
+```
+
+Call `structmint_catalog_preview` with inline `csvText` and the matching column names in `dedupeKeys`. It compares keys case-sensitively, keeps leading zeros, and returns the row count and up to five repeated-key examples. The preview runs locally and requires no Apify token. [Try three sample rows](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#preview-catalog-matches-in-local-mcp).
+
 ## Try a capped Apify sample
 
 Each sample starts with public fixture data and a $0.01 maximum Actor charge per run. Open the sample, review the input and run options, then start it in your Apify account. Preview an existing output first if you want to check its format.
@@ -44,7 +54,7 @@ Use [Apify OAuth with a run budget](https://github.com/stqnbapxao-source/structm
 
 ## Integrations & Open Benchmarks
 
-- [Official Dify Marketplace Plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation): Official verified `structmint/structmint_automation` (`v0.2.0`) plugin
+- [Official Dify Marketplace Plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation): Official verified `structmint/structmint_automation` plugin
 - [Scanned PDF & Receipt OCR Benchmark (Hugging Face)](https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark): Open OCR evaluation dataset on Hugging Face
 - [Scanned PDF & Receipt OCR Benchmark (Kaggle)](https://www.kaggle.com/datasets/structmint/scanned-pdf-and-receipt-ocr-benchmark-zero-pii): Open zero-PII OCR benchmark dataset on Kaggle (MIT)
 - [Scanned PDF & Receipt OCR EDA Notebook (Kaggle)](https://www.kaggle.com/code/structmint/scanned-pdf-receipt-ocr-benchmark-eda-zero-pii): Reproducible public Kaggle notebook evaluating orientation and recall metrics

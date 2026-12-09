@@ -86,6 +86,24 @@ function createGatewayPage(reply) {
   return { buttons, clipboard, requests, status };
 }
 
+test('catalog discovery links to the token-free stdio preview and a separate capped Actor trial', () => {
+  const guide = readFileSync(new URL('../docs/llms.txt', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+  const offline = guide.split('## Preview Catalog matches offline\n')[1].split('## Try a capped Apify sample')[0];
+  const command = offline.match(/archive\/([a-f0-9]{40})\.tar\.gz/);
+  assert.ok(command);
+  const stdio = JSON.parse(offline.match(/```json\r?\n([\s\S]*?)```/)[1]).mcpServers.structmint;
+  assert.equal(stdio.command, 'npx');
+  assert.deepEqual(Object.keys(stdio).sort(), ['args', 'command']);
+  assert.deepEqual(stdio.args, ['-y', '--ignore-scripts', `https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/${command[1]}.tar.gz`]);
+  assert.match(offline, /structmint_catalog_preview/);
+  assert.match(guide, /## Try a capped Apify sample[\s\S]*\$0\.01[\s\S]*deduplicate-ecommerce-product-catalog-csv-xlsx/);
+  assert.match(readme.split('## Try a sample or use your own data')[1].split('## Live Community')[0], /#preview-catalog-matches-in-local-mcp/);
+  assert.match(readme, /#### Preview Catalog matches in local MCP/);
+  assert.match(html.split('id="catalog-csv"')[1].split('<form')[0], /#preview-catalog-matches-in-local-mcp/);
+});
+
 test('Apify OAuth presets use exact Actor selectors and contain no bearer fields', () => {
   for (const [file, size] of Object.entries(sizes)) {
     const config = loadServer(file);

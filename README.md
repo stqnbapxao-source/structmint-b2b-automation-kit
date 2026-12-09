@@ -30,7 +30,7 @@ Production-ready **MIT open-source Remote Streamable HTTP (`https://structmint-m
 
 For the small Apify samples above, set **Run options → Maximum cost per run** to **$0.01** before you start. If you change the input or run options, check the estimate for the new batch.
 
-In the browser preview, choose **Try two sample supplier CSVs**. With `Supplier` and `sku` selected, the two North rows match and South stays separate. Clear `Supplier` to see all three inputs match on `00105`. The preview runs locally. Use the Apify sample or submit your prepared input to produce a workbook.
+In the browser preview, choose **Try two sample supplier CSVs**. With `Supplier` and `sku` selected, the two North rows match and South stays separate. Clear `Supplier` to see all three inputs match on `00105`. The preview runs locally. [Try the same match keys in local MCP](#preview-catalog-matches-in-local-mcp), or use the capped Apify sample to produce a workbook.
 
 Using a StructMint skill from a directory? [Copy a capped WebP example for your MCP connection](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-webp-mcp-sample) and use the live tool schema when configuring a different tool.
 
@@ -380,7 +380,15 @@ Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor
 
 *(Prefer cloning? `git clone https://github.com/stqnbapxao-source/structmint-b2b-automation-kit.git && cd structmint-b2b-automation-kit/packages/mcp-server && npm ci && npm run build` and point to `packages/mcp-server/dist/index.js`.)*
 
-For a local trial, omit the `env` entry from the stdio configuration above. Call `structmint_catalog_preview` with these arguments:
+#### Preview Catalog matches in local MCP
+
+For a local trial in Claude Code, install the tested stdio package before configuring an Apify account:
+
+```bash
+claude mcp add --transport stdio structmint -- npx -y --ignore-scripts https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/012233b81c1cc2c01991f8ad38576839ddd0002a.tar.gz
+```
+
+Call `structmint_catalog_preview` with these arguments:
 
 ```json
 {
@@ -390,6 +398,8 @@ For a local trial, omit the `env` entry from the stdio configuration above. Call
 ```
 
 The tool reports three input rows, two expected groups, and the repeated key `["North", "00105"]`. Comparisons preserve letter case and SKU text. It runs inside the stdio process and makes no network requests. The Actor launch and run reader still use `APIFY_TOKEN`.
+
+#### Run or recover an Apify task
 
 Set `maxTotalChargeUsd` as a JSON number from `0.01` to `50` in the prebuilt `npx` package. Leaving it out uses the tool's listed cap. A valid lower cap in `extraInput.maxTotalChargeUsd` also limits the launch. The package rejects invalid caps before calling Apify.
 
