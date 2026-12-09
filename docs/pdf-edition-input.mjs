@@ -1,3 +1,7 @@
+const PDF_EDITION_ACTOR = 'structmint/pdf-structured-tables-watch';
+const EDITION_CHARGE_CAP_USD = 0.02;
+const EDITION_MEMORY_MIB = 512;
+
 /**
  * Build one isolated comparison of two editions of a public PDF report.
  * @param {{previousUrl: string, currentUrl: string, keyColumns: string, tableStrategy?: string, storeValues: boolean, ignoreFootnotes: boolean, mergeWrappedRows: boolean}} options Form values.
@@ -54,6 +58,7 @@ export function setupPdfEditionInput(form) {
   const status = form.querySelector('#pdf-edition-status');
   const output = fields.editionInput;
   const mcpOutput = fields.editionMcp;
+  const makeUrl = fields.editionMakeUrl;
 
   /**
    * Remove prepared payloads when the data is edited or a new preparation fails.
@@ -62,6 +67,7 @@ export function setupPdfEditionInput(form) {
   function clearResults() {
     output.value = '';
     mcpOutput.value = '';
+    makeUrl.value = '';
     result.hidden = true;
     status.textContent = '';
   }
@@ -81,11 +87,16 @@ export function setupPdfEditionInput(form) {
       }, crypto.randomUUID());
       output.value = JSON.stringify(input, null, 2);
       mcpOutput.value = JSON.stringify({
-        actor: 'structmint/pdf-structured-tables-watch',
+        actor: PDF_EDITION_ACTOR,
         input,
         waitSecs: 0,
-        callOptions: { memory: 512, maxTotalChargeUsd: 0.02 },
+        callOptions: { memory: EDITION_MEMORY_MIB, maxTotalChargeUsd: EDITION_CHARGE_CAP_USD },
       }, null, 2);
+      const launcher = new URL(`https://api.apify.com/v2/actors/${PDF_EDITION_ACTOR.replace('/', '~')}/runs`);
+      launcher.searchParams.set('waitForFinish', '20');
+      launcher.searchParams.set('memory', String(EDITION_MEMORY_MIB));
+      launcher.searchParams.set('maxTotalChargeUsd', EDITION_CHARGE_CAP_USD.toFixed(2));
+      makeUrl.value = launcher.href;
       result.hidden = false;
       status.textContent = 'Input ready for one comparison.';
     } catch (error) {
@@ -95,15 +106,18 @@ export function setupPdfEditionInput(form) {
   });
   /**
    * Copy the selected payload, with a selection fallback for restricted clipboards.
-   * @param {HTMLTextAreaElement} field Prepared JSON to copy.
+   * @param {HTMLInputElement|HTMLTextAreaElement} field Prepared value to copy.
    * @param {string} label Label displayed with the clipboard status.
    * @returns {Promise<void>} Settles after the status is shown.
    */
   async function copyPrepared(field, label) {
+    const value = field.value;
+    if (!value) return;
     try {
-      await navigator.clipboard.writeText(field.value);
-      status.textContent = `${label} copied.`;
+      await navigator.clipboard.writeText(value);
+      if (field.value === value) status.textContent = `${label} copied.`;
     } catch {
+      if (field.value !== value) return;
       field.focus();
       field.select();
       status.textContent = `${label} selected. Use your device’s Copy command.`;
@@ -112,5 +126,6 @@ export function setupPdfEditionInput(form) {
 
   form.querySelector('#pdf-edition-copy').addEventListener('click', () => copyPrepared(output, 'Comparison input'));
   form.querySelector('#pdf-edition-mcp-copy').addEventListener('click', () => copyPrepared(mcpOutput, 'MCP arguments'));
+  form.querySelector('#pdf-edition-make-copy').addEventListener('click', () => copyPrepared(makeUrl, 'Make launcher URL'));
   form.hidden = false;
 }

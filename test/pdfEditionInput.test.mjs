@@ -45,7 +45,7 @@ test('rejects credentials, non-web sources, duplicate editions, and wrapped rows
   assert.throws(() => preparePdfEditionInput({ ...base, tableStrategy: 'unknown' }, 'a'), /supported table layout/);
 });
 
-test('prepares the same comparison for MCP and Console, then clears both on edit or validation failure', () => {
+test('prepares the same capped comparison for Console, Make, and MCP and clears stale values', () => {
   const result = { hidden: true };
   const status = { textContent: '' };
   const elements = {
@@ -58,6 +58,7 @@ test('prepares the same comparison for MCP and Console, then clears both on edit
     mergeWrappedRows: { checked: false },
     editionInput: { value: '' },
     editionMcp: { value: '' },
+    editionMakeUrl: { value: '' },
   };
   const form = {
     elements,
@@ -77,12 +78,19 @@ test('prepares the same comparison for MCP and Console, then clears both on edit
     waitSecs: 0,
     callOptions: { memory: 512, maxTotalChargeUsd: 0.02 },
   });
+  const makeUrl = new URL(elements.editionMakeUrl.value);
+  assert.equal(makeUrl.origin, 'https://api.apify.com');
+  assert.equal(makeUrl.pathname, '/v2/actors/structmint~pdf-structured-tables-watch/runs');
+  assert.deepEqual(Object.fromEntries(makeUrl.searchParams), {
+    waitForFinish: '20', memory: '512', maxTotalChargeUsd: '0.02',
+  });
   assert.equal(result.hidden, false);
   elements.currentUrl.value = base.currentUrl + '&released=yes';
   elements.tableStrategy.value = 'text';
   form.input();
   assert.equal(elements.editionInput.value, '');
   assert.equal(elements.editionMcp.value, '');
+  assert.equal(elements.editionMakeUrl.value, '');
   assert.equal(result.hidden, true);
   form.submit({ preventDefault() {} });
   const second = JSON.parse(elements.editionInput.value);
@@ -90,10 +98,12 @@ test('prepares the same comparison for MCP and Console, then clears both on edit
   assert.equal(second.pdfUrls[1], elements.currentUrl.value);
   assert.equal(second.tableStrategy, 'text');
   assert.deepEqual(JSON.parse(elements.editionMcp.value).input, second);
+  assert.equal(elements.editionMakeUrl.value, makeUrl.href);
   elements.currentUrl.value = base.previousUrl;
   form.submit({ preventDefault() {} });
   assert.equal(elements.editionInput.value, '');
   assert.equal(elements.editionMcp.value, '');
+  assert.equal(elements.editionMakeUrl.value, '');
   assert.equal(result.hidden, true);
   assert.match(status.textContent, /distinct URL/);
 });

@@ -64,6 +64,11 @@ Use the [PDF Watch blueprint](./pdf-structured-tables-watch-make-blueprint.json)
 1. In the [two-edition fee schedule sample](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-wrapped-fee-sample), select **Copy JSON** to get a fresh `watchNamespace`. Replace the entire request body in the launcher's first HTTP module with this JSON. Keep the earlier PDF first and the later PDF second. In that module's URL, set `maxTotalChargeUsd=0.02` and keep `waitForFinish=20`.
 2. Select **Run once** and keep the run ID. The first PDF seeds the baseline. In **Keep verified PDF changes**, expect `rowsAdded: 0`, `rowsRemoved: 0`, and one `cellChanges` entry with row key `003`, column `Rate`, `previousValue: "19.00"` and `currentValue: "21.00"`. If the run is still processing, use the existing-run reader with that ID after it finishes.
 
+### Compare your own PDF editions
+
+1. Prepare the earlier and later URLs in the [PDF edition form](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-edition-compare). Choose the layout and row keys as needed. Use **Copy JSON** for the request body and **Copy Make launcher URL** for the first HTTP module's URL. This uses the same isolated namespace as the form's Console and MCP examples, 512 MB, a 20-second wait, and a $0.02 Actor charge cap.
+2. Use one launch path per comparison. In Make, select **Run once** and save the run ID. If it is still processing, use the [existing-run reader](./pdf-structured-tables-watch-results-make-blueprint.json) with that ID. Check the later edition's verified changes before using them downstream.
+
 ### Configure a recurring check
 
 1. Set `pdfUrls` and `watchNamespace` in the launch body. To keep an existing baseline, use the effective namespace from the last Apify run. Set `matchBaselineAcrossSeries` if the URLs are successive editions of the same report. For tables with aligned text and no grid lines, set `tableStrategy` to `text` in the launch body. Start a fresh `watchNamespace` when changing layouts. The blueprint uses a hash-only baseline and caps the Actor charge at $0.05 per run.
