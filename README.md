@@ -51,7 +51,7 @@ These estimates apply the listed Apify event prices to the verified workloads. C
 | [7,200-row Excel and CSV](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#dedupe-cost) at 1 GB, with 1,166 Dataset items published under the run's $0.35 cap | $0.34985 | $0.34985 |
 | [59-minute LibriVox audio](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sample-outputs) at 4 GB, 60 billed minutes, and one RAG pack | $0.34020 | $0.33920 |
 
-Budget **$2.16005** on Free or Bronze to publish all 7,200 rows to the Dataset at 1 GB. In the capped benchmark, both exported files contained all 7,200 rows. Check the Dataset count before passing it to another workflow.
+Publishing all 7,200 rows to the Dataset at 1 GB costs an estimated **$2.16005** on Free or Bronze. Enter a maximum cost per run of **$2.17** or more. The capped benchmark still produced both complete exports. Check the Dataset count before passing it to another workflow. [Download the benchmark Excel and CSV](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#dedupe-scale-output).
 
 ---
 
