@@ -15,9 +15,29 @@ function spreadsheetText(value) {
 }
 
 /**
+ * Explain why a Dataset entry cannot supply verified before-and-after values.
+ * @param {object | null} item One exported PDF Watch Dataset entry.
+ * @returns {string} The reason for review, or an empty string for a verified comparison.
+ */
+function getComparisonReview(item) {
+  const diff = item?.reportDiff;
+  if (!diff) return 'No Watch comparison was supplied for this entry.';
+  const note = typeof diff.note === 'string' ? diff.note.trim() : '';
+  if (diff.diffGated === true || item.extractionComplete === false) {
+    return note || 'The Actor did not read all pages needed for a complete comparison.';
+  }
+  if (diff.hasPreviousBaseline !== true) return note || 'This edition has no earlier baseline.';
+  if (diff.diffGated !== false) return 'The export does not say whether the comparison was complete.';
+  if (diff.baselineMode !== 'cell_values') {
+    return 'This baseline does not contain literal cell values. Use the Dataset to review reported row and table changes.';
+  }
+  return note;
+}
+
+/**
  * Export the cell values reported for completed, ungated comparisons in a PDF Watch Dataset.
  * @param {unknown} data Parsed Apify Dataset from a JSON export.
- * @returns {{csv: string, cells: number, compared: number, skipped: number}} CSV and document counts.
+ * @returns {{csv: string, cells: number, compared: number, skipped: number, reviews: {entry: number, reason: string}[]}} CSV, document counts and notes for skipped entries.
  * @throws {Error} If the input is empty, is not a PDF comparison Dataset, or has malformed cell changes.
  */
 export function exportPdfCellChanges(data) {
@@ -25,10 +45,15 @@ export function exportPdfCellChanges(data) {
     throw new Error('Choose a nonempty PDF Table Watch Dataset JSON export from a Watch run.');
   }
   const rows = [];
+  const reviews = [];
   let compared = 0;
-  for (const item of data) {
-    const diff = item?.reportDiff;
-    if (diff?.hasPreviousBaseline !== true || diff.diffGated !== false || diff.baselineMode !== 'cell_values') continue;
+  for (const [index, item] of data.entries()) {
+    const reason = getComparisonReview(item);
+    if (reason) {
+      reviews.push({ entry: index + 1, reason });
+      continue;
+    }
+    const diff = item.reportDiff;
     if (typeof item.sourceUrl !== 'string' || !Array.isArray(diff.cellChanges)) {
       throw new Error('A comparison is missing its PDF link or cell changes. Export the full Dataset as JSON.');
     }
@@ -44,7 +69,7 @@ export function exportPdfCellChanges(data) {
       ].map(spreadsheetText));
     }
   }
-  return { csv: rows.length ? serializeCommaRows([headers, ...rows]) : '', cells: rows.length, compared, skipped: data.length - compared };
+  return { csv: rows.length ? serializeCommaRows([headers, ...rows]) : '', cells: rows.length, compared, skipped: reviews.length, reviews };
 }
 
 /**
@@ -56,6 +81,7 @@ export function mountPdfCellChanges(form) {
   const input = form.elements.datasetFile;
   const status = form.querySelector('#pdf-cell-export-status');
   const download = form.querySelector('#pdf-cell-export-download');
+  const reviews = form.querySelector('#pdf-cell-export-reviews');
   let revision = 0;
 
   /** Clear the previous download before a new source is read. @returns {void} */
@@ -65,6 +91,7 @@ export function mountPdfCellChanges(form) {
     download.removeAttribute('href');
     download.hidden = true;
     status.textContent = '';
+    reviews?.replaceChildren();
   }
 
   input.addEventListener('change', clear);
@@ -78,9 +105,20 @@ export function mountPdfCellChanges(form) {
       const source = await file.text();
       if (started !== revision) return;
       const result = exportPdfCellChanges(JSON.parse(source));
-      const skipped = result.skipped ? ` Skipped ${result.skipped} entries without a verified cell-value comparison.` : '';
+      const skipped = result.skipped ? ` Skipped ${result.skipped} Dataset entries.` : '';
+      if (reviews) {
+        for (const { entry, reason } of result.reviews) {
+          const detail = reviews.ownerDocument.createElement('li');
+          detail.textContent = `Entry ${entry}. ${reason}`;
+          reviews.append(detail);
+        }
+      }
+      if (!result.compared) {
+        status.textContent = `No verified cell-value comparison in this export.${skipped}`;
+        return;
+      }
       if (!result.cells) {
-        status.textContent = `No changed cell values to export. Check the Dataset for added or removed rows or tables.${skipped}`;
+        status.textContent = `No changed cell values in the verified comparisons. Check the Dataset for added or removed rows or tables.${skipped}`;
         return;
       }
       download.href = URL.createObjectURL(new Blob(['\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' }));

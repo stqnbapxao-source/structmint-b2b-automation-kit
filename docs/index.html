@@ -561,10 +561,11 @@
             <a id="pdf-cell-export-download" class="btn" download="pdf-cell-changes.csv" hidden>Download CSV</a>
           </div>
           <p id="pdf-cell-export-status" role="status"></p>
+          <ul id="pdf-cell-export-reviews" aria-label="Reasons PDF comparisons were skipped"></ul>
         </form>
       </div>
       <script type="module">
-        import { mountPdfCellChanges } from './pdf-cell-changes.mjs';
+        import { mountPdfCellChanges } from './pdf-cell-changes.mjs?v=2';
         mountPdfCellChanges(document.querySelector('#pdf-cell-export-form'));
       </script>
       <h3 id="request-a-sample">Request a free sample run or get help with Sheets</h3>

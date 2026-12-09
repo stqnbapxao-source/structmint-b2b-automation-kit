@@ -28,7 +28,38 @@ test('excludes gated results and hash-only values from the comparison export', (
     { sourceUrl: after, reportDiff: { ...verifiedDiff, diffGated: true, cellChanges: changes } },
     { sourceUrl: after, reportDiff: { ...verifiedDiff, cellChanges: [], rowsRemovedCount: 1 } },
   ];
-  assert.deepEqual(exportPdfCellChanges(entries), { csv: '', cells: 0, compared: 1, skipped: 2 });
+  const result = exportPdfCellChanges(entries);
+  assert.equal(result.csv, '');
+  assert.equal(result.compared, 1);
+  assert.equal(result.skipped, 2);
+  assert.deepEqual(result.reviews.map(review => review.entry), [1, 2]);
+  assert.match(result.reviews[0].reason, /literal cell values/);
+  assert.match(result.reviews[1].reason, /complete comparison/);
+});
+
+test('separates a settings transition from a completed comparison without cell changes', () => {
+  const note = "rowKeyColumns changed from ['code'] to ['code', 'description']; cell-level diff skipped on this transition run and new baseline will be captured.";
+  const transition = { sourceUrl: after, reportDiff: { ...verifiedDiff, note, cellChanges: [] } };
+  const unchanged = { sourceUrl: after, reportDiff: { ...verifiedDiff, note: null, cellChanges: [] } };
+  assert.deepEqual(exportPdfCellChanges([transition]), {
+    csv: '', cells: 0, compared: 0, skipped: 1, reviews: [{ entry: 1, reason: note }],
+  });
+  assert.deepEqual(exportPdfCellChanges([unchanged]), { csv: '', cells: 0, compared: 1, skipped: 0, reviews: [] });
+});
+
+test('keeps verified rows when a mixed Dataset also includes a skipped or incomplete entry', () => {
+  const note = 'Scanned or low-text page(s) detected on page 2.';
+  const gated = { sourceUrl: after, reportDiff: { ...verifiedDiff, diffGated: true, note, cellChanges: changes } };
+  const partial = { sourceUrl: after, extractionComplete: false, reportDiff: { ...verifiedDiff, cellChanges: changes } };
+  const verified = { sourceUrl: after, extractionComplete: true, reportDiff: { ...verifiedDiff, note: null, cellChanges: changes } };
+  const result = exportPdfCellChanges([gated, partial, verified]);
+  assert.equal(result.compared, 1);
+  assert.equal(result.cells, 2);
+  assert.equal(readCsvRows(result.csv).length, 3);
+  assert.deepEqual(result.reviews, [
+    { entry: 1, reason: note },
+    { entry: 2, reason: 'The Actor did not read all pages needed for a complete comparison.' },
+  ]);
 });
 
 test('keeps quoted text and accounting negatives while neutralizing spreadsheet formulas', () => {
