@@ -445,13 +445,11 @@ workflow:
         selected: false
         type: end
         outputs:
-        - &id001
-          variable: run_url
+        - variable: run_url
           value_selector:
           - validate
           - run_url
-        - &id002
-          variable: run_status
+        - variable: run_status
           value_selector:
           - verify
           - run_status
@@ -485,8 +483,14 @@ workflow:
         selected: false
         type: end
         outputs:
-        - *id001
-        - *id002
+        - variable: run_url
+          value_selector:
+          - validate
+          - run_url
+        - variable: run_status
+          value_selector:
+          - verify
+          - run_status
     viewport:
       x: 0
       y: 0

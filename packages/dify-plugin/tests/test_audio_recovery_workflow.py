@@ -57,6 +57,14 @@ def test_app_package_matches_yaml_and_contains_only_read_routes():
     assert (case["case_id"], condition["variable_selector"], condition["value"]) == ("true", ["verify", "run_status"], "SUCCEEDED")
 
 
+@pytest.mark.parametrize("package_path", sorted(WORKFLOWS.glob("*.ifpkg")), ids=lambda path: path.stem)
+def test_app_package_dsl_has_no_yaml_aliases(package_path: Path) -> None:
+    """Match Dify's app package reader, which rejects YAML aliases before import."""
+    with ZipFile(package_path) as package:
+        app_dsl = package.read("app.yaml")
+    assert not any(isinstance(event, yaml.AliasEvent) for event in yaml.parse(app_dsl))
+
+
 def test_checks_run_identity_and_bounds_results():
     """Validate receipts, reject wrong Actors and return a bounded transcript only when present."""
     assert run_code("validate", run_id=f" {RUN_ID} ")["run_url"].endswith(f"/runs/{RUN_ID}")
