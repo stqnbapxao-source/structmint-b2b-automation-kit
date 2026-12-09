@@ -168,7 +168,9 @@ function checkRetainedArchives(archives, zipListings) {
       if (file) expected.add(file.zipEntryPath);
     }
     if (!expected.size) {
-      if (rows.length > 0 && rows.every(row => row.status === 'failed')) continue;
+      if (rows.length > 0 && rows.every(row =>
+        row.status === 'failed' || (row.status === 'budget_skipped' && row.zipEntryPath == null),
+      )) continue;
       throw new Error(`${name} contains no ZIP paths. Export All fields from the run that produced the ZIP.`);
     }
 

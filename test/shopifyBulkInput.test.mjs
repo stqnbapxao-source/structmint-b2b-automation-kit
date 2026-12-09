@@ -811,6 +811,35 @@ test('checks multiple retained ZIPs in any selection order without including arc
 });
 
 
+test('keeps budget-skipped images pending when another run already delivered a ZIP', async () => {
+  const { dispatch, elements, nodes } = setupShopifyForm();
+  const sample = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8').trimEnd();
+  const rejected = 'https://example.test/back-of-product.jpg';
+  const savedRows = readFileSync(new URL('../docs/sample-outputs/catalog-webp-dataset.json', import.meta.url), 'utf8');
+  const savedZip = new Blob([readFileSync(new URL('../docs/sample-outputs/catalog-webp-preview.zip', import.meta.url))]);
+  const savedExport = { name: 'saved.json', text: async () => savedRows };
+  const receipt = { sourceUrl: rejected, status: 'budget_skipped', httpStatus: 200, zipEntryPath: null };
+  elements.pastedCsv.value = sample + '\n' + ['vendor-product', rejected].join(',');
+  elements.archiveMode.value = 'webp';
+  elements.eventCapUsd.value = '0.07';
+  elements.previousZip = { files: [savedZip] };
+  const secondExport = { name: 'capped.json', text: async () => JSON.stringify([receipt]) };
+  elements.previousDataset.files = [savedExport, secondExport];
+
+  await dispatch('#shopify-csv-form', 'submit');
+  const input = nodes.get('#shopify-csv-json');
+  const status = nodes.get('#shopify-csv-status');
+  assert.match(status.textContent, /Skipped 2 unique images.*ZIP lists all 2 reported file paths/);
+  assert.equal(JSON.parse(input.value).urlsText, rejected);
+  assert.equal(JSON.parse(input.value).maxTotalChargeUsd, 0.07);
+
+  receipt.status = 'downloaded';
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /capped.json contains no ZIP paths/);
+  assert.equal(input.value, '');
+});
+
+
 test('maps reported private bucket objects, existing keys, and duplicates to the right Shopify products', () => {
   const csv = [
     'Handle,SKU,Image Src',
