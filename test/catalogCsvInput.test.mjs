@@ -45,6 +45,21 @@ test('shows a bounded set of repeated key groups without merging unkeyed rows', 
   assert.deepEqual(limited.duplicateGroups.map(group => group.values[0]), ['0', '1', '2', '3', '4']);
 });
 
+test('rejects catalog keys that the serving Actor would merge even though the preview keeps them separate', () => {
+  const blankCollision = inspectCatalogCsv('sku,title\n,Unkeyed\n__unkeyed_0__,Keyed\n,Another unkeyed');
+  assert.equal(previewCatalogMatches(blankCollision, 'sku').outputRows, 3);
+  assert.throws(() => catalogWorkbookJson(blankCollision, 'sku'), /data rows 1 and 2 would merge/);
+
+  const compoundCollision = inspectCatalogCsv('sku,variant,title\nA\u001fB,C,First\nA,B\u001fC,Second\nA\u001fB,C,Duplicate\nA,,Partial');
+  const keys = ['sku', 'variant'];
+  assert.equal(previewCatalogMatches(compoundCollision, keys).outputRows, 3);
+  assert.throws(() => catalogWorkbookJson(compoundCollision, keys), /data rows 1 and 2 would merge/);
+
+  const valid = inspectCatalogCsv('sku,variant,title\nA\u001fB,C,First\nA\u001fB,C,Repeat\nA,,Partial\n,,Blank\n,,Another blank\n__unkeyed_10__,X,Distinct');
+  assert.deepEqual(JSON.parse(catalogWorkbookJson(valid, keys)).dedupeKeys, keys);
+  assert.equal(JSON.parse(catalogWorkbookJson(valid, keys)).csvText, valid.csv);
+});
+
 test('flags rounded-looking matching keys and preserves their original text', () => {
   const csv = 'order_id;sku;unit_price\n100000000000000001;00105;1.2E+3\n100000000000000002;00105;2.1E+3\n1,000E+17;00105;5.0E+3\n1,000E+17;00105;5.0E+3';
   const catalog = inspectCatalogCsv(csv, ';');
@@ -319,6 +334,22 @@ test('previews repeated keys locally and prepares the same capped workbook for M
   assert.match(controls.get('#catalog-csv-dify-match').textContent, /keep 1 row.*keeps 2/);
   assert.equal(JSON.parse(controls.get('#catalog-csv-json').value).caseSensitive, true);
   assert.equal(difyKeys.value, 'sku');
+
+  form.elements.csvText.value = 'sku,title\n,Unkeyed\n__unkeyed_0__,Keyed\n,Another unkeyed';
+  form.elements.csvText.listeners.input();
+  await form.listeners.submit(submit);
+  keys.querySelectorAll = () => [{ value: 'title' }];
+  keys.listeners.change();
+  assert.notEqual(makeUrl.value, '');
+  assert.notEqual(mcpJson.value, '');
+  keys.querySelectorAll = () => [{ value: 'sku' }];
+  keys.listeners.change();
+  assert.match(controls.get('#catalog-csv-status').textContent, /data rows 1 and 2 would merge/);
+  assert.equal(controls.get('#catalog-csv-actions').hidden, true);
+  assert.equal(controls.get('#catalog-csv-json').value, '');
+  assert.equal(makeUrl.value, '');
+  assert.equal(mcpJson.value, '');
+  assert.equal(controls.get('#catalog-csv-dify-keys-panel').hidden, true);
 
   form.elements.csvText.value = '"supplier,code",sku\nACME,00105';
   form.elements.csvText.listeners.input();

@@ -185,20 +185,47 @@ export function previewCatalogMatches(catalog, selection, caseSensitive = true, 
 }
 
 /**
+ * Detect distinct CSV keys that serialize identically in the serving Catalog build (1.0.17).
+ * Rows without a key must stay separate. Remove this check when the Actor uses structural keys.
+ * @param {{columns: string[], csv: string, rows?: string[][]}} catalog Previously checked CSV.
+ * @param {string[]} keys Selected matching headers in order.
+ * @returns {void}
+ * @throws {Error} If these columns would make the Actor merge distinct records.
+ */
+function assertDistinctActorKeys(catalog, keys) {
+  const indexes = keys.map(key => catalog.columns.indexOf(key));
+  const rows = catalog.rows ?? inspectCatalogCsv(catalog.csv).rows;
+  const seen = new Map();
+  for (const [index, row] of rows.entries()) {
+    const parts = indexes.map(column => row[column]?.trim() ?? '');
+    const hasKey = parts.some(Boolean);
+    const actorKey = hasKey ? parts.join('\u001f') : `__unkeyed_${index}__`;
+    const exactKey = hasKey ? JSON.stringify(parts) : index;
+    const previous = seen.get(actorKey);
+    if (!previous) {
+      seen.set(actorKey, { exactKey, index });
+    } else if (previous.exactKey !== exactKey) {
+      throw new Error(`Catalog data rows ${previous.index + 1} and ${index + 1} would merge despite different keys. Choose different matching columns or fix those values in the source CSV.`);
+    }
+  }
+}
+
+/**
  * Serialize a Dataset Merger run using exact-match columns and Excel output.
- * @param {{csv: string, columns: string[]}} catalog Previously checked CSV.
+ * @param {{csv: string, columns: string[], rows?: string[][]}} catalog Previously checked CSV.
  * @param {string|string[]} selection Column or columns to use as the match key.
  * @param {string} [priority='most-complete'] Which source rows supply conflicting values first.
  * @returns {string} Actor input to paste into Apify Console.
- * @throws {Error} If the column is absent or the serialized JSON is too large.
+ * @throws {Error} If keys are invalid, distinct records would merge, or the JSON exceeds the size limit.
  */
 export function catalogWorkbookJson(catalog, selection, priority = 'most-complete') {
   if (!mergePriorities.has(priority)) throw new Error('Choose a supported duplicate row priority.');
+  const keys = matchColumns(catalog.columns, selection);
   const body = JSON.stringify({
     records: [],
     csvText: catalog.csv,
     mode: 'generic',
-    dedupeKeys: matchColumns(catalog.columns, selection),
+    dedupeKeys: keys,
     caseSensitive: true,
     normalizeUrls: false,
     survivorship: priority,
@@ -207,6 +234,7 @@ export function catalogWorkbookJson(catalog, selection, priority = 'most-complet
   if (encoder.encode(body).length > MAX_INPUT_BYTES) {
     throw new Error('This input JSON exceeds 9 MiB. Use an Apify Dataset or a public CSV URL.');
   }
+  assertDistinctActorKeys(catalog, keys);
   return body;
 }
 
