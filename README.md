@@ -18,6 +18,16 @@ Production-ready **MIT open-source Remote Streamable HTTP (`https://structmint-m
 
 ---
 
+## Try a sample or use your own data
+
+| Task | Try a small sample | Use your own data |
+| --- | --- | --- |
+| Merge duplicate catalog rows | [Merge two rows by SKU](https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx) · [Preview the Excel result](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-example-output) | [Prepare a supplier CSV or copied cells](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-csv) |
+| Download or convert product images | [Resize one product image to WebP](https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif) · [Preview the ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#zip-example-output) | [Choose images from a Shopify or supplier CSV](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv) |
+| Transcribe a podcast | [Transcribe a 12-second clip](https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber) · [Preview the captions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-example-output) | [Estimate and prepare a podcast run](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost) |
+
+For the small Apify samples above, set **Run options → Maximum cost per run** to **$0.01** before you start. If you change the input or run options, check the estimate for the new batch.
+
 ## Live Community Benchmarks & Open Edge-Case Challenges
 
 We benchmark our Actors openly against nasty public edge cases submitted by developers, publish honest Before/After pass/fail numbers, and ship fixes within hours:
@@ -47,6 +57,8 @@ Connect Bulk Media, Dataset Merger, Audio, or Sheets Sync after an upstream Apif
 Download the [sample Excel, CSV, WebP ZIP, and Whisper captions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sample-outputs) produced from the public demo inputs.
 
 [Prepare your own CSV files for Excel](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-csv) in the browser. **Try two sample supplier CSVs** shows how one SKU remains separate between suppliers before you start an Actor. For your own supplier exports, select the files together. Columns align by header name even if they appear in a different order. Choose the columns that must match together and preview the output rows and Actor charges before copying the input. Select `Supplier` and `sku` if suppliers can reuse the same identifier, or `sku` and `Image Src` to keep distinct photos for the same SKU.
+
+If you start with an Excel workbook, copy cells with their header row into the [catalog tool](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-csv) and choose **Tab (copied cells)**, or save the needed worksheet as **CSV UTF-8** and select that file. Check that the SKU column still has its leading zeros before copying the Actor input. The generated input requests `OUTPUT.xlsx`.
 
 ### Turn a catalog CSV into a WebP ZIP
 

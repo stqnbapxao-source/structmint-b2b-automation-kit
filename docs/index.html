@@ -711,6 +711,7 @@
         <div class="csv-panel" id="catalog-csv">
           <h3>Prepare a CSV for Excel</h3>
           <p class="estimate-notes">Check one or more CSV files and choose the columns that should match. For multiple files, use matching header names and the same separator unless the files declare it. Files are read in your browser. You send the combined CSV to Apify when you paste the resulting JSON there.</p>
+          <p class="estimate-notes">For an Excel workbook, save the worksheet as CSV UTF-8, or copy cells with headers and select <strong>Tab (copied cells)</strong>. Check that IDs such as <code>00105</code> still include their leading zeros.</p>
           <form id="catalog-csv-form" hidden>
             <label for="catalog-csv-file">Choose CSV files</label>
             <input id="catalog-csv-file" name="csvFile" type="file" accept=".csv,text/csv" multiple>
