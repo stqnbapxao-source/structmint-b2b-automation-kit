@@ -229,3 +229,48 @@ test('the ZIP comes from OUTPUT while partial batches retain every downloaded fi
   assert.throws(() => executeCode('Prepare Asset Manifest Row', response([]), outputs), /reported failure/);
   assert.throws(() => executeCode('Keep Bulk ZIP Receipt', response({ status: 'SUCCEEDED' }), outputs), /OUTPUT could not be read/);
 });
+
+test('Bulk keeps a partial ZIP and flags budget-limited results even after Apify succeeds', () => {
+  const runUrl = 'https://console.apify.com/view/runs/' + runId;
+  const outputs = { 'Keep Apify Run ID': { runId, runUrl } };
+  const [receipt] = executeCode('Keep Bulk ZIP Receipt', response({
+    status: 'SUCCEEDED', downloadedCount: 1, budgetLimitReached: true, budgetSkippedCount: 2,
+    failedCount: 0, rejectedCount: 0, watchSkippedCount: 1, zipArchiveKey: 'ARCHIVE.zip',
+  }), outputs);
+  assert.equal(receipt.json.actorOutputStatus, 'SUCCEEDED');
+  assert.equal(receipt.json.batchStatus, 'BUDGET_LIMIT');
+  assert.equal(receipt.json.budgetSkippedCount, 2);
+  assert.equal(receipt.json.watchSkippedCount, 1);
+  assert.match(receipt.json.zipRecordUrl, /ARCHIVE\.zip$/);
+
+  outputs['Keep Bulk ZIP Receipt'] = receipt.json;
+  const rows = [{ status: 'downloaded', filename: 'one.webp' }, { status: 'budget_skipped' }];
+  const assets = executeCode('Prepare Asset Manifest Row', response(rows), outputs);
+  assert.equal(assets.length, 1);
+  assert.equal(assets[0].json.batchStatus, 'BUDGET_LIMIT');
+  assert.equal(assets[0].json.runId, runId);
+});
+
+test('the receipt distinguishes zero downloads from a budget stop, without adding fake asset rows', () => {
+  const runUrl = 'https://console.apify.com/view/runs/' + runId;
+  const outputs = { 'Keep Apify Run ID': { runId, runUrl } };
+  const scenarios = [
+    [{ status: 'SUCCEEDED', downloadedCount: 0, watchSkippedCount: 3 }, 'NO_DOWNLOADS'],
+    [{ status: 'SUCCEEDED', downloadedCount: 0, budgetSkippedCount: 3 }, 'BUDGET_LIMIT'],
+    [{ status: 'SUCCEEDED', downloadedCount: 0, budgetLimitReached: true, budgetSkippedCount: 0 }, 'BUDGET_LIMIT'],
+    [{ status: 'PARTIAL', downloadedCount: 0, failedCount: 1, watchSkippedCount: 1 }, 'PARTIAL'],
+  ];
+  for (const [summary, expected] of scenarios) {
+    const [receipt] = executeCode('Keep Bulk ZIP Receipt', response(summary), outputs);
+    assert.equal(receipt.json.batchStatus, expected);
+    assert.equal(receipt.json.runUrl, runUrl);
+    assert.equal(receipt.json.zipRecordUrl, null);
+    outputs['Keep Bulk ZIP Receipt'] = receipt.json;
+    assert.deepEqual(executeCode('Prepare Asset Manifest Row', response([]), outputs), []);
+  }
+  const [failed] = executeCode('Keep Bulk ZIP Receipt', response({
+    status: 'FAILED', downloadedCount: 0, budgetLimitReached: true, rejectedCount: 2,
+  }), outputs);
+  assert.equal(failed.json.batchStatus, 'FAILED');
+  assert.equal(failed.json.rejectedCount, 2);
+});
