@@ -666,3 +666,50 @@ test('optionally distinguishes ZIP listings from paths reported in Dataset JSON'
     ['', 'not_in_dataset', 'No path reported'],
   ]);
 });
+
+test('checks a retained ZIP before confirming completion or preparing another batch', async () => {
+  const { dispatch, elements, nodes } = setupShopifyForm();
+  const sample = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8').trimEnd();
+  const exportText = readFileSync(new URL('../docs/sample-outputs/catalog-webp-dataset.json', import.meta.url), 'utf8');
+  const correct = new Blob([readFileSync(new URL('../docs/sample-outputs/catalog-webp-preview.zip', import.meta.url))]);
+  const wrong = new Blob([readFileSync(new URL('../docs/sample-outputs/one-webp-mcp-sample.zip', import.meta.url))]);
+  const exported = { name: 'catalog-export.json', text: async () => exportText };
+  const nextImage = 'https://example.test/new-catalog-image.png';
+  elements.pastedCsv.value = sample + '\n' + ['vendor-product', nextImage].join(',');
+  elements.archiveMode.value = 'webp';
+  elements.eventCapUsd.value = '0.05';
+  elements.previousDataset.files = [exported];
+  elements.previousZip = { files: [correct] };
+  const output = nodes.get('#shopify-csv-json');
+  const mcp = nodes.get('#shopify-csv-mcp-json');
+  const status = nodes.get('#shopify-csv-status');
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /lists all 2 reported file paths/);
+  assert.equal(JSON.parse(output.value).urlsText, nextImage);
+  assert.equal(JSON.parse(mcp.value).callOptions.maxTotalChargeUsd, 0.05);
+
+  elements.previousZip.files = [wrong];
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /missing 1 of 2 files/);
+  assert.equal(output.value, '');
+  assert.equal(mcp.value, '');
+
+  elements.previousZip.files = [correct];
+  elements.previousDataset.files = [exported, exported];
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /one previous run Output JSON/);
+  assert.equal(output.value, '');
+
+  elements.previousDataset.files = [exported];
+  elements.pastedCsv.value = sample;
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /cover all 2 unique images.*lists all 2 reported file paths/);
+  assert.equal(output.value, '');
+
+  elements.previousDataset.files = [{ name: 'overview.json', text: async () => JSON.stringify([
+    { sourceUrl: nextImage, status: 'downloaded' },
+  ]) }];
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(status.textContent, /contains no ZIP paths.*All fields/);
+  assert.equal(output.value, '');
+});

@@ -109,6 +109,28 @@ function indexArchiveExports(source, archiveMode = null) {
 }
 
 /**
+ * Confirm the retained ZIP's listing contains the file paths promised by its export.
+ * @param {unknown} dataset Parsed Output JSON for one run.
+ * @param {Set<string>} zipPaths Local ZIP file listing.
+ * @returns {number} Number of distinct reported files found.
+ * @throws {Error} If the export has no ZIP paths or a file is absent from the selected ZIP.
+ */
+function checkRetainedZip(dataset, zipPaths) {
+  const byUrl = indexArchiveDataset(dataset);
+  const expected = new Set();
+  for (const url of byUrl.keys()) {
+    const file = archiveFileForUrl(byUrl, url);
+    if (file) expected.add(file.zipEntryPath);
+  }
+  if (!expected.size) throw new Error('This Output JSON contains no ZIP paths. Export All fields from the run that produced this ZIP.');
+  const missing = [...expected].filter(path => !zipPaths.has(path)).length;
+  if (missing) {
+    throw new Error(`The selected ZIP is missing ${missing.toLocaleString('en-US')} of ${expected.size.toLocaleString('en-US')} files listed in the Output JSON. Open the earlier run and select its ZIP before continuing.`);
+  }
+  return expected.size;
+}
+
+/**
  * Build input for one Bulk Media run from current and legacy Shopify image columns.
  * @param {string} csv CSV text with its header row.
  * @param {number|null} [batchLimit=null] Limit on unique image URLs selected in export order, or null for the whole catalog.
@@ -433,6 +455,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
       let csv;
       let previousDataset = null;
       let costSample = null;
+      let checkedZipPaths = 0;
       if (isSample) {
         setSampleLoading(true);
         status.textContent = 'Loading the public sample CSV…';
@@ -442,8 +465,16 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
       } else {
         const previousFiles = form.elements.previousDataset.files;
         const sampleSummary = form.elements.storageSample.files[0];
+        const retainedZip = form.elements.previousZip?.files[0];
+        if (retainedZip && previousFiles.length !== 1) {
+          throw new Error('Choose the one previous run Output JSON that belongs to this ZIP.');
+        }
         csv = await readSource();
         if (previousFiles.length) previousDataset = await readArchiveExports(previousFiles);
+        if (retainedZip) {
+          const zipPaths = await readZipEntryPaths(retainedZip);
+          checkedZipPaths = checkRetainedZip(previousDataset.archives[0].rows, zipPaths);
+        }
         if (sampleSummary) {
           try {
             costSample = JSON.parse(await sampleSummary.text());
@@ -466,10 +497,13 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
       const missing = prepared.unavailable
         ? ` ${prepared.unavailable.toLocaleString('en-US')} ${prepared.unavailable === 1 ? 'URL returned' : 'URLs returned'} 404 or 410 in an earlier run. Review the links before choosing to retry them.`
         : '';
+      const zipNote = checkedZipPaths
+        ? ` The selected ZIP lists all ${checkedZipPaths.toLocaleString('en-US')} reported file paths.`
+        : '';
       if (!prepared.input) {
-        status.textContent = missing
+        status.textContent = (missing
           ? `No eligible URLs for this batch. ${prepared.completed.toLocaleString('en-US')} already have a matching ZIP entry.${missing}`
-          : `The selected ZIP exports cover all ${prepared.completed.toLocaleString('en-US')} unique images in this catalog.`;
+          : `The selected ZIP exports cover all ${prepared.completed.toLocaleString('en-US')} unique images in this catalog.`) + zipNote;
         return;
       }
       const budget = estimateShopifyBudget(prepared.count, prepared.input.optimizeImages, prepared.input.maxTotalChargeUsd, costSample);
@@ -490,7 +524,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
         : '';
       const sampleCap = isSample ? ' The sample uses a $0.01 Actor cap.' : '';
       const imageLabel = count === 1 ? 'unique image URL' : 'unique image URLs';
-      status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred}${missing}${otherFormat} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.${sampleCap}`;
+      status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred}${missing}${otherFormat} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.${sampleCap}${zipNote}`;
       smallerBatch = budget.smallerBatch;
       projectedStoredMiB = budget.storedMiB;
       const storageNote = budget.storedMiB === null
