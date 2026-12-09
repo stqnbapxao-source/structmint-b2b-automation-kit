@@ -6,7 +6,7 @@ import { stableSheetsUrlKey } from './sheets-url-key.mjs';
  * @param {string} csv Google Sheets CSV export with headers in row 1.
  * @param {string} column Header of the existing key column.
  * @param {'exact'|'url'} mode Trimmed text matching or the kit's tracking-only URL comparison.
- * @returns {{rowsChecked: number, duplicateGroups: number[][], blankRows: number[], invalidRows: number[]}} Physical Sheet row numbers grouped by issue.
+ * @returns {{rowsChecked: number, duplicateGroups: number[][], blankRows: number[], invalidRows: number[], urlKeyColumn?: string}} Physical Sheet rows grouped by issue and a paste-ready URL key column for a clean export.
  * @throws {Error} If the CSV does not have an unambiguous header and data rows.
  */
 export function inspectSheetKeys(csv, column, mode) {
@@ -20,6 +20,8 @@ export function inspectSheetKeys(csv, column, mode) {
   const groups = new Map();
   const blankRows = [];
   const invalidRows = [];
+  const urlKeys = mode === 'url' && !headers.some(cell => cell.trim().toLowerCase() === 'stableurlkey')
+    ? ['stableUrlKey', ...rows.map(() => '')] : null;
   let rowsChecked = 0;
   for (const [index, row] of rows.entries()) {
     if (row.every(cell => !cell.trim())) continue;
@@ -42,9 +44,15 @@ export function inspectSheetKeys(csv, column, mode) {
     const group = groups.get(key) ?? [];
     group.push(rowNumber);
     groups.set(key, group);
+    if (urlKeys) urlKeys[index + 1] = key;
   }
   if (!rowsChecked) throw new Error('Include a header row and at least one data row.');
-  return { rowsChecked, duplicateGroups: [...groups.values()].filter(rows => rows.length > 1), blankRows, invalidRows };
+  const duplicateGroups = [...groups.values()].filter(rows => rows.length > 1);
+  const report = { rowsChecked, duplicateGroups, blankRows, invalidRows };
+  if (urlKeys && !duplicateGroups.length && !blankRows.length && !invalidRows.length) {
+    return { ...report, urlKeyColumn: urlKeys.join('\n') };
+  }
+  return report;
 }
 
 /**
@@ -53,9 +61,12 @@ export function inspectSheetKeys(csv, column, mode) {
  * @returns {void}
  */
 export function mountSheetKeyAudit(form) {
-  const { csvFile, pastedCsv, keyColumn, keyMode, auditResult } = form.elements;
+  const { csvFile, pastedCsv, keyColumn, keyMode, auditResult, urlKeyOutput } = form.elements;
   const result = form.querySelector('#sheets-key-audit-result');
   const status = form.querySelector('#sheets-key-audit-status');
+  const keyPreview = form.querySelector('#sheets-key-column-preview');
+  const copyKeys = form.querySelector('#sheets-key-column-copy');
+  const copyStatus = form.querySelector('#sheets-key-column-status');
   let revision = 0;
 
   /** Clear the visible report when the selected input changes. @returns {void} */
@@ -63,7 +74,24 @@ export function mountSheetKeyAudit(form) {
     revision++;
     result.hidden = true;
     auditResult.value = '';
+    keyPreview.hidden = true;
+    urlKeyOutput.value = '';
+    copyStatus.textContent = '';
     status.textContent = '';
+  }
+
+  /** Copy the latest checked URL column or select it for manual copying. @returns {Promise<void>} Copy outcome is shown in the form. */
+  async function copyUrlKeys() {
+    const started = revision;
+    try {
+      await navigator.clipboard.writeText(urlKeyOutput.value);
+      if (started === revision) copyStatus.textContent = 'Key column copied.';
+    } catch {
+      if (started !== revision) return;
+      urlKeyOutput.focus();
+      urlKeyOutput.select();
+      copyStatus.textContent = 'Key column selected. Use your device’s Copy command.';
+    }
   }
 
   form.addEventListener('input', clear);
@@ -77,7 +105,7 @@ export function mountSheetKeyAudit(form) {
       if (file && pasted.trim()) throw new Error('Choose a CSV file or paste CSV in the box.');
       const csv = file ? await file.text() : pasted;
       if (started !== revision) return;
-      const { rowsChecked, duplicateGroups, blankRows, invalidRows } = inspectSheetKeys(csv, keyColumn.value, keyMode.value);
+      const { rowsChecked, duplicateGroups, blankRows, invalidRows, urlKeyColumn } = inspectSheetKeys(csv, keyColumn.value, keyMode.value);
       const lines = duplicateGroups.map(rows => `Repeated key in rows ${rows.join(', ')}`);
       if (blankRows.length) lines.push(`Blank keys in rows ${blankRows.join(', ')}`);
       if (invalidRows.length) lines.push(`Invalid URL keys in rows ${invalidRows.join(', ')}`);
@@ -86,9 +114,16 @@ export function mountSheetKeyAudit(form) {
         auditResult.value = lines.join('\n');
         result.hidden = false;
       }
+      if (urlKeyColumn) {
+        urlKeyOutput.value = urlKeyColumn;
+        keyPreview.hidden = false;
+      } else if (keyMode.value === 'url' && !lines.length) {
+        status.textContent += ' The CSV already has a stableUrlKey column.';
+      }
     } catch (error) {
       if (started === revision) status.textContent = error instanceof Error ? error.message : 'Could not read the CSV.';
     }
   });
+  copyKeys.addEventListener('click', copyUrlKeys);
   form.hidden = false;
 }

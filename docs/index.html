@@ -592,12 +592,20 @@
               <textarea name="auditResult" rows="5" readonly></textarea>
             </label>
           </div>
+          <div id="sheets-key-column-preview" hidden>
+            <p>Paste this column into the first row of a blank column on a test tab with the same row order. Use the same key rule for the incoming batch and keep the original URL column.</p>
+            <label>Stable URL keys
+              <textarea name="urlKeyOutput" rows="5" readonly spellcheck="false"></textarea>
+            </label>
+            <button type="button" class="btn" id="sheets-key-column-copy">Copy stable URL key column</button>
+            <p id="sheets-key-column-status" role="status"></p>
+          </div>
         </form>
         <p class="estimate-notes"><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#keep-the-same-google-sheets-row-across-syncs">Resolve the flagged rows and run an upsert preview</a> &middot; <a href="#sheets-support-request">Share a Sheets sync issue</a>.</p>
       </div>
       <script type="module">
         import { mountSheetsUrlKeyComparison } from './sheets-url-key.mjs';
-        import { mountSheetKeyAudit } from './sheets-key-audit.mjs';
+        import { mountSheetKeyAudit } from './sheets-key-audit.mjs?v=2';
         mountSheetsUrlKeyComparison(document);
         mountSheetKeyAudit(document.querySelector('#sheets-key-audit-form'));
         const nativeSheetsPreview = document.querySelector('#native-sheets-preview');
