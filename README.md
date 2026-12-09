@@ -647,10 +647,20 @@ To try Google Sheets Sync with a single sample record, [see the preview CSV or o
 
 Use the [synthetic fee schedule](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/borderless-fees-before.pdf) to test against the reference `003`. The PDF actor accepts public document URLs. Keep private payment records in your approved document-processing workflow and use a synthetic file for this example.
 
-1. Run [PDF Table Watch](https://apify.com/structmint/pdf-structured-tables-watch) on the one sample PDF with `tableStrategy: "text"`. Keep the successful run ID.
+1. Open [PDF Table Watch input in Apify](https://console.apify.com/actors/DCkQiVeERzDAvz1VC/input) and paste the JSON below. Set **Memory** to **512 MB** and **Maximum cost per run** to **$0.01** in **Run options**. Run once and keep the successful run ID.
+
+   ```json
+   {
+     "pdfUrls": ["https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/borderless-fees-before.pdf"],
+     "tableStrategy": "text",
+     "watchMode": false,
+     "includeRagChunks": false
+   }
+   ```
+
 2. Import [PDF Reference Lookup](./workflows/n8n/19-pdf-reference-lookup.json). Enter the run ID under **PDF Run and Lookup** and select the same Apify Header Auth credential in all three HTTP nodes. The workflow checks the existing run's OUTPUT first. It reads the Dataset only when the summary confirms one requested, processed and emitted PDF with zero failures. An incomplete or unavailable summary returns `REVIEW_SOURCE` with the original run link.
-3. Run manually with the default reference `003` and headers `Code` and `Rate`. Check that **Match PDF Reference** returns `MATCHED`, value `19.00`, and the source URL and page. Use the exact table headers for a different layout.
-4. Add an **If** node to send only `MATCHED` rows to [Google Sheets → Append or Update Row](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.googlesheets/sheet-operations/#append-or-update-row). Use a unique text key in the destination, such as the reference for a sheet containing one report. If a reference can repeat across reports, build the destination key from the report and reference. Route zero or multiple matches, repeated Sheet references, incomplete extraction, and scan-only pages to review.
+3. Run manually with the default reference `003` and headers `Code` and `Rate`. Check that **Match PDF Reference** returns `MATCHED`, value `19.00`, and page `1` of the sample PDF. The workflow reads the same run each time you check a different reference. Use the exact table headers for a different layout.
+4. Add an **If** node to send only `MATCHED` rows to [Google Sheets → Append or Update Row](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.googlesheets/sheet-operations/#append-or-update-row). Set **Options → Cell Format → Let n8n format** to preserve text input such as `003`. Choose a unique **Column to Match On** and map the reference to it. For a sheet shared by multiple reports, use a key that includes the report identity and reference. Test twice with the same run ID on a scratch tab and confirm that one row with text key `003` remains. Route zero or multiple matches, repeated Sheet references, incomplete extraction, and scan-only pages to review.
 
 To connect existing Google Sheets rows, insert **Edit Fields** after **Google Sheets → Get Row(s)** and connect it to **Validate Lookup**. Map the calculated text value for each row into `reference`, for example `{{ $json["Payment Reference"] }}`. When the reference has leading zeros, return it as text from the Sheet formula. Set `existingRunId`, `referenceColumn`, and `valueColumn` to the same values on every item. The lookup makes one set of read requests for that PDF. Use the result's own `reference` field as the destination key for a one-column lookup.
 
