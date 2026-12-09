@@ -76,7 +76,7 @@ Connect Bulk Media, Dataset Merger, Audio, or Sheets Sync after an upstream Apif
 |---|---|---|
 | **[Bulk File & Image Downloader](https://apify.com/structmint/bulk-file-media-downloader)** (`bulk-file-media-downloader`) | `sourceDatasetId` (`{{resource.defaultDatasetId}}`) + `urlFieldPaths` | **`$0.34005` on Free** for 100 downloads converted to WebP, 20 MiB sent to S3/R2, no Apify file storage, and 1 GB memory. [Estimate your batch](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-media-cost). |
 | **[Dataset Deduplicator & CSV/Excel Exporter](https://apify.com/structmint/dataset-lead-dedupe-normalizer)** (`dataset-lead-dedupe-normalizer`) | `sourceDatasetIds: ["{{resource.defaultDatasetId}}"]` | **`$1.80005` on Free or Bronze** for 6,000 cleaned output rows and Actor start at 512 MB. CSV and native Excel are included. |
-| **[Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber)** (`audio-podcast-transcriber`) | `sourceDatasetId` (`{{resource.defaultDatasetId}}`) + optional `audioUrlField` (auto-detects `audioUrl`, `enclosureUrl`, `mediaUrl`, etc.) | For one 60-minute file at 2 GB on Free or Bronze, Actor events total **`$0.33010`** with local Whisper `tiny`/`base` or **`$0.15010`** with BYOK. Optional RAG adds an Actor charge. BYOK provider usage is billed by the provider. |
+| **[Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber)** (`audio-podcast-transcriber`) | `sourceDatasetId` (`{{resource.defaultDatasetId}}`) + `audioUrlField` for [RSS Normalizer output](#connect-rss-normalizer-to-audio-in-apify) | For one 60-minute file at 2 GB on Free or Bronze, Actor events total **`$0.33010`** with local Whisper `tiny`/`base` or **`$0.15010`** with BYOK. Optional RAG adds an Actor charge. BYOK provider usage is billed by the provider. |
 | **[Google Sheets Dataset Sync](https://apify.com/structmint/google-sheets-dataset-sync)** | `sourceDatasetId` (`{{resource.defaultDatasetId}}`), `operationMode: "export_service_account"`, and `dryRun: true` for preview | [Preview two rows before writing to a sheet](#preview-an-apify-dataset-for-google-sheets). |
 
 Download the [sample Excel, CSV, WebP ZIP, and Whisper captions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sample-outputs) produced from the public demo inputs.
@@ -475,6 +475,25 @@ For a large WAV or video, enter the largest source download size in the estimate
 In n8n, use a **built-in Whisper Tiny or Base** quote, since the template runs Whisper Base. Match the maximum duration, episode count, RAM and charge limit in **Podcast Feed Config**. Set `memoryMbytes` to `1024`, `2048`, or `4096`. Turn `includeRagChunks` off if the quote has RAG off and you only need SRT, WebVTT or Markdown. Read those files in **Keep Audio Caption Receipt**. The receipt includes billed minutes per episode, the event counts from the Actor’s `OUTPUT`, and counts for failed, silent, and previously processed episodes. Check the Apify run for the Actor-start charge. If Watch skipped an episode, use the earlier completed run for that feed and namespace to get its captions. Turn RAG on when you want the separate vector-ready output and include the per-episode RAG charge in the quote. Watch skips previously processed episodes in that namespace. To index an episode you already transcribed with RAG off, use the Markdown from that run.
 
 To transcribe older episodes, open the feed's Dataset and copy the exact `enclosureAudioUrl` values for those episodes. The Actor selects the newest `maxEpisodesPerFeed` entries before checking Watch history, so repeating a run with a small feed limit won't advance through old episodes. In [the n8n podcast template](./workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json), enter the file URLs one per line in **Manual Recovery Config → manualEpisodeUrls**. Leave the existing run ID blank. Use the same watch namespace for the same feed and make sure no other run is active in that namespace. Set the duration and charge cap for the batch in **Podcast Feed Config**. The manual run uses the specified URLs, and the schedule uses the feed.
+
+### Connect RSS Normalizer to Audio in Apify
+
+Use a completed RSS Normalizer run to check that the first row contains the public audio URL and title of the episode you want. Some feeds have article rows with an empty `enclosureAudioUrl`. For a one-episode test, choose a source run whose first row has the enclosure.
+
+From the RSS Normalizer's **Integrations → Add integration**, pick **Audio & Podcast Transcriber**. Use **Run succeeded** and paste the following in the target input. The Dataset reference comes from the source run, and `audioUrlField` tells the current Audio build to use the enclosure.
+
+```json
+{
+  "sourceDatasetId": "{{resource.defaultDatasetId}}",
+  "audioUrlField": "enclosureAudioUrl",
+  "maxDatasetItems": 1,
+  "modelSize": "base",
+  "includeSrt": true,
+  "includeVtt": true
+}
+```
+
+Before testing with that completed run, choose a maximum charge for its episode duration and RAM. **Test integration** launches a real target run. When it finishes, find the episode in the Dataset and use `kvsArtifacts` to locate the caption files. Use one trigger for the feed if you enable recurring delivery. [Apify integration setup](https://docs.apify.com/integrations/actors) · [Estimate the Audio run](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost).
 
 ### Switch an OpenAI BYOK audio job to built-in Whisper
 
