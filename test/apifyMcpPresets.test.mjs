@@ -63,3 +63,18 @@ test('the capped OAuth preset uses the official run tool and documents a one-fil
   assert.equal(example.input.createZipArchive, true);
   assert.equal(example.input.maxTotalChargeUsd, undefined);
 });
+
+test('the main StructMint skill launches the same capped sample and keeps its run ID', () => {
+  const skill = readFileSync(new URL('../skills/structmint-automation/SKILL.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const sample = skill.split('#### Try one image and retrieve the ZIP\n')[1];
+  const skillExample = JSON.parse(sample.match(/```json\r?\n([\s\S]*?)```/)[1]);
+  const guide = readme.split('#### Apify OAuth with a run budget\n')[1];
+  const guideExample = JSON.parse(guide.match(/```json\r?\n([\s\S]*?)```/)[1]);
+  const { waitSecs, ...launch } = skillExample;
+
+  assert.equal(waitSecs, 0);
+  assert.deepEqual(launch, guideExample);
+  assert.match(sample, /get-actor-run/);
+  assert.match(sample, /output\.archive/);
+});

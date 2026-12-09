@@ -1,6 +1,6 @@
 ---
 name: structmint-automation
-version: 1.2.1
+version: 1.2.2
 description: "Automate document OCR, deterministic PDF table extraction and diffing, Whisper podcast/video transcription, bulk media WebP/R2/S3 downloads, AI image upscaling, CSV/Excel deduplication, Google Sheets upserts, and bulk PageSpeed Core Web Vitals audits via StructMint's zero-dependency MCP server or Remote Streamable HTTP gateway."
 ---
 
@@ -30,6 +30,33 @@ https://mcp.apify.com?tools=fetch-actor-details,call-actor
 Choose a StructMint Actor from the table below. [Start with the Apify samples](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#apify-samples) to check inputs, outputs, and pricing.
 
 Use `fetch-actor-details` to inspect pricing and input fields. For a run, use `call-actor` with the selected Actor ID in `actor`, the Actor fields in `input`, and the confirmed USD limit in `callOptions.maxTotalChargeUsd`. Keep the same run ID for status and output retrieval. [Apify MCP connection and tool reference](https://docs.apify.com/mcp).
+
+#### Try one image and retrieve the ZIP
+
+You can [preview sample files](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sample-outputs) before signing in. After the user approves the sample URL and the **$0.01 Actor charge cap**, submit these arguments once to `call-actor`.
+
+```json
+{
+  "actor": "structmint/bulk-file-media-downloader",
+  "input": {
+    "urlsText": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png",
+    "extractFromWebpages": false,
+    "optimizeImages": true,
+    "imageFormat": "webp",
+    "maxWidth": 1200,
+    "storeInKvs": true,
+    "createZipArchive": true,
+    "maxFiles": 1
+  },
+  "waitSecs": 0,
+  "callOptions": {
+    "memory": 1024,
+    "maxTotalChargeUsd": 0.01
+  }
+}
+```
+
+Save the returned run ID. Use `get-actor-run` with that ID in `runId`. When the run is `SUCCEEDED`, open `output.archive` if present, or download `ARCHIVE.zip` from the run's key-value store in [Apify Console](https://console.apify.com/actors/runs). Keep signed download URLs private. If the launch response times out before returning an ID, check the Actor's recent runs by time and input before submitting the same request.
 
 ### StructMint gateway or pinned stdio
 
