@@ -112,6 +112,40 @@ test('a unique match preserves the text reference and verbatim value with source
   assert.equal(lookup([custom], { ...settings, reference: '0004', referenceColumn: 'Referencia', valueColumn: 'Importe' }).value, '5,20');
 });
 
+test('returns the same Sheet key across verified editions and separates different reports', () => {
+  const oldConfig = { ...settings, expectedPdfUrl: sourceUrl, reportKey: 'monthly-fees' };
+  const earlier = lookup([document], oldConfig);
+  assert.equal(earlier.upsertKey, '["monthly-fees","","003"]');
+  const laterUrl = 'https://example.org/synthetic-fees-next.pdf';
+  const next = { ...document, sourceUrl: laterUrl, tables: [{ ...table, records: [{ Code: '003', Rate: '21.00' }] }] };
+  const later = lookup([next], { ...oldConfig, expectedPdfUrl: laterUrl });
+  const another = lookup([next], { ...oldConfig, expectedPdfUrl: laterUrl, reportKey: 'other-fees' });
+  assert.equal(later.upsertKey, earlier.upsertKey);
+  assert.notEqual(another.upsertKey, earlier.upsertKey);
+  const sheet = new Map([earlier, later, another].map(row => [row.upsertKey, row.value]));
+  assert.deepEqual([...sheet.values()], ['21.00', '21.00']);
+  const wrongSource = lookup([next], oldConfig);
+  assert.equal(wrongSource.upsertKey, undefined);
+  assert.equal(wrongSource.status, 'REVIEW_SOURCE');
+});
+
+test('withholds keys for ambiguous rows and preserves a qualifying section in a matched key', () => {
+  const config = { ...settings, expectedPdfUrl: sourceUrl, reportKey: 'monthly-fees', qualifierColumn: 'section', qualifier: 'South depot' };
+  const section = { ...table, sectionTitle: 'South depot' };
+  const matched = lookup([{ ...document, tables: [section] }], config);
+  assert.equal(matched.upsertKey, '["monthly-fees","South depot","003"]');
+  const duplicate = lookup([{ ...document, tables: [section, section] }], config);
+  assert.equal(duplicate.status, 'REVIEW_MATCH');
+  assert.equal(duplicate.upsertKey, undefined);
+});
+
+test('requires one text report key and an exact edition URL for a shared Sheet key', () => {
+  const config = { ...settings, reportKey: 'monthly-fees', expectedPdfUrl: sourceUrl };
+  assert.throws(() => execute('Validate Lookup', { ...config, expectedPdfUrl: '' }), /expected PDF URL.*report key/i);
+  assert.throws(() => execute('Validate Lookup', { ...config, reportKey: 2 }), /report key must be text/i);
+  assert.throws(() => execute('Validate Lookup', [config, { ...config, reference: '3', reportKey: 'other' }]), /same report key/i);
+});
+
 test('routes an otherwise valid match from a different PDF to source review', () => {
   const expectedPdfUrl = 'https://example.org/fees-edition-b.pdf';
   assert.equal(lookup([document]).value, '19.00');
