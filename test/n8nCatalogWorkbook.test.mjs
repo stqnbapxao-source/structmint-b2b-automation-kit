@@ -43,6 +43,32 @@ test('the workbook sample starts once, with Header Auth and a separate read-only
   assert.equal(nodes.get('Complete Dataset?').parameters.conditions.conditions[0].leftValue, '={{ $json.datasetReady }}');
 });
 
+test('status and download read errors fail with the original run and recovery instructions', () => {
+  const receipt = { runId: 'exampleDedupeRun', runUrl: 'https://console.apify.com/view/runs/exampleDedupeRun' };
+  const statusNode = nodes.get('Read Apify Run Status');
+  const downloadNode = nodes.get('Download Excel Workbook');
+  assert.equal(statusNode.onError, 'continueRegularOutput');
+  assert.equal(downloadNode.onError, 'continueRegularOutput');
+
+  const apifyError = { json: { error: 'Request failed with status code 403' } };
+  for (const name of ['Check Apify Run Status', 'Return Workbook and Run ID']) {
+    const script = nodes.get(name).parameters.jsCode;
+    const context = {
+      $: key => {
+        assert.equal(key, 'Keep Apify Run ID');
+        return { first: () => ({ json: receipt }) };
+      },
+      $input: { first: () => apifyError },
+    };
+    assert.throws(() => runInNewContext(`(() => {${script}})()`, context), error => {
+      assert.ok(error.message.includes(receipt.runUrl));
+      assert.match(error.message, /existingRunId/);
+      assert.ok(!error.message.includes(apifyError.json.error));
+      return true;
+    });
+  }
+});
+
 test('returns the workbook binary and reports each count from its own source', () => {
   const receipt = { runId: 'exampleDedupeRun', runUrl: 'https://console.apify.com/view/runs/exampleDedupeRun' };
   const item = { binary: { workbook: { fileName: 'OUTPUT.xlsx' } } };
