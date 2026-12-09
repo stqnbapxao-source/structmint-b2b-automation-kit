@@ -1190,8 +1190,8 @@
             <summary>Prepare Actor input for this batch</summary>
             <label for="audio-run-source">Audio source</label>
             <select id="audio-run-source" name="audioSource">
-              <option value="files">Audio or video file URLs</option>
-              <option value="feed">One podcast RSS or Atom feed</option>
+              <option value="files">Audio/video files or episode links</option>
+              <option value="feed">Apple Podcasts show, RSS or Atom feed</option>
             </select>
             <label id="audio-run-urls-label" for="audio-run-urls">Public audio or video URLs, one per duration in the same order</label>
             <textarea id="audio-run-urls" name="mediaUrls" rows="3" spellcheck="false"></textarea>
@@ -1286,11 +1286,11 @@
           const { durations, engine, maxDurationMinutes, largestFileMiB, tier, memoryGb, includeRag, runInput, makeUrl, audioSource, provider } = audioCostForm.elements;
           const feedMode = audioSource.value === 'feed';
           audioRunUrlsLabel.textContent = feedMode
-            ? 'Public RSS or Atom feed URL'
-            : 'Public audio or video URLs, one per duration in the same order';
+            ? 'Public RSS or Atom feed URL or Apple Podcasts show link'
+            : 'Public media or episode links, one per duration in the same order';
           audioRunSourceNotes.textContent = feedMode
-            ? 'Enter durations for the newest episodes you want to process. The number of durations sets the episode limit for this run.'
-            : 'For a feed, choose the podcast source and enter the episode durations. For a short built-in sample, use Try one 12-second audio sample in Apify.';
+            ? 'Use an Apple Podcasts show link or a feed and enter durations for the newest episodes you want to process. The number of durations sets the episode limit.'
+            : 'Paste direct file URLs, public Drive or Dropbox links, or Apple Podcasts episode links with ?i=. For a short built-in sample, use Try one 12-second audio sample in Apify.';
           audioRunProvider.hidden = engine.value !== 'byok';
           audioOpenAiRetirement.hidden = engine.value !== 'byok' || provider.value !== 'openai';
           audioRunResult.hidden = true;
@@ -1343,10 +1343,12 @@
         /**
          * Parses distinct public source URLs without fetching them.
          * @param {string} text Source URLs, one per line.
+         * @param {boolean} feedMode Whether the estimate covers episodes from one feed.
+         * @param {number} fileCount Number of quoted files or episodes.
          * @returns {string[]} Normalized HTTP or HTTPS URLs.
-         * @throws {Error} If any address is invalid, contains user credentials, or is repeated.
+         * @throws {Error} If an address is invalid, repeated, contains credentials, or conflicts with the quote.
          */
-        function readAudioSourceUrls(text) {
+        function readAudioSourceUrls(text, feedMode, fileCount) {
           const urls = text.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
             let url;
             try {
@@ -1356,6 +1358,18 @@
             }
             if (!/^https?:\/\//i.test(line) || /\s/.test(line) || url.username || url.password) {
               throw new Error('Use public HTTP or HTTPS URLs without credentials.');
+            }
+            if (url.hostname === 'podcasts.apple.com') {
+              const episodeId = url.searchParams.get('i')?.trim();
+              if (!/\/id\d+(?:\/|$)/.test(url.pathname) || (episodeId && !/^\d+$/.test(episodeId))) {
+                throw new Error('Copy an Apple Podcasts show or episode link from its Share menu.');
+              }
+              if (!episodeId && !feedMode) {
+                throw new Error('For a show link, select Apple Podcasts show, RSS or Atom feed and enter the newest episode durations.');
+              }
+              if (episodeId && feedMode && fileCount > 1) {
+                throw new Error('This Apple Podcasts link points to a single episode. Enter one duration or use its show link for several episodes.');
+              }
             }
             url.hash = '';
             return url.href;
@@ -1378,8 +1392,8 @@
           }
           const { mediaUrls, audioSource, engine, provider, memoryGb, includeRag, watchNamespace, runInput, makeUrl } = audioCostForm.elements;
           try {
-            const urls = readAudioSourceUrls(mediaUrls.value);
             const feedMode = audioSource.value === 'feed';
+            const urls = readAudioSourceUrls(mediaUrls.value, feedMode, estimate.fileCount);
             if (feedMode && urls.length !== 1) throw new Error('Enter one public podcast feed URL.');
             if (!feedMode && urls.length !== estimate.fileCount) throw new Error(`Enter exactly ${estimate.fileCount} file URLs to match the durations above.`);
             const source = feedMode

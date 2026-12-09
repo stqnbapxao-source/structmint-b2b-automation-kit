@@ -261,6 +261,36 @@ test('rejects mismatched or duplicate file URLs and clears prepared input when t
   assert.equal(changed.runHidden, true);
 });
 
+test('prepares an Apple Podcasts show as a feed with the quoted number of episodes', () => {
+  const show = 'https://podcasts.apple.com/us/podcast/example/id1200361736';
+  const options = { durations: '0:12\n1:01', urls: show };
+  const result = estimate({ ...options, audioSource: 'feed' });
+  assert.match(result.runUrlsLabel, /Apple Podcasts show/);
+  assert.deepEqual(result.input.rssFeedUrls, [show]);
+  assert.equal(result.input.maxEpisodesPerFeed, 2);
+  const wrongMode = estimate({ durations: '0:12', urls: show });
+  assert.equal(wrongMode.input, null);
+  assert.match(wrongMode.runStatus, /select Apple Podcasts show/);
+});
+
+test('prepares one Apple Podcasts episode and prevents quoting it as multiple episodes', () => {
+  const episode = 'https://podcasts.apple.com/us/podcast/example/id1200361736?i=1000675092345';
+  const single = estimate({ durations: '0:12', urls: episode });
+  assert.deepEqual(single.input.mediaUrls, [episode]);
+  assert.equal(new URL(single.makeUrl).searchParams.get('maxTotalChargeUsd'), '0.01');
+  const previousSingleFeed = estimate({ durations: '0:12', urls: episode, audioSource: 'feed' });
+  assert.equal(previousSingleFeed.input.maxEpisodesPerFeed, 1);
+  const multiple = estimate({ durations: '0:12\n1:01', urls: episode, audioSource: 'feed' });
+  assert.equal(multiple.input, null);
+  assert.equal(multiple.makeUrl, '');
+  assert.match(multiple.runStatus, /a single episode/);
+  for (const badUrl of [episode.replace('i=1000675092345', 'i=wrong'), 'https://podcasts.apple.com/us/browse']) {
+    const invalid = estimate({ durations: '0:12', urls: badUrl });
+    assert.equal(invalid.input, null);
+    assert.match(invalid.runStatus, /Copy an Apple Podcasts show or episode link/);
+  }
+});
+
 test('uses the quoted episode count as the limit for a single RSS or Atom feed', () => {
   const feed = 'https://example.test/podcast.xml';
   const result = estimate({ audioSource: 'feed', durations: '0:12\n1:01', urls: feed, includeRag: true });

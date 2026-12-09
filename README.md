@@ -426,7 +426,7 @@ To try the first Dataset row, open [Audio & Podcast Transcriber](https://apify.c
 }
 ```
 
-Set a run charge limit after checking the episode duration with the [audio cost estimator](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost). For a podcast feed, enter the duration of its newest episode and choose **One podcast RSS or Atom feed** under **Prepare Actor input for this batch**. The generated input limits the first run to one episode. Open the run's Output to check the transcript and captions.
+Set a run charge limit after checking the episode duration with the [audio cost estimator](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost). For a podcast feed or an Apple Podcasts show link, enter the duration of its newest episode and choose **Apple Podcasts show, RSS or Atom feed** under **Prepare Actor input for this batch**. The generated input limits the first run to one episode. For a specific Apple Podcasts episode, choose **Audio/video files or episode links** and paste the link with its `?i=` parameter. Open the run's Output to check the transcript and captions.
 
 If you plan to keep watching that feed after the trial, enter a unique **Watch namespace** before preparing the first input. Then copy the same value to `watchNamespace` in n8n or Make and use the same Apify account. This preserves the history of successfully transcribed episodes. Review the first run's receipt before starting another run.
 
