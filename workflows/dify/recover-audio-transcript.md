@@ -8,12 +8,16 @@ The [Dify Marketplace plugin](https://marketplace.dify.ai/plugin/structmint/stru
 
 If you have installed version `0.2.1` and your Audio tool exposes `existing_run_id`, save `run_id` from the first call. For a `PENDING` or `RESULT_UNAVAILABLE` response, clear the new audio, RSS and dataset inputs and pass the saved ID in `existing_run_id`. If you have the run ID and can't use that field, follow the HTTP workflow below.
 
+## Import the read-only workflow
+
+Import the [Dify app package](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/recover-audio-transcript.ifpkg) or the [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/recover-audio-transcript.yml) into your private workspace. The workflow uses built-in Dify nodes. Set `APIFY_TOKEN` in the workflow's environment variables using an Apify credential authorized to read the run. If the importer omits the empty placeholder, create `APIFY_TOKEN` as a Secret. Enter the original run ID in **Existing Apify run** and select **Test Run**. If the run has finished successfully, the workflow returns a preview of the first transcript and a link to the original run. Otherwise it returns the run status and link so you can check again with that same ID. [Dify app import](https://docs.dify.ai/en/cloud/use-dify/workspace/export-import-apps).
+
 ## Keep the run ID
 
 - **Already timed out?** In the [Actor's Apify Console](https://console.apify.com/actors/Dc3moxoOnHkdwRRAI), open **Runs** and match the start time and the input audio. Copy the ID from the end of the matching run URL. Check this list before submitting the same audio again.
 - **Starting a new job?** Start it once from Apify Console with a spending limit you have chosen, then copy the run ID. If you already use the [StructMint MCP gateway](../../README.md#option-a--hosted-streamable-http-endpoint-zero-install--free-discovery), its `structmint_transcribe_audio_podcast` response includes `runId` and `runUrl`. Save the ID even when `outputState` is `PENDING`.
 
-## Set up the recovery workflow
+## Build the workflow in the editor
 
 Create a private Dify Workflow. In its **User Input** node, add the required text field `run_id`. Create a secret-type environment variable called `APIFY_TOKEN` with access to the Apify run and its dataset. Use the variable picker to insert that secret after `Bearer ` in the `Authorization` header of both HTTP Request nodes. Keep the workflow private to the people authorized to read the transcript.
 
