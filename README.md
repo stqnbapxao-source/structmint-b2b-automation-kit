@@ -289,6 +289,22 @@ For one product image, use these arguments for `call-actor`. The `input` limits 
 
 Save the returned run ID and pass it as `runId` to `get-actor-run`. When the run is `SUCCEEDED`, open `output.archive` if present, or download `ARCHIVE.zip` from the completed run's key-value store in [Apify Console](https://console.apify.com/actors/runs). Keep signed download URLs private. If the launch response times out before returning an ID, check the Actor's recent runs by time and input before submitting the same request.
 
+#### Use a prepaid Apify token
+
+If you already have an Apify AGI prepaid token, connect your MCP client to `https://mcp.apify.com?tools=fetch-actor-details,call-actor`. Set its `Authorization` header to `Bearer <your prepaid token>` using your client's local secret configuration. Bulk Media, Dataset Merger and Audio Transcriber use limited permissions and are eligible for this connection. Apify's documentation lists the $1 prepaid minimum, 14-day token lifetime and non-refundable unused balance. [Apify prepaid tokens](https://docs.apify.com/agents/payments)
+
+Use [the same capped one-image arguments](#apify-oauth-with-a-run-budget) with `call-actor`. Check your prepaid balance and the per-run cap before starting. Keep the returned run ID and use `get-actor-run` to confirm that it finished. You can retrieve results through the API with the same credential.
+
+```bash
+# Set RUN_ID to your completed Bulk Media run and export APIFY_PREPAID_TOKEN locally.
+curl --fail --silent --show-error \
+  --header "Authorization: Bearer ${APIFY_PREPAID_TOKEN}" \
+  "https://api.apify.com/v2/actor-runs/${RUN_ID}/key-value-store/records/ARCHIVE.zip" \
+  --output ARCHIVE.zip
+```
+
+For Dataset Merger, request `OUTPUT.xlsx` after selecting Excel export. For Audio Transcriber, use `get-actor-run` to find the default key-value store, then list its keys and use the caption filename from that run in the record URL. Keep a local copy before the prepaid account expires. [List record keys](https://docs.apify.com/api/v2/key-value-store-keys-get) · [Read a record from a run](https://docs.apify.com/api/v2/actor-run-key-value-store-record-get)
+
 Using Dify? [Convert a product image to a WebP ZIP](./workflows/dify/product-image-to-webp-zip.md), [merge a catalog CSV and download Excel](./workflows/dify/catalog-dedupe-to-excel.md), [compare two public PDF editions](./workflows/dify/compare-public-pdf-editions.md), or [recover a long audio transcript from an existing Apify run](./workflows/dify/recover-audio-transcript.md).
 
 [Check current Actor prices and set a per-run cap in Dify](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/tree/main/packages/dify-plugin#transparent-pay-per-event-pricing--spend-guard).
