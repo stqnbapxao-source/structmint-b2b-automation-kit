@@ -167,6 +167,9 @@ test('the Audio skill caps the 12-second clip and explains how to retrieve capti
   assert.match(sample, /get-actor-run.*runId/);
   assert.match(sample, /get-dataset-items.*SRT\/VTT/);
   assert.match(sample, /kvsArtifacts\.srtUrl.*kvsArtifacts\.vttUrl/);
+  assert.match(sample, /storages\.datasets\.default\.id.*datasetId/);
+  assert.match(sample, /kvsArtifacts\.srtKey.*kvsArtifacts\.vttKey/);
+  assert.match(sample, /storages\.keyValueStores\.default\.id.*keyValueStoreId/);
 });
 
 test('the PDF skill uses one capped document and checks page-level rows', () => {

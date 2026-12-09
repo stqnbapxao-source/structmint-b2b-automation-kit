@@ -724,6 +724,7 @@
         import { mountSavedRunLink } from './run-result-link.mjs?v=2';
         mountSavedRunLink(document.querySelector('#saved-run-link'));
       </script>
+      <p>Using Apify MCP? <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#recover-an-excel-workbook-or-captions-with-apify-mcp">Recover the Excel workbook or captions from the same run</a>.</p>
       <ul class="sample-outputs" aria-labelledby="own-run-files">
         <li><strong>Catalog merge</strong> &middot; Download <code>OUTPUT.xlsx</code> for Excel or <code>OUTPUT.csv</code> for CSV. If the Dataset has fewer rows than expected, open the <code>OUTPUT</code> JSON in the same key-value store and compare <code>data.uniqueCount</code> with the Dataset row count. Use the existing export if it contains the rows you need.</li>
         <li><strong>Catalog images</strong> &middot; Download <code>ARCHIVE.zip</code> if the run saved a ZIP to Apify storage.</li>

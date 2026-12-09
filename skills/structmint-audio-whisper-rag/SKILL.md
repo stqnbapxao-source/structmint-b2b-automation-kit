@@ -1,6 +1,6 @@
 ---
 name: structmint-audio-whisper-rag
-version: 1.0.3
+version: 1.0.4
 description: "Transcribe long-form MP3/MP4/WAV audio, video, and Podcast RSS feeds with incremental episode deduplication (`onlyNew: true`), generating timestamped SRT/VTT captions, Markdown, and token-bounded RAG chunks without 25 MB Whisper upload failures ($0.0055/min or $0.0025/min BYOK, $5/mo free Apify credit)."
 ---
 
@@ -105,7 +105,7 @@ Preview the [sample transcript and captions](https://stqnbapxao-source.github.io
 }
 ```
 
-Keep the returned run ID. Use `get-actor-run` with that `runId` to read the same run if it is still pending or your client stops waiting. After it succeeds, read its dataset with `get-dataset-items` for the transcript and SRT/VTT captions. Each completed record includes `srt` and `vtt` and, when available, the download links `kvsArtifacts.srtUrl` and `kvsArtifacts.vttUrl`. In Apify Console, open that run's Output or its default Key-value store to retrieve the generated captions. The hosted charge estimate at the Free tier is `$0.00560` for one started minute at 2 GB, with a `$0.01` cap on Actor event charges.
+Keep the returned run ID. Use `get-actor-run` with that `runId` to read the same run if it is still pending or your client stops waiting. After it succeeds, pass `storages.datasets.default.id` as `datasetId` to `get-dataset-items` to read the transcript and SRT/VTT captions. For one episode, use `limit: 1` and `fields: "srt,vtt,markdown,kvsArtifacts"`. Use `kvsArtifacts.srtUrl` or `kvsArtifacts.vttUrl` when available. To read a saved caption, use `kvsArtifacts.srtKey` or `kvsArtifacts.vttKey` as `recordKey` and `storages.keyValueStores.default.id` from the run as `keyValueStoreId` in `get-key-value-store-record`. In Apify Console, download the file with the same key from **Storage → Key-value store**. The hosted charge estimate at the Free tier is `$0.00560` for one started minute at 2 GB, with a `$0.01` cap on Actor event charges.
 
 With `structmint_transcribe_audio_podcast` on the StructMint gateway or pinned stdio, keep the same `mediaUrls`. Pass `maxDurationMinutes` within `extraInput`. Copy the other fields from `input` to the top level of the tool arguments, alongside `maxTotalChargeUsd`.
 

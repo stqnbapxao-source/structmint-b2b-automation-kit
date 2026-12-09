@@ -93,6 +93,13 @@ test('the public page places the lookup beside the storage instructions and reta
   assert.match(section, /href="https:\/\/console\.apify\.com\/actors\/runs"/);
   assert.match(section, /Storage (?:&rarr;|→) Key-value store/);
   assert.match(section, /kvsArtifacts[\s\S]*?srtKey[\s\S]*?vttKey[\s\S]*?markdownKey/);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.match(section, /href="[^"]+#recover-an-excel-workbook-or-captions-with-apify-mcp"/);
+  const recovery = readme.split('#### Recover an Excel workbook or captions with Apify MCP\n')[1].split('#### Use a prepaid Apify token')[0];
+  assert.match(recovery, /totalItemCount/);
+  assert.match(recovery, /value\.data\.uniqueCount/);
+  assert.match(recovery, /OUTPUT\.xlsx.*file size/);
+  assert.match(recovery, /\/v2\/actor-runs\/\$\{RUN_ID\}\/key-value-store\/records\/OUTPUT\.xlsx/);
   for (const title of ['pricing-comparison-title', 'community-benchmarks-title']) {
     assert.ok(html.includes(`class="table-scroll" role="region" aria-labelledby="${title}" tabindex="0"`));
   }

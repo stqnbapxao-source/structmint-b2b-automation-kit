@@ -314,6 +314,23 @@ Use these `call-actor` arguments to convert one PNG. The `input` limits the work
 
 Save the returned run ID and check its status with `get-actor-run`. When the run is `SUCCEEDED`, copy `storages.keyValueStores.default.id` from the run response. Use that ID to call `get-key-value-store-record` with `{"keyValueStoreId":"YOUR_STORE_ID","recordKey":"OUTPUT"}`. Open `zipArchiveUrl` from the returned JSON. You can also download `ARCHIVE.zip` from **Storage → Key-value store** in the [same Apify run](https://console.apify.com/actors/runs). Keep signed download URLs private. If the launch response times out before returning an ID, check the Actor's recent runs by time and input before submitting the same request.
 
+#### Recover an Excel workbook or captions with Apify MCP
+
+Call `get-actor-run` with the original `runId`. When it reports `SUCCEEDED`, take the Dataset ID from `storages.datasets.default.id` and the key-value store ID from `storages.keyValueStores.default.id`.
+
+- **Catalog workbook.** Call `get-dataset-items` with `datasetId` and `limit: 1` to check `totalItemCount`. Read `OUTPUT` with `get-key-value-store-record`, using the store ID as `keyValueStoreId`. Compare `value.data.uniqueCount` with the Dataset total before passing rows to another workflow. The published catalog benchmark has **7,200 workbook rows** and **1,166 Dataset rows**. If the `OUTPUT.xlsx` tool response shows only the file size or type, download the workbook from the same run under **Storage → Key-value store**. An authorized API token can also download the workbook with the command below.
+- **Audio captions.** Use `get-dataset-items` with `datasetId`, `limit: 1`, and `fields: "srt,vtt,markdown,kvsArtifacts"` to read one episode. For a saved file, copy its `kvsArtifacts.srtKey`, `vttKey`, or `markdownKey`, then call `get-key-value-store-record` with that `recordKey` and the run's `keyValueStoreId`. You can also download the file by that name in the same run.
+
+```bash
+# Set RUN_ID to your completed Catalog run and export APIFY_TOKEN locally.
+curl --fail --silent --show-error \
+  --header "Authorization: Bearer ${APIFY_TOKEN}" \
+  "https://api.apify.com/v2/actor-runs/${RUN_ID}/key-value-store/records/OUTPUT.xlsx" \
+  --output OUTPUT.xlsx
+```
+
+[Use Apify Console to find files from a run](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#own-run-files) · [Read a record from a run](https://docs.apify.com/api/v2/actor-run-key-value-store-record-get)
+
 #### Use a prepaid Apify token
 
 If you already have an Apify AGI prepaid token, connect your MCP client to `https://mcp.apify.com?tools=fetch-actor-details,call-actor`. Set its `Authorization` header to `Bearer <your prepaid token>` using your client's local secret configuration. Bulk Media, Dataset Merger and Audio Transcriber use limited permissions and are eligible for this connection. Apify's documentation lists the $1 prepaid minimum, 14-day token lifetime and non-refundable unused balance. [Apify prepaid tokens](https://docs.apify.com/agents/payments)
