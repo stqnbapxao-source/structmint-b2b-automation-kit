@@ -86,9 +86,12 @@ function batchSummary(run, output) {
         '/key-value-store/records/' + encodeURIComponent(key) : ''];
     }
     if (name === "batchStatus") {
-      assert.equal(value, '{{if(equal(3.data.status; "FAILED"); "FAILED"; if(equal(3.data.budgetLimitReached; true); "BUDGET_LIMIT"; if(ifempty(3.data.budgetSkippedCount; 0) > 0; "BUDGET_LIMIT"; 3.data.status)))}}');
+      assert.equal(value, '{{if(equal(3.data.status; "FAILED"); "FAILED"; if(equal(3.data.budgetLimitReached; true); "BUDGET_LIMIT"; if(ifempty(3.data.budgetSkippedCount; 0) > 0; "BUDGET_LIMIT"; if(contains(join(ifempty(3.data.warnings; emptyarray); "|"); "unique URLs; truncated to maxFiles="); "FILE_LIMIT"; 3.data.status))))}}');
+      if (output.status === "FAILED") return [name, "FAILED"];
       const limited = output.budgetLimitReached === true || output.budgetSkippedCount > 0;
-      return [name, output.status !== "FAILED" && limited ? "BUDGET_LIMIT" : output.status];
+      if (limited) return [name, "BUDGET_LIMIT"];
+      const fileLimit = (output.warnings ?? []).join("|").includes("unique URLs; truncated to maxFiles=");
+      return [name, fileLimit ? "FILE_LIMIT" : output.status];
     }
     return [name, valueAt(value, modules)];
   }));
@@ -222,4 +225,26 @@ test("the cap evidence can come from either field and an Actor failure takes pri
   assert.equal(batchSummary(run, { ...base, budgetSkippedCount: 1 }).batchStatus, "BUDGET_LIMIT");
   assert.equal(batchSummary(run, { ...base, budgetLimitReached: true }).batchStatus, "BUDGET_LIMIT");
   assert.equal(batchSummary(run, { ...base, status: "FAILED", budgetLimitReached: true }).batchStatus, "FAILED");
+});
+
+test("keeps the ZIP but marks a file queue that dropped input URLs", () => {
+  const run = { id: "existingRun", status: "SUCCEEDED" };
+  const warning = "Discovered 1001 unique URLs; truncated to maxFiles=1000.";
+  const output = {
+    status: "SUCCEEDED", downloadedCount: 1000, zipEntryCount: 1000,
+    zipArchiveKey: "ARCHIVE.zip", warnings: [warning],
+  };
+  const summary = batchSummary(run, output);
+  assert.equal(summary.batchStatus, "FILE_LIMIT");
+  assert.deepEqual(summary.batchWarnings, [warning]);
+  assert.equal(summary.zipEntryCount, 1000);
+  assert.equal(summary.zipRecordUrl,
+    "https://api.apify.com/v2/actor-runs/existingRun/key-value-store/records/ARCHIVE.zip");
+  assert.equal(batchSummary(run, { ...output, warnings: ["One duplicate URL was ignored."] }).batchStatus, "SUCCEEDED");
+  assert.equal(batchSummary(run, { ...output, budgetLimitReached: true }).batchStatus, "BUDGET_LIMIT");
+  assert.deepEqual(batchSummary(run, { ...output, budgetLimitReached: true }).batchWarnings, [warning]);
+  assert.equal(batchSummary(run, { ...output, status: "FAILED" }).batchStatus, "FAILED");
+  assert.equal(batchSummary(run, { ...output, warnings: undefined }).batchStatus, "SUCCEEDED");
+  const perFile = reader.flow.find(node => node.id === 7).mapper.variables;
+  assert.equal(perFile.find(({ name }) => name === "batchWarnings").value, "{{4.batchWarnings}}");
 });

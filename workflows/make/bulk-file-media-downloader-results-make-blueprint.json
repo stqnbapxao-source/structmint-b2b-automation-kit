@@ -220,7 +220,11 @@
           },
           {
             "name": "batchStatus",
-            "value": "{{if(equal(3.data.status; \"FAILED\"); \"FAILED\"; if(equal(3.data.budgetLimitReached; true); \"BUDGET_LIMIT\"; if(ifempty(3.data.budgetSkippedCount; 0) > 0; \"BUDGET_LIMIT\"; 3.data.status)))}}"
+            "value": "{{if(equal(3.data.status; \"FAILED\"); \"FAILED\"; if(equal(3.data.budgetLimitReached; true); \"BUDGET_LIMIT\"; if(ifempty(3.data.budgetSkippedCount; 0) > 0; \"BUDGET_LIMIT\"; if(contains(join(ifempty(3.data.warnings; emptyarray); \"|\"); \"unique URLs; truncated to maxFiles=\"); \"FILE_LIMIT\"; 3.data.status))))}}"
+          },
+          {
+            "name": "batchWarnings",
+            "value": "{{3.data.warnings}}"
           },
           {
             "name": "watchSkippedCount",
@@ -378,6 +382,10 @@
           {
             "name": "batchStatus",
             "value": "{{4.batchStatus}}"
+          },
+          {
+            "name": "batchWarnings",
+            "value": "{{4.batchWarnings}}"
           },
           {
             "name": "budgetSkippedCount",
