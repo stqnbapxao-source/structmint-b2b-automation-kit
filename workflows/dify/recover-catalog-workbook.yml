@@ -1,7 +1,7 @@
 app:
   name: Find a Catalog workbook or Bulk Media ZIP from an Apify run
-  description: Locate OUTPUT.xlsx or ARCHIVE.zip in the original run without starting
-    another Actor run.
+  description: Locate a Catalog workbook or the ZIP recorded by Bulk Media in the
+    original Apify run.
   mode: workflow
   icon: 📄
   icon_background: '#E0EAFF'
@@ -82,18 +82,6 @@ workflow:
         isInLoop: false
         sourceType: code
         targetType: if-else
-    - id: succeeded-true-read-workbook-key-target
-      source: succeeded
-      sourceHandle: 'true'
-      target: read-workbook-key
-      targetHandle: target
-      type: custom
-      zIndex: 0
-      data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: if-else
-        targetType: http-request
     - id: succeeded-false-status-output-target
       source: succeeded
       sourceHandle: 'false'
@@ -142,30 +130,6 @@ workflow:
         isInLoop: false
         sourceType: if-else
         targetType: end
-    - id: check-catalog-dataset-true-read-catalog-summary-target
-      source: check-catalog-dataset
-      sourceHandle: 'true'
-      target: read-catalog-summary
-      targetHandle: target
-      type: custom
-      zIndex: 0
-      data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: if-else
-        targetType: http-request
-    - id: read-catalog-summary-source-read-catalog-dataset-target
-      source: read-catalog-summary
-      sourceHandle: source
-      target: read-catalog-dataset
-      targetHandle: target
-      type: custom
-      zIndex: 0
-      data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: http-request
-        targetType: http-request
     - id: read-catalog-dataset-source-compare-catalog-rows-target
       source: read-catalog-dataset
       sourceHandle: source
@@ -190,6 +154,54 @@ workflow:
         isInLoop: false
         sourceType: code
         targetType: end
+    - id: succeeded-true-read-run-summary-target
+      source: succeeded
+      sourceHandle: 'true'
+      target: read-run-summary
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+    - id: read-run-summary-source-choose-artifact-target
+      source: read-run-summary
+      sourceHandle: source
+      target: choose-artifact
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: code
+    - id: choose-artifact-source-read-workbook-key-target
+      source: choose-artifact
+      sourceHandle: source
+      target: read-workbook-key
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: http-request
+    - id: check-catalog-dataset-true-read-catalog-dataset-target
+      source: check-catalog-dataset
+      sourceHandle: 'true'
+      target: read-catalog-dataset
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
     nodes:
     - id: start
       type: custom
@@ -414,7 +426,7 @@ workflow:
             comparison_operator: is
             value: SUCCEEDED
             varType: string
-    - id: read-workbook-key
+    - id: read-run-summary
       type: custom
       height: 100
       width: 244
@@ -427,12 +439,12 @@ workflow:
       sourcePosition: right
       targetPosition: left
       data:
-        title: Find the expected file in the existing run
+        title: Read the original run summary
         desc: ''
         selected: false
         type: http-request
         method: get
-        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}/key-value-store/keys?prefix={{#verify.artifact_key#}}&limit=2
+        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}/key-value-store/records/OUTPUT
         headers: Authorization:Bearer {{#env.APIFY_TOKEN#}}
         params: ''
         authorization:
@@ -450,7 +462,15 @@ workflow:
           retry_enabled: false
           max_retries: 0
           retry_interval: 0
-    - id: verify-workbook
+        error_strategy: default-value
+        default_value:
+        - key: body
+          type: string
+          value: '{}'
+        - key: status_code
+          type: number
+          value: 0
+    - id: choose-artifact
       type: custom
       height: 100
       width: 244
@@ -463,6 +483,121 @@ workflow:
       sourcePosition: right
       targetPosition: left
       data:
+        title: Choose the original artifact
+        desc: ''
+        selected: false
+        type: code
+        code_language: python3
+        code: |
+          import json
+          import re
+
+
+          def main(default_key: str, summary_body: str, summary_status: int) -> dict:
+              """Select a fixed workbook key or the ZIP key recorded by the verified Bulk run.
+
+              Args:
+                  default_key: Default file key for the Actor verified by the previous node.
+                  summary_body: Original run's OUTPUT response body.
+                  summary_status: HTTP status of the OUTPUT request.
+
+              Returns:
+                  File key and expected ZIP byte count. Minus one indicates an unverified count.
+              """
+              fallback = {"artifact_key": default_key, "expected_archive_bytes": -1}
+              if default_key != "ARCHIVE.zip" or summary_status != 200:
+                  return fallback
+              try:
+                  summary = json.loads(summary_body)
+              except (TypeError, json.JSONDecodeError):
+                  return fallback
+              if not isinstance(summary, dict):
+                  return fallback
+              key, size = summary.get("zipArchiveKey"), summary.get("zipArchiveBytes")
+              if type(size) is not int or size < 0:
+                  return fallback
+              if size == 0 and "zipArchiveKey" in summary and key is None:
+                  return {"artifact_key": default_key, "expected_archive_bytes": 0}
+              if size > 0 and isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9._-]{0,252}\.[zZ][iI][pP]", key):
+                  return {"artifact_key": key, "expected_archive_bytes": size}
+              return fallback
+        variables:
+        - variable: default_key
+          value_selector:
+          - verify
+          - artifact_key
+        - variable: summary_body
+          value_selector:
+          - read-run-summary
+          - body
+        - variable: summary_status
+          value_selector:
+          - read-run-summary
+          - status_code
+        outputs:
+          artifact_key:
+            type: string
+            children: null
+          expected_archive_bytes:
+            type: number
+            children: null
+    - id: read-workbook-key
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 2158
+        y: 160
+      positionAbsolute:
+        x: 2158
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Find the expected file in the existing run
+        desc: ''
+        selected: false
+        type: http-request
+        method: get
+        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}/key-value-store/keys?prefix={{#choose-artifact.artifact_key#}}&limit=2
+        headers: Authorization:Bearer {{#env.APIFY_TOKEN#}}
+        params: ''
+        authorization:
+          type: no-auth
+          config: null
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 10
+          read: 25
+          write: 10
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 0
+        error_strategy: default-value
+        default_value:
+        - key: body
+          type: string
+          value: '{}'
+        - key: status_code
+          type: number
+          value: 0
+    - id: verify-workbook
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 2462
+        y: 160
+      positionAbsolute:
+        x: 2462
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
         title: Read file metadata
         desc: ''
         selected: false
@@ -470,23 +605,26 @@ workflow:
         code_language: python3
         code: |
           import json
+          import re
 
 
-          def main(body: str, run_id: str, artifact_key: str) -> dict:
-              """Find the exact file and expose its metadata without returning signed URLs.
+          def main(body: str, run_id: str, artifact_key: str, expected_archive_bytes: int = -1) -> dict:
+              """Verify one exact artifact in the original run without exposing signed URLs.
 
               Args:
-                  body: Apify's response for the verified file key search.
-                  run_id: Validated ID of the original run.
-                  artifact_key: The file key selected for the verified Actor.
+                  body: Key search response from the authenticated Apify API.
+                  run_id: Validated original run ID.
+                  artifact_key: Fixed workbook key or validated ZIP key.
+                  expected_archive_bytes: ZIP receipt size, or minus one for a legacy file search.
 
               Returns:
-                  File state, byte count and authenticated API URL, plus workbook aliases for Catalog.
+                  File state, size and authenticated API URL, plus aliases for a Catalog workbook.
 
               Raises:
-                  ValueError: If the verified key is outside the supported pair.
+                  ValueError: If the selected key is unsupported.
               """
-              if artifact_key not in ("OUTPUT.xlsx", "ARCHIVE.zip"):
+              is_workbook = artifact_key == "OUTPUT.xlsx"
+              if not is_workbook and not re.fullmatch(r"[A-Za-z0-9._-]{0,252}\.[zZ][iI][pP]", artifact_key):
                   raise ValueError("The run does not have a supported file key.")
               try:
                   response = json.loads(body)
@@ -495,18 +633,20 @@ workflow:
               data = response.get("data") if isinstance(response, dict) else None
               items = data.get("items") if isinstance(data, dict) else None
               state, size, url = "UNVERIFIED", 0, ""
-              if isinstance(items, list):
+              if not is_workbook and expected_archive_bytes == 0:
+                  state = "NOT_FOUND"
+              elif isinstance(items, list):
                   record = next((item for item in items
                                  if isinstance(item, dict) and item.get("key") == artifact_key), None)
                   if record is None:
-                      if data.get("isTruncated") is False:
+                      if data.get("isTruncated") is False and (is_workbook or expected_archive_bytes > 0):
                           state = "NOT_FOUND"
                   else:
                       record_size = record.get("size")
-                      if type(record_size) is int and record_size > 0:
+                      matches_receipt = expected_archive_bytes < 0 or record_size == expected_archive_bytes
+                      if type(record_size) is int and record_size > 0 and matches_receipt:
                           state, size = "AVAILABLE", record_size
                           url = f"https://api.apify.com/v2/actor-runs/{run_id}/key-value-store/records/{artifact_key}"
-              is_workbook = artifact_key == "OUTPUT.xlsx"
               return {
                   "artifact_key": artifact_key,
                   "artifact_state": state,
@@ -527,8 +667,12 @@ workflow:
           - run_id
         - variable: artifact_key
           value_selector:
-          - verify
+          - choose-artifact
           - artifact_key
+        - variable: expected_archive_bytes
+          value_selector:
+          - choose-artifact
+          - expected_archive_bytes
         outputs:
           artifact_key:
             type: string
@@ -556,11 +700,11 @@ workflow:
       height: 100
       width: 244
       position:
-        x: 2462
-        y: 415
+        x: 3070
+        y: 400
       positionAbsolute:
-        x: 2462
-        y: 415
+        x: 3070
+        y: 400
       sourcePosition: right
       targetPosition: left
       data:
@@ -636,10 +780,10 @@ workflow:
       height: 100
       width: 244
       position:
-        x: 2158
+        x: 2766
         y: 160
       positionAbsolute:
-        x: 2158
+        x: 2766
         y: 160
       sourcePosition: right
       targetPosition: left
@@ -666,59 +810,15 @@ workflow:
             comparison_operator: is
             value: AVAILABLE
             varType: string
-    - id: read-catalog-summary
-      type: custom
-      height: 100
-      width: 244
-      position:
-        x: 2462
-        y: 160
-      positionAbsolute:
-        x: 2462
-        y: 160
-      sourcePosition: right
-      targetPosition: left
-      data:
-        title: Read Catalog OUTPUT
-        desc: ''
-        selected: false
-        type: http-request
-        method: get
-        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}/key-value-store/records/OUTPUT
-        headers: Authorization:Bearer {{#env.APIFY_TOKEN#}}
-        params: ''
-        authorization:
-          type: no-auth
-          config: null
-        body:
-          type: none
-          data: []
-        timeout:
-          connect: 10
-          read: 25
-          write: 10
-        ssl_verify: true
-        retry_config:
-          retry_enabled: false
-          max_retries: 0
-          retry_interval: 0
-        error_strategy: default-value
-        default_value:
-        - key: body
-          type: string
-          value: '{}'
-        - key: status_code
-          type: number
-          value: 0
     - id: read-catalog-dataset
       type: custom
       height: 100
       width: 244
       position:
-        x: 2766
+        x: 3070
         y: 160
       positionAbsolute:
-        x: 2766
+        x: 3070
         y: 160
       sourcePosition: right
       targetPosition: left
@@ -759,10 +859,10 @@ workflow:
       height: 100
       width: 244
       position:
-        x: 3070
+        x: 3374
         y: 160
       positionAbsolute:
-        x: 3070
+        x: 3374
         y: 160
       sourcePosition: right
       targetPosition: left
@@ -845,11 +945,11 @@ workflow:
         variables:
         - variable: summary_body
           value_selector:
-          - read-catalog-summary
+          - read-run-summary
           - body
         - variable: summary_status
           value_selector:
-          - read-catalog-summary
+          - read-run-summary
           - status_code
         - variable: dataset_body
           value_selector:
@@ -879,10 +979,10 @@ workflow:
       height: 100
       width: 244
       position:
-        x: 3374
+        x: 3678
         y: 160
       positionAbsolute:
-        x: 3374
+        x: 3678
         y: 160
       sourcePosition: right
       targetPosition: left

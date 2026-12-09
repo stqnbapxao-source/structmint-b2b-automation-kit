@@ -46,11 +46,11 @@ def test_app_package_and_verified_read_routes():
     base = "https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}"
     assert {key: node["url"] for key, node in http_nodes.items()} == {
         "read-run": base,
-        "read-workbook-key": base + "/key-value-store/keys?prefix={{#verify.artifact_key#}}&limit=2",
-        "read-catalog-summary": base + "/key-value-store/records/OUTPUT",
+        "read-workbook-key": base + "/key-value-store/keys?prefix={{#choose-artifact.artifact_key#}}&limit=2",
+        "read-run-summary": base + "/key-value-store/records/OUTPUT",
         "read-catalog-dataset": "https://api.apify.com/v2/datasets/{{#verify.dataset_id#}}",
     }
-    for name in ("read-catalog-summary", "read-catalog-dataset"):
+    for name in ("read-run-summary", "read-workbook-key", "read-catalog-dataset"):
         assert http_nodes[name]["error_strategy"] == "default-value"
         assert {field["key"]: field["value"] for field in http_nodes[name]["default_value"]} == {
             "body": "{}", "status_code": 0,
@@ -62,14 +62,13 @@ def test_app_package_and_verified_read_routes():
         assert not node["retry_config"]["retry_enabled"]
     links = {(edge["source"], edge["sourceHandle"], edge["target"]) for edge in GRAPH["edges"]}
     assert ("verify", "source", "succeeded") in links
-    assert {(source, handle) for source, handle, target in links if target == "read-workbook-key"} == {("succeeded", "true")}
+    assert {edge for edge in links if edge[2] == "read-run-summary"} == {("succeeded", "true", "read-run-summary")}
+    assert ("read-run-summary", "source", "choose-artifact") in links
+    assert {(source, handle) for source, handle, target in links if target == "read-workbook-key"} == {("choose-artifact", "source")}
     assert ("succeeded", "false", "status-output") in links
     assert ("verify-workbook", "source", "check-catalog-dataset") in links
     assert ("check-catalog-dataset", "false", "workbook-output") in links
-    assert {edge for edge in links if edge[2] == "read-catalog-summary"} == {
-        ("check-catalog-dataset", "true", "read-catalog-summary"),
-    }
-    assert ("read-catalog-summary", "source", "read-catalog-dataset") in links
+    assert ("check-catalog-dataset", "true", "read-catalog-dataset") in links
     assert ("read-catalog-dataset", "source", "compare-catalog-rows") in links
     assert ("compare-catalog-rows", "source", "catalog-output") in links
     [dataset_case] = NODES["check-catalog-dataset"]["cases"]
@@ -88,7 +87,8 @@ def test_app_package_and_verified_read_routes():
     [condition] = case["conditions"]
     assert (condition["variable_selector"], condition["value"]) == (["verify", "run_status"], "SUCCEEDED")
     artifact_source = {variable["variable"]: variable["value_selector"] for variable in NODES["verify-workbook"]["variables"]}
-    assert artifact_source["artifact_key"] == ["verify", "artifact_key"]
+    assert artifact_source["artifact_key"] == ["choose-artifact", "artifact_key"]
+    assert artifact_source["expected_archive_bytes"] == ["choose-artifact", "expected_archive_bytes"]
 
 
 @pytest.mark.parametrize(("actor_id", "key"), ((CATALOG_ACTOR_ID, "OUTPUT.xlsx"), (BULK_ACTOR_ID, "ARCHIVE.zip")))
@@ -120,7 +120,8 @@ def test_only_an_exact_nonempty_artifact_produces_a_download_url(key):
     near_match = {"key": f"{key}.bak", "size": 5}
     artifact = {"key": key, "size": 322706, "recordPublicUrl": "https://example.com/signed-fixture"}
     payload = {"items": [near_match, artifact], "isTruncated": False}
-    result = run_code("verify-workbook", body=json.dumps({"data": payload}), run_id=RUN_ID, artifact_key=key)
+    args = {"run_id": RUN_ID, "artifact_key": key, "expected_archive_bytes": -1 if key == "OUTPUT.xlsx" else 322706}
+    result = run_code("verify-workbook", body=json.dumps({"data": payload}), **args)
     url = f"https://api.apify.com/v2/actor-runs/{RUN_ID}/key-value-store/records/{key}"
     assert (result["artifact_key"], result["artifact_state"], result["artifact_bytes"], result["artifact_api_url"]) == (
         key, "AVAILABLE", 322706, url,
@@ -134,13 +135,56 @@ def test_only_an_exact_nonempty_artifact_produces_a_download_url(key):
         ({"data": {"items": [{**artifact, "size": True}], "isTruncated": False}}, "UNVERIFIED"),
         ({"error": {"type": "record-not-found"}}, "UNVERIFIED"),
     ):
-        result = run_code("verify-workbook", body=json.dumps(body), run_id=RUN_ID, artifact_key=key)
+        result = run_code("verify-workbook", body=json.dumps(body), **args)
         assert (result["artifact_state"], result["artifact_bytes"], result["artifact_api_url"]) == (state, 0, "")
         assert result["workbook_state"] == (state if key == "OUTPUT.xlsx" else "")
     invalid = run_code("verify-workbook", body="not JSON", run_id=RUN_ID, artifact_key=key)
     assert invalid["artifact_state"] == "UNVERIFIED"
     with pytest.raises(ValueError, match="supported file key"):
         run_code("verify-workbook", body="{}", run_id=RUN_ID, artifact_key="INPUT")
+
+
+def test_bulk_recovery_uses_the_custom_zip_key_reported_by_the_run():
+    """Use the original output receipt to recover a named ZIP rather than a default key."""
+    summary = {"status": "SUCCEEDED", "zipArchiveKey": "catalog-2026.ZIP", "zipArchiveBytes": 7240}
+    selected = run_code("choose-artifact", default_key="ARCHIVE.zip", summary_status=200, summary_body=json.dumps(summary))
+    assert selected == {"artifact_key": "catalog-2026.ZIP", "expected_archive_bytes": 7240}
+    keys = {"data": {"items": [{"key": "catalog-2026.ZIP", "size": 7240}], "isTruncated": False}}
+    result = run_code("verify-workbook", body=json.dumps(keys), run_id=RUN_ID, **selected)
+    assert result["artifact_state"] == "AVAILABLE"
+    assert result["artifact_api_url"].endswith("/catalog-2026.ZIP")
+    assert result["workbook_api_url"] == ""
+    keys["data"]["items"][0]["size"] = 7241
+    mismatch = run_code("verify-workbook", body=json.dumps(keys), run_id=RUN_ID, **selected)
+    assert (mismatch["artifact_state"], mismatch["artifact_api_url"]) == ("UNVERIFIED", "")
+
+
+@pytest.mark.parametrize(("body", "status"), [
+    ('{}', 403),
+    ('invalid JSON', 200),
+    ('{"zipArchiveKey":"../catalog.zip","zipArchiveBytes":7240}', 200),
+    ('{"zipArchiveKey":"a.zip&limit=100","zipArchiveBytes":7240}', 200),
+    ('{"zipArchiveKey":"a.zip","zipArchiveBytes":true}', 200),
+])
+def test_unknown_archive_key_preserves_an_exact_legacy_zip_but_does_not_rule_out_other_keys(body, status):
+    """Keep the default lookup useful while treating an unknown custom key as unverified."""
+    selected = run_code("choose-artifact", default_key="ARCHIVE.zip", summary_status=status, summary_body=body)
+    assert selected == {"artifact_key": "ARCHIVE.zip", "expected_archive_bytes": -1}
+    empty = '{"data":{"items":[],"isTruncated":false}}'
+    exact = '{"data":{"items":[{"key":"ARCHIVE.zip","size":7240}],"isTruncated":false}}'
+    assert run_code("verify-workbook", body=empty, run_id=RUN_ID, **selected)["artifact_state"] == "UNVERIFIED"
+    assert run_code("verify-workbook", body=exact, run_id=RUN_ID, **selected)["artifact_state"] == "AVAILABLE"
+
+
+def test_explicitly_empty_bulk_receipt_and_catalog_selection():
+    """Honor a zero-archive receipt and keep the workbook key fixed for Catalog."""
+    summary = '{"zipArchiveKey":null,"zipArchiveBytes":0}'
+    bulk = run_code("choose-artifact", default_key="ARCHIVE.zip", summary_status=200, summary_body=summary)
+    workbook = run_code("choose-artifact", default_key="OUTPUT.xlsx", summary_status=200, summary_body=summary)
+    assert bulk == {"artifact_key": "ARCHIVE.zip", "expected_archive_bytes": 0}
+    assert workbook == {"artifact_key": "OUTPUT.xlsx", "expected_archive_bytes": -1}
+    exact = '{"data":{"items":[{"key":"ARCHIVE.zip","size":7240}],"isTruncated":false}}'
+    assert run_code("verify-workbook", body=exact, run_id=RUN_ID, **bulk)["artifact_state"] == "NOT_FOUND"
 
 
 @pytest.mark.parametrize(
