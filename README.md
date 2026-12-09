@@ -249,7 +249,7 @@ url = "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp"
 bearer_token_env_var = "APIFY_TOKEN"
 ```
 
-An MCP tool call starts an Apify run and may incur charges. The hosted gateway returns `runId`, `status`, and `runUrl` after starting that run. For short runs, the same reply can include the dataset rows. For a long podcast or a result that is still being prepared, keep that run ID and check `runUrl` in Apify Console. Once the run succeeds, use `datasetItemsUrl` with your Apify token for JSON rows, or open the run's Key-value store for output files such as ZIP and Excel. After a request timeout, check recent runs before starting the same work again.
+An MCP tool call starts an Apify run and may incur charges. The hosted gateway returns `runId`, `status`, and `runUrl` after starting that run. A successful reply can include a preview of up to 1,000 dataset rows. If `itemsTruncated` is true, use `datasetItemsUrl` with your Apify token to fetch the full dataset. For file outputs such as ZIP and Excel, use `outputSummaryUrl` with the same token to open the run's `OUTPUT` record when the Actor provides one. For long runs or request timeouts, check `runUrl` or your recent Apify runs before starting the same work again.
 
 #### Apify OAuth sign-in
 
