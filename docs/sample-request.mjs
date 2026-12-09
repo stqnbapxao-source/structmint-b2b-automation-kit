@@ -19,6 +19,11 @@ const requests = {
     'Full batch: [pages per PDF and PDFs per month]',
     'Expected result: [page or table name, row key, and which fields to extract or compare]',
   ],
+  ocr: [
+    'Public or synthetic OCR sample: [URL of one scanned PDF or image, with private details removed]',
+    'Full batch: [files per batch, pages per file, and how often you run it]',
+    'Expected result: [page and text, Markdown, or word boxes you need, plus document language]',
+  ],
   sheets: [
     'Synthetic sample: [two rows and the key column, for example a text SKU such as 00105]',
     'Full batch: [approximate rows, append or upsert, and whether you retried a run]',

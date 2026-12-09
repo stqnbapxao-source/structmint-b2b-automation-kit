@@ -383,6 +383,7 @@
               <a class="btn" href="https://console.apify.com/actors/lpNKRMJGdNxaqLLgP?addFromActorId=lpNKRMJGdNxaqLLgP" target="_blank" rel="noopener" aria-label="Open PDF OCR input">Open Actor input</a>
             </div>
             <p id="ocr-hybrid-copy-status" role="status"></p>
+            <p><a href="#request-ocr-sample">Request help with a public scanned PDF or receipt</a>.</p>
           </div>
           <div>
             <label for="pdf-sample-input">PDF table extraction</label>
@@ -672,6 +673,11 @@
             <button type="button" class="btn" data-sample-request="pdf" data-request-channel="GitHub" aria-label="Copy PDF tables request template" hidden>Copy request</button>
             <a data-apify-request href="https://apify.com/structmint/pdf-structured-tables-watch/issues" aria-label="PDF tables on Apify Issues">Apify Issues</a>
           </li>
+          <li id="request-ocr-sample">
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/1#scanned-pdfs-and-receipts">Scanned PDF or receipt OCR</a> &middot; Share one public, redacted scan and the page or output you need.
+            <button type="button" class="btn" data-sample-request="ocr" data-request-channel="GitHub" aria-label="Copy scanned PDF OCR request template" hidden>Copy request</button>
+            <a data-apify-request href="https://apify.com/structmint/pdf-image-ocr-text-extractor/issues" aria-label="Scanned PDF or receipt OCR on Apify Issues">Apify Issues</a>
+          </li>
           <li id="sheets-support-request">
             <a href="https://hashnode.com/posts/fixing-unattended-apify-to-google-sheets-failures-oauth-expiry-429-write-quotas-append-overwrites-and-mcp-auth/6b176f2a3bd91a85ecfbe1af">Google Sheets sync</a> &middot; For duplicate or missing rows, share two synthetic rows and the expected result. Leave out private spreadsheet links and keys.
             <button type="button" class="btn" data-sample-request="sheets" data-request-channel="Hashnode" aria-label="Copy Google Sheets support template" hidden>Copy request</button>
@@ -689,7 +695,7 @@
         </div>
       </div>
       <script type="module">
-        import { setupSampleRequestChoices } from './sample-request.mjs?v=5';
+        import { setupSampleRequestChoices } from './sample-request.mjs?v=6';
         setupSampleRequestChoices(document.querySelector('#sample-request-choices'));
       </script>
       <h3 id="own-run-files">Download files from your run</h3>

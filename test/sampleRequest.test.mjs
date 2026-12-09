@@ -56,6 +56,7 @@ test('keeps each request template paired with the existing Actor issue', () => {
     ['dedupe', 'https://apify.com/structmint/dataset-lead-dedupe-normalizer/issues'],
     ['audio', 'https://apify.com/structmint/audio-podcast-transcriber/issues'],
     ['pdf', 'https://apify.com/structmint/pdf-structured-tables-watch/issues'],
+    ['ocr', 'https://apify.com/structmint/pdf-image-ocr-text-extractor/issues'],
     ['sheets', 'https://apify.com/structmint/google-sheets-dataset-sync/issues'],
   ]);
   assert.match(html, /href="#request-bulk-sample"/);
@@ -67,7 +68,7 @@ test('copies the selected request with a sample, batch size and expected result'
     writeText: async text => texts.push(text),
   });
   assert.equal(destinations.hidden, true);
-  for (const key of ['bulk', 'dedupe', 'audio', 'pdf']) {
+  for (const key of ['bulk', 'dedupe', 'audio', 'pdf', 'ocr']) {
     assert.equal(buttons[key].hidden, false);
     await buttons[key].click();
     assert.equal(destinations.hidden, false);
@@ -76,7 +77,7 @@ test('copies the selected request with a sample, batch size and expected result'
     assert.equal(discussionLink.textContent, 'Open GitHub discussion');
     assert.match(discussionLink['aria-label'], new RegExp(discussions[key].textContent));
   }
-  assert.equal(new Set(texts).size, 4);
+  assert.equal(new Set(texts).size, 5);
   for (const text of texts) {
     const lines = text.split('\n');
     assert.equal(lines.length, 3);
@@ -86,6 +87,8 @@ test('copies the selected request with a sample, batch size and expected result'
   }
   assert.match(texts[2], /minutes per file/);
   assert.match(texts[3], /earlier and later editions/);
+  assert.match(texts[4], /one scanned PDF or image, with private details removed/);
+  assert.match(texts[4], /Markdown, or word boxes/);
   assert.match(status.textContent, /Template copied/);
   assert.equal(fallback.hidden, true);
 });
@@ -126,4 +129,19 @@ test('routes a synthetic Sheets sync case to Apify and keeps the existing Hashno
   assert.match(continuation['aria-label'], /Google Sheets sync/);
   assert.equal(discussionLink.href, discussions.sheets.href);
   assert.equal(discussionLink.textContent, 'Open Hashnode discussion');
+});
+
+
+test('keeps the OCR request on its own Actor and existing scan discussion after a clipboard failure', async () => {
+  const { buttons, fallback, output, continuation, discussionLink } = mount({
+    writeText: async () => { throw new Error('clipboard denied'); },
+  });
+  assert.match(html, /href="#request-ocr-sample"/);
+  await buttons.ocr.click();
+
+  assert.equal(fallback.hidden, false);
+  assert.equal(output.selected, true);
+  assert.match(output.value, /Public or synthetic OCR sample/);
+  assert.match(continuation.href, /pdf-image-ocr-text-extractor\/issues$/);
+  assert.match(discussionLink.href, /issues\/1#scanned-pdfs-and-receipts$/);
 });
