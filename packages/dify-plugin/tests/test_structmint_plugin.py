@@ -431,16 +431,65 @@ def test_transcribe_audio_podcast_validation_errors() -> None:
         tool.build_actor_input({"media_urls": "https://example.com/a.mp3", "language": "english"})
 
 
-def test_pending_audio_receipt_can_be_read_without_a_second_launch(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("use_workflow_template", [False, True])
+def test_pending_audio_receipt_can_be_read_without_a_second_launch(
+    monkeypatch: pytest.MonkeyPatch, use_workflow_template: bool,
+) -> None:
+    """Test native tool inputs and the published workflow against the same run lifecycle."""
     requests = []
     run_id = "audioLong001"
     actor_id = "audioActor"
     state = "RUNNING"
+    media_url = "https://example.com/episode.mp3"
+    expected_cap = 0.25
+    launch_parameters = {"media_urls": media_url}
+    read_parameters = {"existing_run_id": run_id}
+    if use_workflow_template:
+        template = PLUGIN_ROOT.parents[1] / "workflows" / "dify" / "transcribe-audio-with-recovery.yml"
+        dsl = template.read_bytes()
+        with ZipFile(template.with_suffix(".ifpkg")) as package:
+            assert package.namelist() == ["manifest.yaml", "app.yaml"]
+            assert package.read("app.yaml") == dsl
+            manifest = yaml.safe_load(package.read("manifest.yaml"))
+            assert manifest["apps"] == [{"path": "app.yaml", "size": len(dsl), "sha256": sha256(dsl).hexdigest()}]
+        app = yaml.safe_load(dsl)
+        nodes = {node["id"]: node["data"] for node in app["workflow"]["graph"]["nodes"]}
+        transcribe = nodes["transcribe"]
+        identifier = app["dependencies"][0]["value"]["marketplace_plugin_unique_identifier"]
+        assert identifier == transcribe["plugin_unique_identifier"]
+        assert identifier.startswith("structmint/structmint_automation:0.2.1@")
+        assert transcribe["tool_name"] == "transcribe_audio_podcast"
+        assert transcribe["retry_config"]["retry_enabled"] is False
+        assert transcribe["tool_parameters"] == {
+            name: {"type": "variable", "value": ["validate", name]}
+            for name in ("media_urls", "existing_run_id")
+        }
+        output_fields = {output["variable"] for output in nodes["result"]["outputs"]}
+        assert output_fields == {"run_id", "run_url", "run_status", "result_state", "transcript_markdown"}
+        scope: dict[str, Any] = {}
+        exec(nodes["validate"]["code"], scope)
+        prepare = scope["main"]
+        invalid_inputs = (
+            {},
+            {"audio_url": media_url, "existing_run_id": run_id},
+            {"audio_url": f"{media_url}\n{media_url}"},
+            {"existing_run_id": "../invalid"},
+        )
+        for invalid in invalid_inputs:
+            with pytest.raises(ValueError):
+                prepare(**invalid)
+        settings = {name: setting["value"] for name, setting in transcribe["tool_configurations"].items()}
+        expected_cap = settings["max_spend_usd"]
+        assert expected_cap == 0.10
+        launch_parameters = {**settings, **prepare(audio_url=media_url)}
+        read_parameters = {**settings, **prepare(existing_run_id=run_id)}
 
     def handler(request: httpx.Request) -> httpx.Response:
+        """Record the API method and simulate the original Audio run and its output."""
         requests.append((request.method, request.url.path))
         if request.method == "POST":
-            assert request.url.params["maxTotalChargeUsd"] == "0.25"
+            assert float(request.url.params["maxTotalChargeUsd"]) == expected_cap
+            assert json.loads(request.content)["mediaUrls"] == [media_url]
             return httpx.Response(201, json={"data": {"id": run_id, "status": "READY"}})
         if request.url.path.endswith("/dataset/items"):
             return httpx.Response(200, json=[{"text": "Finished transcript"}])
@@ -448,14 +497,14 @@ def test_pending_audio_receipt_can_be_read_without_a_second_launch(monkeypatch: 
             return httpx.Response(200, json={"data": {"id": actor_id}})
         assert request.url.path == f"/v2/actor-runs/{run_id}"
         return httpx.Response(200, json={"data": {
-            "id": run_id, "status": state, "actId": actor_id, "options": {"maxTotalChargeUsd": 0.25},
+            "id": run_id, "status": state, "actId": actor_id, "options": {"maxTotalChargeUsd": expected_cap},
         }})
 
     tool = _make_tool(TranscribeAudioPodcastTool)
     client = StructMintApifyClient("test-token", transport=httpx.MockTransport(handler))
     monkeypatch.setattr(tool, "_create_client", lambda: client)
 
-    pending = list(tool._invoke({"media_urls": "https://example.com/episode.mp3"}))
+    pending = list(tool._invoke(launch_parameters))
     values = {message[1]: message[2] for message in pending if message[0] == "var"}
     assert values["run_id"] == run_id
     assert values["result_state"] == "PENDING"
@@ -463,7 +512,7 @@ def test_pending_audio_receipt_can_be_read_without_a_second_launch(monkeypatch: 
     assert "existing_run_id" in pending[-1][1]
 
     state = "SUCCEEDED"
-    completed = list(tool._invoke({"existing_run_id": run_id}))
+    completed = list(tool._invoke(read_parameters))
     values = {message[1]: message[2] for message in completed if message[0] == "var"}
     assert values["run_id"] == run_id
     assert values["result_state"] == "COMPLETE"
