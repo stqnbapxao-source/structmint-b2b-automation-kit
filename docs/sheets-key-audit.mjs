@@ -1,7 +1,7 @@
 import { readCsvRows } from './csv-rows.mjs?v=2';
 import { stableSheetsUrlKey } from './sheets-url-key.mjs';
 
-/** @typedef {{rowsChecked: number, duplicateGroups: number[][], blankRows: number[], invalidRows: number[], urlKeyColumn?: string}} SheetAudit */
+/** @typedef {{rowsChecked: number, duplicateGroups: number[][], blankRows: number[], invalidRows: number[], storedKeyIssueRows?: number[], urlKeyColumn?: string}} SheetAudit */
 
 /**
  * Scan CSV keys without coercing values such as 00105 to numbers.
@@ -23,7 +23,17 @@ function scanSheetKeys(csv, column, mode, allowEmpty = false) {
   const groups = new Map();
   const blankRows = [];
   const invalidRows = [];
-  const urlKeys = mode === 'url' && !headers.some(cell => cell.trim().toLowerCase() === 'stableurlkey')
+  const storedKeyIndexes = mode === 'url'
+    ? headers.flatMap((cell, index) => cell.trim().toLowerCase() === 'stableurlkey' ? [index] : [])
+    : [];
+  const [storedKeyIndex] = storedKeyIndexes;
+  if (storedKeyIndexes.length && (
+    storedKeyIndexes.length !== 1 || headers[storedKeyIndex].trim() !== 'stableUrlKey'
+  )) {
+    throw new Error('Use exactly one stableUrlKey header, with this spelling.');
+  }
+  const storedKeyIssueRows = [];
+  const urlKeys = mode === 'url' && storedKeyIndex === undefined
     ? ['stableUrlKey', ...rows.map(() => '')] : null;
   let rowsChecked = 0;
   for (const [index, row] of rows.entries()) {
@@ -48,15 +58,29 @@ function scanSheetKeys(csv, column, mode, allowEmpty = false) {
     group.push(rowNumber);
     groups.set(key, group);
     if (urlKeys) urlKeys[index + 1] = key;
+    if (storedKeyIndex !== undefined && (row[storedKeyIndex] ?? '').trim() !== key) {
+      storedKeyIssueRows.push(rowNumber);
+    }
   }
   if (!rowsChecked && !allowEmpty) throw new Error('Include a header row and at least one data row.');
   const duplicateGroups = [...groups.values()].filter(rows => rows.length > 1);
   /** @type {SheetAudit} */
   const report = { rowsChecked, duplicateGroups, blankRows, invalidRows };
-  if (rowsChecked && urlKeys && !duplicateGroups.length && !blankRows.length && !invalidRows.length) {
+  if (storedKeyIssueRows.length) report.storedKeyIssueRows = storedKeyIssueRows;
+  if ((rowsChecked || allowEmpty) && urlKeys && !hasKeyIssues(report)) {
     report.urlKeyColumn = urlKeys.join('\n');
   }
   return { report, groups };
+}
+
+/**
+ * Determine whether an audit found an ambiguous or incorrect key.
+ * @param {SheetAudit} report Parsed key audit.
+ * @returns {boolean} Whether comparison or copying should be withheld.
+ */
+function hasKeyIssues(report) {
+  return Boolean(report.duplicateGroups.length || report.blankRows.length ||
+    report.invalidRows.length || report.storedKeyIssueRows?.length);
 }
 
 /**
@@ -84,9 +108,7 @@ export function compareSheetKeys(destinationCsv, incomingCsv, column, mode) {
   const destination = scanSheetKeys(destinationCsv, column, mode, true);
   const incoming = scanSheetKeys(incomingCsv, column, mode);
   const result = { destination: destination.report, incoming: incoming.report };
-  if ([result.destination, result.incoming].some(report =>
-    report.duplicateGroups.length || report.blankRows.length || report.invalidRows.length
-  )) {
+  if ([result.destination, result.incoming].some(hasKeyIssues)) {
     return { ...result, matches: null, newKeys: null };
   }
 
@@ -106,13 +128,20 @@ export function compareSheetKeys(destinationCsv, incomingCsv, column, mode) {
  * @returns {void}
  */
 export function mountSheetKeyAudit(form) {
-  const { csvFile, incomingCsvFile, pastedCsv, keyColumn, keyMode, auditResult, urlKeyOutput } = form.elements;
+  const { csvFile, incomingCsvFile, pastedCsv, keyColumn, keyMode, auditResult, urlKeyOutput, urlKeySource } = form.elements;
   const result = form.querySelector('#sheets-key-audit-result');
   const status = form.querySelector('#sheets-key-audit-status');
   const keyPreview = form.querySelector('#sheets-key-column-preview');
   const copyKeys = form.querySelector('#sheets-key-column-copy');
   const copyStatus = form.querySelector('#sheets-key-column-status');
   let revision = 0;
+  let keyColumns = new Map();
+
+  /** Display the key column for the file selected in the results. @returns {void} */
+  function showSelectedKeys() {
+    urlKeyOutput.value = keyColumns.get(urlKeySource.value) ?? '';
+    copyStatus.textContent = '';
+  }
 
   /** Clear the visible report when the selected input changes. @returns {void} */
   function clear() {
@@ -120,6 +149,7 @@ export function mountSheetKeyAudit(form) {
     result.hidden = true;
     auditResult.value = '';
     keyPreview.hidden = true;
+    keyColumns.clear();
     urlKeyOutput.value = '';
     copyStatus.textContent = '';
     status.textContent = '';
@@ -139,8 +169,17 @@ export function mountSheetKeyAudit(form) {
     }
   }
 
-  form.addEventListener('input', clear);
-  form.addEventListener('change', clear);
+  /** Reset results only when an actual audit input changes. @param {Event} event Input or change event. @returns {void} */
+  function clearForSourceInput(event) {
+    if (event.target !== urlKeySource && event.target !== urlKeyOutput && event.target !== auditResult) clear();
+  }
+
+  form.addEventListener('input', clearForSourceInput);
+  form.addEventListener('change', clearForSourceInput);
+  urlKeySource.addEventListener('change', () => {
+    revision++;
+    showSelectedKeys();
+  });
   form.addEventListener('submit', async event => {
     event.preventDefault();
     clear();
@@ -153,11 +192,12 @@ export function mountSheetKeyAudit(form) {
       const [csv, incomingCsv] = await Promise.all([file ? file.text() : pasted, incomingFile?.text()]);
       if (started !== revision) return;
       const comparison = incomingFile ? compareSheetKeys(csv, incomingCsv, keyColumn.value, keyMode.value) : null;
-      const { rowsChecked, duplicateGroups, blankRows, invalidRows, urlKeyColumn } =
-        comparison?.destination ?? inspectSheetKeys(csv, keyColumn.value, keyMode.value);
+      const destination = comparison?.destination ?? inspectSheetKeys(csv, keyColumn.value, keyMode.value);
+      const { rowsChecked, duplicateGroups, blankRows, invalidRows, storedKeyIssueRows } = destination;
       const lines = duplicateGroups.map(rows => `Repeated key in rows ${rows.join(', ')}`);
       if (blankRows.length) lines.push(`Blank keys in rows ${blankRows.join(', ')}`);
       if (invalidRows.length) lines.push(`Invalid URL keys in rows ${invalidRows.join(', ')}`);
+      if (storedKeyIssueRows?.length) lines.push(`Destination stableUrlKey is blank or incorrect in rows ${storedKeyIssueRows.join(', ')}.`);
       status.textContent = `Rows checked ${rowsChecked} · Repeated key groups ${duplicateGroups.length} · Blank keys ${blankRows.length} · Invalid URLs ${invalidRows.length}`;
       if (comparison) {
         const { incoming, matches, newKeys } = comparison;
@@ -171,17 +211,23 @@ export function mountSheetKeyAudit(form) {
           lines.push(...incoming.duplicateGroups.map(rows => `Incoming repeated key in rows ${rows.join(', ')}`));
           if (incoming.blankRows.length) lines.push(`Incoming blank keys in rows ${incoming.blankRows.join(', ')}`);
           if (incoming.invalidRows.length) lines.push(`Incoming invalid URLs in rows ${incoming.invalidRows.join(', ')}`);
+          if (incoming.storedKeyIssueRows?.length) lines.push(`Incoming stableUrlKey is blank or incorrect in rows ${incoming.storedKeyIssueRows.join(', ')}.`);
         }
       }
       if (lines.length) {
         auditResult.value = lines.join('\n');
         result.hidden = false;
       }
-      if (urlKeyColumn) {
-        urlKeyOutput.value = urlKeyColumn;
+      if (hasKeyIssues(destination) || (comparison && !comparison.matches)) return;
+      keyColumns = new Map([
+        ['destination', destination.urlKeyColumn],
+        ['incoming', comparison?.incoming.urlKeyColumn],
+      ].filter(([, column]) => column));
+      for (const option of urlKeySource.options) option.disabled = !keyColumns.has(option.value);
+      if (keyColumns.size) {
+        urlKeySource.value = keyColumns.keys().next().value;
+        showSelectedKeys();
         keyPreview.hidden = false;
-      } else if (keyMode.value === 'url' && !lines.length) {
-        status.textContent += ' The CSV already has a stableUrlKey column.';
       }
     } catch (error) {
       if (started === revision) status.textContent = error instanceof Error ? error.message : 'Could not read the CSV.';

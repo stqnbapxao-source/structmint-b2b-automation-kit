@@ -593,7 +593,7 @@ Add the incoming `OUTPUT.csv` in the same checker to see which keys match existi
 
 If a URL is your only identifier, generate a separate `stableUrlKey` for incoming records and existing Sheet rows. [Compare two sample URLs in your browser](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sheets-url-key) before choosing the key. New and existing rows must use the same rule. This JavaScript example removes common tracking fields and preserves the other query pairs, including resource IDs and repeated parameters. Use the original `url` column for the link.
 
-For a CSV without a `stableUrlKey` header, choose **URL without tracking parameters** in the [Sheet key checker](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sheets-key-audit). When the URL values are valid and unique, copy the generated column into a blank column on a test tab. Keep the same row order and apply the rule to both the destination and the incoming records.
+In the [Sheet key checker](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sheets-key-audit), select the original URL column and **URL without tracking parameters**. The checker withholds the comparison when a saved `stableUrlKey` is blank or differs from the original URL after tracking fields are removed. For files without the key column, use **Keys for** to copy the destination and incoming keys separately. Keep each file’s row order and test the upsert using `stableUrlKey`.
 
 ```js
 const source = new URL(row.url);

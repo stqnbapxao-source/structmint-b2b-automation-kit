@@ -795,7 +795,7 @@
               <textarea name="pastedCsv" rows="4" spellcheck="false"></textarea>
             </label>
           </div>
-          <p class="estimate-notes">Use the same key header in both files. URL mode previews the matches you can get by using the same stable URL keys on both sides. The result checks keys only.</p>
+          <p class="estimate-notes">Use the same key header in both files. In URL mode, select the original URL column. The checker flags saved keys that differ from the calculated <code>stableUrlKey</code>. The result checks keys only.</p>
           <div class="sample-json-actions">
             <button type="submit" class="btn primary">Check key column</button>
           </div>
@@ -806,7 +806,13 @@
             </label>
           </div>
           <div id="sheets-key-column-preview" hidden>
-            <p>Paste this column into the first row of a blank column on a test tab with the same row order. Use the same key rule for the incoming batch and keep the original URL column.</p>
+            <p>Copy the keys into a blank column on the corresponding test tab using the same row order. Keep the original URL column and set the upsert key to <code>stableUrlKey</code>.</p>
+            <label>Keys for
+              <select name="urlKeySource">
+                <option value="destination">Destination Sheet</option>
+                <option value="incoming">Incoming batch</option>
+              </select>
+            </label>
             <label>Stable URL keys
               <textarea name="urlKeyOutput" rows="5" readonly spellcheck="false"></textarea>
             </label>
@@ -818,7 +824,7 @@
       </div>
       <script type="module">
         import { mountSheetsUrlKeyComparison } from './sheets-url-key.mjs';
-        import { mountSheetKeyAudit } from './sheets-key-audit.mjs?v=3';
+        import { mountSheetKeyAudit } from './sheets-key-audit.mjs?v=4';
         mountSheetsUrlKeyComparison(document);
         mountSheetKeyAudit(document.querySelector('#sheets-key-audit-form'));
         const nativeSheetsPreview = document.querySelector('#native-sheets-preview');
