@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inspectSheetKeys } from '../docs/sheets-key-audit.mjs';
+import { compareSheetKeys, inspectSheetKeys } from '../docs/sheets-key-audit.mjs';
 
 test('reports existing Sheet row numbers and keeps leading zeros distinct', () => {
   const csv = '\uFEFFsku,label\r\n00105,"original\r\nlabel"\r\n105,different\r\n\r\n 00105 ,second\r\n,label only\r\n';
@@ -61,4 +61,37 @@ test('blocks a pasteable column for missing or invalid URLs, collisions, and an 
   ]) {
     assert.equal(inspectSheetKeys(csv, 'url', 'url').urlKeyColumn, undefined);
   }
+});
+
+test('shows the exact Sheet row for each matching key and preserves SKU leading zeros', () => {
+  const existing = 'sku,label\n00105,current\n\n105,other';
+  const incoming = 'sku,label\n105,incoming\n00105,also incoming\n00106,new';
+  const plan = compareSheetKeys(existing, incoming, 'sku', 'exact');
+  assert.deepEqual(plan.matches, [{ incomingRow: 2, destinationRow: 4 }, { incomingRow: 3, destinationRow: 2 }]);
+  assert.deepEqual(plan.newKeys, [4]);
+});
+
+test('matches only the same resource after ignoring URL tracking on both sides', () => {
+  const existing = 'url,title\nhttps://example.test/item?id=7&variant=A&utm_source=old,existing';
+  const incoming = 'url,title\nhttps://example.test/item?id=7&variant=A&gclid=campaign,same\nhttps://example.test/item?id=7&variant=B&gclid=campaign,different';
+  const plan = compareSheetKeys(existing, incoming, 'url', 'url');
+  assert.deepEqual(plan.matches, [{ incomingRow: 2, destinationRow: 2 }]);
+  assert.deepEqual(plan.newKeys, [3]);
+  assert.deepEqual(compareSheetKeys(existing, incoming, 'url', 'exact').newKeys, [2, 3]);
+});
+
+test('withholds the comparison if either CSV contains ambiguous keys', () => {
+  const existing = 'sku,title\n00105,first\n 00105 ,another';
+  const incoming = 'sku,title\n,blank\n00106,new';
+  const plan = compareSheetKeys(existing, incoming, 'sku', 'exact');
+  assert.deepEqual(plan.destination.duplicateGroups, [[2, 3]]);
+  assert.deepEqual(plan.incoming.blankRows, [2]);
+  assert.equal(plan.matches, null);
+  assert.equal(plan.newKeys, null);
+});
+
+test('accepts a destination with a key header and no existing rows', () => {
+  const plan = compareSheetKeys('sku,title', 'sku,title\n00105,new', 'sku', 'exact');
+  assert.deepEqual(plan.matches, []);
+  assert.deepEqual(plan.newKeys, [2]);
 });

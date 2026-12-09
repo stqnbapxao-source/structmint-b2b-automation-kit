@@ -1,15 +1,18 @@
 import { readCsvRows } from './csv-rows.mjs?v=2';
 import { stableSheetsUrlKey } from './sheets-url-key.mjs';
 
+/** @typedef {{rowsChecked: number, duplicateGroups: number[][], blankRows: number[], invalidRows: number[], urlKeyColumn?: string}} SheetAudit */
+
 /**
- * Find existing Sheet rows whose keys would be ambiguous or missing on an upsert.
+ * Scan CSV keys without coercing values such as 00105 to numbers.
  * @param {string} csv Google Sheets CSV export with headers in row 1.
  * @param {string} column Header of the existing key column.
  * @param {'exact'|'url'} mode Trimmed text matching or the kit's tracking-only URL comparison.
- * @returns {{rowsChecked: number, duplicateGroups: number[][], blankRows: number[], invalidRows: number[], urlKeyColumn?: string}} Physical Sheet rows grouped by issue and a paste-ready URL key column for a clean export.
- * @throws {Error} If the CSV does not have an unambiguous header and data rows.
+ * @param {boolean} [allowEmpty] Allow a header-only destination for a new tab.
+ * @returns {{report: SheetAudit, groups: Map<string, number[]>}} Audit report and the physical rows per key.
+ * @throws {Error} If the CSV has a missing or ambiguous key header or disallowed empty body.
  */
-export function inspectSheetKeys(csv, column, mode) {
+function scanSheetKeys(csv, column, mode, allowEmpty = false) {
   if (mode !== 'exact' && mode !== 'url') throw new Error('Choose an exact text or URL key.');
   const header = column.trim();
   const [headers = [], ...rows] = readCsvRows(csv);
@@ -46,13 +49,55 @@ export function inspectSheetKeys(csv, column, mode) {
     groups.set(key, group);
     if (urlKeys) urlKeys[index + 1] = key;
   }
-  if (!rowsChecked) throw new Error('Include a header row and at least one data row.');
+  if (!rowsChecked && !allowEmpty) throw new Error('Include a header row and at least one data row.');
   const duplicateGroups = [...groups.values()].filter(rows => rows.length > 1);
+  /** @type {SheetAudit} */
   const report = { rowsChecked, duplicateGroups, blankRows, invalidRows };
-  if (urlKeys && !duplicateGroups.length && !blankRows.length && !invalidRows.length) {
-    return { ...report, urlKeyColumn: urlKeys.join('\n') };
+  if (rowsChecked && urlKeys && !duplicateGroups.length && !blankRows.length && !invalidRows.length) {
+    report.urlKeyColumn = urlKeys.join('\n');
   }
-  return report;
+  return { report, groups };
+}
+
+/**
+ * Find rows with key issues in a Sheet export.
+ * @param {string} csv Google Sheets CSV export with headers in row 1.
+ * @param {string} column Key column to check.
+ * @param {'exact'|'url'} mode Key comparison mode.
+ * @returns {SheetAudit} Physical Sheet rows grouped by issue and an optional URL key column.
+ * @throws {Error} If a unique key header or data row is missing.
+ */
+export function inspectSheetKeys(csv, column, mode) {
+  return scanSheetKeys(csv, column, mode).report;
+}
+
+/**
+ * Compare destination and incoming keys without opening or writing to a Sheet.
+ * @param {string} destinationCsv CSV from the current destination tab.
+ * @param {string} incomingCsv CSV for the next sync batch.
+ * @param {string} column Key header shared by both exports.
+ * @param {'exact'|'url'} mode Compare exact keys or locally normalized URL keys.
+ * @returns {{destination: SheetAudit, incoming: SheetAudit, matches: Array<{incomingRow:number,destinationRow:number}> | null, newKeys: number[] | null}} Key matches and new keys, or null when ambiguous.
+ * @throws {Error} If an export does not contain a valid key column.
+ */
+export function compareSheetKeys(destinationCsv, incomingCsv, column, mode) {
+  const destination = scanSheetKeys(destinationCsv, column, mode, true);
+  const incoming = scanSheetKeys(incomingCsv, column, mode);
+  const result = { destination: destination.report, incoming: incoming.report };
+  if ([result.destination, result.incoming].some(report =>
+    report.duplicateGroups.length || report.blankRows.length || report.invalidRows.length
+  )) {
+    return { ...result, matches: null, newKeys: null };
+  }
+
+  const matches = [];
+  const newKeys = [];
+  for (const [key, [incomingRow]] of incoming.groups) {
+    const destinationRow = destination.groups.get(key)?.[0];
+    if (destinationRow === undefined) newKeys.push(incomingRow);
+    else matches.push({ incomingRow, destinationRow });
+  }
+  return { ...result, matches, newKeys };
 }
 
 /**
@@ -61,7 +106,7 @@ export function inspectSheetKeys(csv, column, mode) {
  * @returns {void}
  */
 export function mountSheetKeyAudit(form) {
-  const { csvFile, pastedCsv, keyColumn, keyMode, auditResult, urlKeyOutput } = form.elements;
+  const { csvFile, incomingCsvFile, pastedCsv, keyColumn, keyMode, auditResult, urlKeyOutput } = form.elements;
   const result = form.querySelector('#sheets-key-audit-result');
   const status = form.querySelector('#sheets-key-audit-status');
   const keyPreview = form.querySelector('#sheets-key-column-preview');
@@ -95,21 +140,39 @@ export function mountSheetKeyAudit(form) {
   }
 
   form.addEventListener('input', clear);
+  form.addEventListener('change', clear);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     clear();
     const started = revision;
     const file = csvFile.files[0];
+    const incomingFile = incomingCsvFile.files[0];
     const pasted = pastedCsv.value;
     try {
-      if (file && pasted.trim()) throw new Error('Choose a CSV file or paste CSV in the box.');
-      const csv = file ? await file.text() : pasted;
+      if (file && pasted.trim()) throw new Error('Choose a destination CSV file or paste it in the box.');
+      const [csv, incomingCsv] = await Promise.all([file ? file.text() : pasted, incomingFile?.text()]);
       if (started !== revision) return;
-      const { rowsChecked, duplicateGroups, blankRows, invalidRows, urlKeyColumn } = inspectSheetKeys(csv, keyColumn.value, keyMode.value);
+      const comparison = incomingFile ? compareSheetKeys(csv, incomingCsv, keyColumn.value, keyMode.value) : null;
+      const { rowsChecked, duplicateGroups, blankRows, invalidRows, urlKeyColumn } =
+        comparison?.destination ?? inspectSheetKeys(csv, keyColumn.value, keyMode.value);
       const lines = duplicateGroups.map(rows => `Repeated key in rows ${rows.join(', ')}`);
       if (blankRows.length) lines.push(`Blank keys in rows ${blankRows.join(', ')}`);
       if (invalidRows.length) lines.push(`Invalid URL keys in rows ${invalidRows.join(', ')}`);
       status.textContent = `Rows checked ${rowsChecked} · Repeated key groups ${duplicateGroups.length} · Blank keys ${blankRows.length} · Invalid URLs ${invalidRows.length}`;
+      if (comparison) {
+        const { incoming, matches, newKeys } = comparison;
+        if (matches) {
+          status.textContent = `Incoming rows ${incoming.rowsChecked} · Match an existing key ${matches.length} · New keys ${newKeys.length}`;
+          lines.push(...matches.slice(0, 10).map(({ incomingRow, destinationRow }) => `Incoming row ${incomingRow} matches destination row ${destinationRow}.`));
+          if (newKeys.length) lines.push(`New keys at incoming rows ${newKeys.slice(0, 10).join(', ')}.`);
+          if (matches.length > 10 || newKeys.length > 10) lines.push('Showing up to ten examples of each result.');
+        } else {
+          status.textContent = 'Resolve the key issues before comparing the incoming batch.';
+          lines.push(...incoming.duplicateGroups.map(rows => `Incoming repeated key in rows ${rows.join(', ')}`));
+          if (incoming.blankRows.length) lines.push(`Incoming blank keys in rows ${incoming.blankRows.join(', ')}`);
+          if (incoming.invalidRows.length) lines.push(`Incoming invalid URLs in rows ${incoming.invalidRows.join(', ')}`);
+        }
+      }
       if (lines.length) {
         auditResult.value = lines.join('\n');
         result.hidden = false;

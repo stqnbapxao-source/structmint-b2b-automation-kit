@@ -499,6 +499,8 @@ In a test tab, run one row with a text SKU of `00105`, change a non-key value, a
 
 To check the whole destination tab, export it as CSV and use the [Sheet key checker](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sheets-key-audit). It reports the original row numbers for blank keys and each group of repeated keys. With exact matching, the Service Account upsert targets the first existing row with that key. Review the other rows before enabling live writes.
 
+Add the incoming `OUTPUT.csv` in the same checker to see which keys match existing rows and which are new. A Sheets Sync `dryRun` prepares the source CSV without reading the destination tab. The browser comparison checks keys and row numbers. Google Sheets Sync still checks cell values at write time to decide whether to update a matching row.
+
 If a URL is your only identifier, generate a separate `stableUrlKey` for incoming records and existing Sheet rows. [Compare two sample URLs in your browser](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sheets-url-key) before choosing the key. New and existing rows must use the same rule. This JavaScript example removes common tracking fields and preserves the other query pairs, including resource IDs and repeated parameters. Use the original `url` column for the link.
 
 For a CSV without a `stableUrlKey` header, choose **URL without tracking parameters** in the [Sheet key checker](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sheets-key-audit). When the URL values are valid and unique, copy the generated column into a blank column on a test tab. Keep the same row order and apply the rule to both the destination and the incoming records.
