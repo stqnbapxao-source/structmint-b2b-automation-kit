@@ -18,6 +18,7 @@ export class StructMintRunError extends Error {
 }
 const ACTIVE_RUN_STATUSES = new Set(["READY", "RUNNING", "ABORTING", "TIMING-OUT"]);
 const MAX_STATUS_CHECKS = 5;
+const RUN_PREVIEW_LIMIT = 10;
 /**
  * Validates a run identifier before inserting it into an API URL.
  * @param runId ID supplied by Apify or the caller.
@@ -173,6 +174,45 @@ export class StructMintClient {
         return this.readRunResult(runId, status);
     }
     /**
+     * Reads a small preview only after confirming that the existing run belongs to the expected Actor.
+     * @param slug Expected StructMint Actor slug.
+     * @param runId ID returned by the original run.
+     * @returns The run status, up to ten Dataset rows, and its optional OUTPUT record.
+     * @throws {TypeError} If the Actor slug or run ID is invalid.
+     * @throws {StructMintRunError} If the Actor cannot be verified or the result is unavailable.
+     */
+    async getActorRunPreview(slug, runId) {
+        assertRunId(runId);
+        if (!/^[a-z0-9][a-z0-9-]*$/.test(slug))
+            throw new TypeError("A valid StructMint Actor slug is required.");
+        const actorPath = `/v2/acts/${encodeURIComponent(`structmint~${slug}`)}`;
+        let actorId;
+        try {
+            const response = await this.fetchImpl(`${this.baseUrl}${actorPath}`, {
+                headers: { Authorization: `Bearer ${this.apiToken}` },
+            });
+            if (!response.ok)
+                throw new Error(`Actor HTTP ${response.status}`);
+            const { data } = (await response.json());
+            if (typeof data?.id !== "string" || !data.id)
+                throw new Error("Apify did not return the Actor ID.");
+            actorId = data.id;
+        }
+        catch (cause) {
+            throw new StructMintRunError("Could not verify the expected StructMint Actor.", runId, undefined, { cause });
+        }
+        const { actId, status } = await this.readRunMetadata(runId, 0);
+        if (actId !== actorId) {
+            throw new StructMintRunError("This run does not belong to the selected StructMint Actor.", runId);
+        }
+        const query = new URLSearchParams({ limit: String(RUN_PREVIEW_LIMIT) });
+        if (slug === "audio-podcast-transcriber") {
+            query.set("fields", "status,sourceUrl,title,durationSec,billedMinutes,detectedLanguage,wordCount,segmentCount,kvsArtifacts,errorCode");
+        }
+        const result = await this.readRunResult(runId, status, query);
+        return { ...result, itemLimit: RUN_PREVIEW_LIMIT };
+    }
+    /**
      * Checks an existing Dataset Merger run before passing its Dataset to another Actor.
      * @param runId ID of an existing StructMint Dataset Merger run.
      * @returns Final counts and a Dataset ID only when its nonempty row count matches OUTPUT.
@@ -243,10 +283,11 @@ export class StructMintClient {
      * Reads the storages of a successful run.
      * @param runId ID of the existing Apify run.
      * @param status Latest status reported by Apify.
+     * @param preview Optional Dataset preview parameters.
      * @returns Dataset rows and OUTPUT, with a null OUTPUT when no record was written.
      * @throws {StructMintRunError} If the run is unsuccessful or a storage read fails.
      */
-    async readRunResult(runId, status) {
+    async readRunResult(runId, status, preview) {
         if (ACTIVE_RUN_STATUSES.has(status)) {
             throw new StructMintRunError(`StructMint run ${runId} is still ${status}. Check the same run before starting another.`, runId, status);
         }
@@ -255,9 +296,10 @@ export class StructMintClient {
         }
         const runPath = `${this.baseUrl}/v2/actor-runs/${runId}`;
         const headers = { Authorization: `Bearer ${this.apiToken}` };
+        const datasetUrl = `${runPath}/dataset/items${preview ? `?${preview}` : ""}`;
         try {
             const [itemsResponse, outputResponse] = await Promise.all([
-                this.fetchImpl(`${runPath}/dataset/items`, { headers }),
+                this.fetchImpl(datasetUrl, { headers }),
                 this.fetchImpl(`${runPath}/key-value-store/records/OUTPUT`, { headers }),
             ]);
             if (!itemsResponse.ok)

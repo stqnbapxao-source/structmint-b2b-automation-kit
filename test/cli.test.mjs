@@ -14,9 +14,10 @@ test("CLI --list renders all 8 StructMint Actors with Store URLs", () => {
 	const handled = cli.handleCliArgs(["--list"]);
 	assert.equal(handled, true);
 	const rendered = out.join("");
-	assert.match(rendered, /8 MCP tools/);
+	assert.match(rendered, /8 launch tools/);
 	assert.match(rendered, /https:\/\/apify\.com\/structmint\/pagespeed-lighthouse-cwv-auditor/);
 	assert.match(rendered, /ai-image-upscaler-2x-4x-batch/);
+	assert.match(rendered, /structmint_read_run.*read only/);
 	assert.match(rendered, /https:\/\/structmint-mcp\.denkiz-aurora-web\.workers\.dev\/mcp/);
 	assert.match(rendered, /--header "Authorization: Bearer YOUR_APIFY_TOKEN"/);
 });
@@ -33,7 +34,11 @@ test("Stdio JSON-RPC initialize and tools/list succeed without APIFY_TOKEN", asy
 	assert.equal(initResp.result.protocolVersion, "2025-03-26");
 
 	const listResp = await cli.handleRpcRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-	assert.equal(listResp.result.tools.length, 8);
+	assert.equal(listResp.result.tools.length, 9);
+	const reader = listResp.result.tools.find(({ name }) => name === "structmint_read_run");
+	assert.equal(reader.annotations.readOnlyHint, true);
+	assert.deepEqual(reader.inputSchema.required, ["actor", "runId"]);
+	assert.equal(reader.inputSchema.properties.actor.enum.length, 8);
 });
 
 test("tools/call guides missing APIFY_TOKEN cleanly and redacts tokens on HTTP error", async () => {
@@ -212,4 +217,101 @@ test("CLI gives the run history after an unknown launch and sends one request", 
 	assert.match(result.content[0].text, /HTTP 408/);
 	assert.match(result.content[0].text, /console\.apify\.com\/actors\/runs/);
 	assert.equal(calls, 1);
+});
+
+test("stdio recovery verifies the Actor and reads a bounded preview of the same run", async () => {
+	const requests = [];
+	const cli = new StructMintCli({
+		env: { APIFY_TOKEN: "local-fixture" },
+		/** Serve Actor, run, preview and summary responses without any POST. */
+		fetchImpl: async (url, init) => {
+			assert.equal(init.method ?? "GET", "GET");
+			assert.equal(init.redirect, "manual");
+			const route = new URL(url);
+			requests.push(route.pathname + route.search);
+			if (route.pathname.startsWith("/v2/acts/")) return Response.json({ data: { id: "BulkActorId" } });
+			if (route.pathname.endsWith("/dataset/items")) return Response.json([{ zipEntryPath: "image.webp" }]);
+			if (route.pathname.endsWith("/OUTPUT")) return Response.json({ zipArchiveKey: "ARCHIVE.zip" });
+			return Response.json({ data: { id: "ExistingRun", actId: "BulkActorId", status: "SUCCEEDED" } });
+		},
+	});
+	const reply = await cli.handleRpcRequest({ jsonrpc: "2.0", id: 9, method: "tools/call",
+		params: { name: "structmint_read_run", arguments: { actor: "structmint/bulk-file-media-downloader", runId: "ExistingRun" } } });
+	const body = JSON.parse(reply.result.content[0].text);
+	assert.equal(body.runId, "ExistingRun");
+	assert.equal(body.outputState, "COMPLETE");
+	assert.equal(body.itemLimit, 10);
+	assert.equal(body.output.zipArchiveKey, "ARCHIVE.zip");
+	assert.deepEqual(body.items, [{ zipEntryPath: "image.webp" }]);
+	assert.match(body.datasetItemsUrl, /\/ExistingRun\/dataset\/items$/);
+	assert.deepEqual(requests, [
+		"/v2/acts/structmint~bulk-file-media-downloader",
+		"/v2/actor-runs/ExistingRun?waitForFinish=0",
+		"/v2/actor-runs/ExistingRun/dataset/items?limit=10",
+		"/v2/actor-runs/ExistingRun/key-value-store/records/OUTPUT",
+	]);
+});
+
+test("stdio recovery leaves other Actors and unfinished storage unread", async () => {
+	for (const [actId, status, expected, isError] of [
+		["OtherActor", "SUCCEEDED", "STATUS_UNAVAILABLE", true],
+		["AudioActor", "RUNNING", "PENDING", undefined],
+		["AudioActor", "FAILED", "FAILED", true],
+	]) {
+		const requests = [];
+		const cli = new StructMintCli({
+			env: { APIFY_TOKEN: "local-fixture" },
+			/** Serve metadata only and record any attempt to read storage. */
+			fetchImpl: async (url, init) => {
+				assert.equal(init.method ?? "GET", "GET");
+				const { pathname } = new URL(url);
+				requests.push(pathname);
+				return Response.json({ data: pathname.startsWith("/v2/acts/")
+					? { id: "AudioActor" }
+					: { id: "ExistingRun", actId, status } });
+			},
+		});
+		const args = { actor: "structmint/audio-podcast-transcriber", runId: "ExistingRun" };
+		for (const invalid of [{ ...args, runId: "../ExistingRun" }, { ...args, actor: "someone/private-actor" }]) {
+			assert.equal((await cli.executeToolCall("structmint_read_run", invalid)).isError, true);
+		}
+		assert.deepEqual(requests, []);
+		const result = await cli.executeToolCall("structmint_read_run", args);
+		const body = JSON.parse(result.content[0].text);
+		assert.equal(result.isError, isError);
+		assert.equal(body.outputState, expected);
+		assert.equal(body.runId, "ExistingRun");
+		assert.equal(body.items, undefined);
+		assert.equal(body.datasetItemsUrl, undefined);
+		assert.deepEqual(requests, ["/v2/acts/structmint~audio-podcast-transcriber", "/v2/actor-runs/ExistingRun"]);
+	}
+});
+
+test("stdio Audio preview keeps caption keys without requesting large transcript fields", async () => {
+	const cli = new StructMintCli({
+		env: { APIFY_TOKEN: "local-fixture" },
+		/** Serve a completed Audio run and assert its Dataset projection. */
+		fetchImpl: async (url, init) => {
+			assert.equal(init.method ?? "GET", "GET");
+			const { pathname, searchParams } = new URL(url);
+			if (pathname.startsWith("/v2/acts/")) return Response.json({ data: { id: "AudioActor" } });
+			if (pathname.endsWith("/OUTPUT")) return Response.json({ itemsTranscribed: 1 });
+			if (pathname.endsWith("/dataset/items")) {
+				const previewFields = searchParams.get("fields").split(",");
+				assert.ok(previewFields.includes("kvsArtifacts"));
+				for (const large of ["text", "segments", "srt", "vtt", "markdown", "ragChunks"]) {
+					assert.equal(previewFields.includes(large), false);
+				}
+				assert.equal(searchParams.get("limit"), "10");
+				return Response.json([{ kvsArtifacts: { srtKey: "episode.srt", vttKey: "episode.vtt" } }]);
+			}
+			return Response.json({ data: { id: "ExistingRun", actId: "AudioActor", status: "SUCCEEDED" } });
+		},
+	});
+	const result = await cli.executeToolCall("structmint_read_run",
+		{ actor: "structmint/audio-podcast-transcriber", runId: "ExistingRun" });
+	const body = JSON.parse(result.content[0].text);
+	assert.equal(body.outputState, "COMPLETE");
+	assert.equal(body.items[0].kvsArtifacts.vttKey, "episode.vtt");
+	assert.equal(body.output.itemsTranscribed, 1);
 });

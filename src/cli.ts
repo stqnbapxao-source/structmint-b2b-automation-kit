@@ -12,6 +12,7 @@ const LAUNCH_TIMEOUT_MS = 10_000;
 const STATUS_WAIT_SECONDS = 25;
 const ACTIVE_RUN_STATUSES = new Set(["READY", "RUNNING", "TIMING-OUT", "ABORTING"]);
 const FAILED_RUN_STATUSES = new Set(["FAILED", "TIMED-OUT", "ABORTED"]);
+const READ_RUN_TOOL = "structmint_read_run";
 const REMOTE_MCP_URL = "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp";
 const PACKAGE_URL =
 	"https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz";
@@ -42,6 +43,44 @@ export interface ToolCatalogEntry {
 	description: string;
 	inputSchema: Record<string, unknown>;
 	annotations: Record<string, unknown>;
+}
+
+
+/** Response envelope for a local MCP tool call. */
+interface ToolResponse {
+	isError?: boolean;
+	content: Array<{ type: "text"; text: string }>;
+}
+
+/**
+ * Keeps a result legible when the Dataset or summary is too large for one MCP response.
+ * @param details Run metadata and its authenticated Dataset link.
+ * @param items Dataset rows read by this call.
+ * @param output Optional OUTPUT record.
+ * @returns An MCP response carrying the rows or the result links.
+ */
+function renderRunResult(details: Record<string, unknown>, items: unknown[], output: unknown): ToolResponse {
+	const text = JSON.stringify({ ...details, items, output }, null, 2);
+	return {
+		content: [{ type: "text", text: text.length <= MAX_RESPONSE_CHARS ? text : JSON.stringify({
+			...details,
+			items: [],
+			truncated: true,
+			nextAction: "Read the complete result from this run using its Console link or authenticated Dataset URL.",
+		}, null, 2) }],
+	};
+}
+
+/**
+ * Formats an Apify failure without exposing the authenticated account's token.
+ * @param error An error from the client or transport.
+ * @param token The token used for this request.
+ * @returns A bounded error message.
+ */
+function sanitizeRunError(error: unknown, token: string): string {
+	const detail = error instanceof Error ? error.message : String(error);
+	const cause = error instanceof Error && error.cause instanceof Error ? ` ${error.cause.message}` : "";
+	return `${detail}${cause}`.replaceAll(token, "[REDACTED]").slice(0, 600);
 }
 
 /** Minimal JSON-RPC 2.0 request envelope over stdio. */
@@ -149,12 +188,23 @@ export class StructMintCli {
 				jsonrpc: "2.0",
 				id,
 				result: {
-					tools: this.catalog.map((t) => ({
-						name: t.name,
-						description: t.description,
-						inputSchema: t.inputSchema,
-						annotations: t.annotations,
-					})),
+					tools: [
+						...this.catalog.map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })),
+						{
+							name: READ_RUN_TOOL,
+							description: "Check an existing StructMint Actor run. Read up to ten Dataset rows and its OUTPUT record after it succeeds.",
+							inputSchema: {
+								type: "object",
+								additionalProperties: false,
+								properties: {
+									actor: { type: "string", enum: this.catalog.map(({ actorSlug }) => `structmint/${actorSlug}`) },
+									runId: { type: "string", pattern: "^[A-Za-z0-9_-]{1,64}$" },
+								},
+								required: ["actor", "runId"],
+							},
+							annotations: { title: "Read an existing StructMint run", readOnlyHint: true, openWorldHint: true },
+						},
+					],
 				},
 			};
 		}
@@ -185,7 +235,10 @@ export class StructMintCli {
 	public async executeToolCall(
 		toolName: string,
 		rawArgs: Record<string, unknown>,
-	): Promise<{ isError?: boolean; content: Array<{ type: "text"; text: string }> }> {
+	): Promise<ToolResponse> {
+		const token = (this.env.APIFY_TOKEN ?? this.env.APIFY_API_TOKEN ?? "").trim();
+		if (toolName === READ_RUN_TOOL) return this.readExistingRun(rawArgs, token);
+
 		const spec = this.byName.get(toolName);
 		if (!spec) {
 			const available = this.catalog.map((t) => t.name).join(", ");
@@ -195,7 +248,6 @@ export class StructMintCli {
 			};
 		}
 
-		const token = (this.env.APIFY_TOKEN ?? this.env.APIFY_API_TOKEN ?? "").trim();
 		if (!token) {
 			return {
 				isError: true,
@@ -243,11 +295,7 @@ export class StructMintCli {
 		let receipt;
 
 		try {
-			const client = new StructMintClient(token, this.baseUrl, (url, init) => this.fetchImpl(url, {
-				...init,
-				redirect: "manual",
-				signal: AbortSignal.timeout(init?.method === "POST" ? LAUNCH_TIMEOUT_MS : (waitSeconds + 5) * 1000),
-			}));
+			const client = this.createClient(token, waitSeconds);
 			receipt = await client.startRun(spec.actorSlug as StructMintActorSlug, inputPayload, { maxTotalChargeUsd: spendCap });
 			const { runId, runUrl } = receipt;
 			const { status, items, output } = await client.getRunResult(runId, waitSeconds);
@@ -262,19 +310,9 @@ export class StructMintCli {
 				maxTotalChargeUsd: spendCap,
 				itemCount: items.length,
 			};
-			const text = JSON.stringify({ ...details, items, output }, null, 2);
-			return {
-				content: [{ type: "text", text: text.length <= MAX_RESPONSE_CHARS ? text : JSON.stringify({
-					...details,
-					items: [],
-					truncated: true,
-					nextAction: "Read the complete result from this run using its Console link or authenticated Dataset URL.",
-				}, null, 2) }],
-			};
+			return renderRunResult(details, items, output);
 		} catch (error) {
-			const detail = error instanceof Error ? error.message : String(error);
-			const cause = error instanceof Error && error.cause instanceof Error ? ` ${error.cause.message}` : "";
-			const message = `${detail}${cause}`.replaceAll(token, "[REDACTED]").slice(0, 600);
+			const message = sanitizeRunError(error, token);
 			if (!receipt) {
 				return {
 					isError: true,
@@ -302,10 +340,77 @@ export class StructMintCli {
 					itemCount: 0,
 					items: [],
 					message,
-					nextAction: "Open this run in Apify Console to check its status and output before starting another.",
+					nextAction: "Call structmint_read_run with the same actor and runId, or open runUrl in Apify Console.",
 				}, null, 2) }],
 			};
 		}
+	}
+
+	/**
+	 * Reads the original run without issuing a launch request.
+	 * @param args Actor name and ID copied from the previous tool response.
+	 * @param token Token used to access the original run.
+	 * @returns Run status, result preview, or an error for an unverified run.
+	 */
+	private async readExistingRun(args: Record<string, unknown>, token: string): Promise<ToolResponse> {
+		const { actor, runId } = args;
+		const actorSpec = this.catalog.find(({ actorSlug }) => `structmint/${actorSlug}` === actor);
+		if (!actorSpec || typeof runId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(runId)) {
+			return { isError: true, content: [{ type: "text", text: "Use the actor and runId from the original StructMint receipt." }] };
+		}
+		if (!token) {
+			return { isError: true, content: [{ type: "text", text: "Missing APIFY_TOKEN. Use the Apify account that owns or can read this run." }] };
+		}
+
+		const details = {
+			tool: READ_RUN_TOOL,
+			actor,
+			runId,
+			runUrl: `https://console.apify.com/view/runs/${runId}`,
+		};
+		try {
+			const result = await this.createClient(token, STATUS_WAIT_SECONDS)
+				.getActorRunPreview(actorSpec.actorSlug as StructMintActorSlug, runId);
+			return renderRunResult({
+				...details,
+				status: result.status,
+				outputState: "COMPLETE",
+				itemCount: result.items.length,
+				itemLimit: result.itemLimit,
+				datasetItemsUrl: `${this.baseUrl}/v2/actor-runs/${runId}/dataset/items`,
+			}, result.items, result.output);
+		} catch (error) {
+			const status = error instanceof StructMintRunError ? error.status : undefined;
+			const failed = status !== undefined && FAILED_RUN_STATUSES.has(status);
+			const pending = status !== undefined && ACTIVE_RUN_STATUSES.has(status);
+			let outputState = "STATUS_UNAVAILABLE";
+			if (failed) outputState = "FAILED";
+			else if (pending) outputState = "PENDING";
+			else if (status === "SUCCEEDED") outputState = "RESULT_UNAVAILABLE";
+			return {
+				...(!pending ? { isError: true } : {}),
+				content: [{ type: "text", text: JSON.stringify({
+					...details,
+					status: status ?? "UNKNOWN",
+					outputState,
+					message: sanitizeRunError(error, token),
+				}, null, 2) }],
+			};
+		}
+	}
+
+	/**
+	 * Creates an Apify client with the CLI's bounded transport.
+	 * @param token Token used by the caller.
+	 * @param waitSeconds Upper bound for the status wait on a launch.
+	 * @returns A client for this tool call.
+	 */
+	private createClient(token: string, waitSeconds: number): StructMintClient {
+		return new StructMintClient(token, this.baseUrl, (url, init) => this.fetchImpl(url, {
+			...init,
+			redirect: "manual",
+			signal: AbortSignal.timeout(init?.method === "POST" ? LAUNCH_TIMEOUT_MS : (waitSeconds + 5) * 1000),
+		}));
 	}
 
 	/** Starts listening for newline-delimited JSON-RPC 2.0 MCP requests on stdin. */
@@ -338,7 +443,7 @@ export class StructMintCli {
 				"StructMint Automation MCP CLI (0 dependencies · Apify Pay-Per-Event)",
 				"",
 				"Usage:",
-				`  npx -y ${PACKAGE_URL} --list         List all 8 tools & pricing`,
+				`  npx -y ${PACKAGE_URL} --list         List Actor launch tools, prices and the run reader`,
 				`  npx -y ${PACKAGE_URL} --mcp-config   Print Claude Code / Cursor setup`,
 				`  npx -y ${PACKAGE_URL}                Run stdio MCP server`,
 				"",
@@ -351,13 +456,14 @@ export class StructMintCli {
 	/** Prints all 8 StructMint Actors with transparent Store links and spend caps. */
 	private printList(): void {
 		const lines = [
-			`StructMint Live Automation Actors (${this.catalog.length} MCP tools):`,
+			`StructMint Live Automation Actors (${this.catalog.length} launch tools):`,
 			"",
 		];
 		for (const item of this.catalog) {
 			lines.push(`- ${item.name} -> https://apify.com/structmint/${item.actorSlug} (cap: $${item.defaultMaxTotalChargeUsd})`);
 		}
 		lines.push(
+			`- ${READ_RUN_TOOL} -> Read an existing run (read only)`,
 			"",
 			"Quick Claude Code install (replace YOUR_APIFY_TOKEN with your token):",
 			`  claude mcp add --transport http structmint "${REMOTE_MCP_URL}" --header "Authorization: Bearer YOUR_APIFY_TOKEN"`,

@@ -103,6 +103,17 @@ export declare class StructMintClient {
      */
     getRunResult<TItem = Record<string, unknown>, TOutput = Record<string, unknown>>(runId: string, waitForFinishSecs?: number): Promise<StructMintRunResult<TItem, TOutput>>;
     /**
+     * Reads a small preview only after confirming that the existing run belongs to the expected Actor.
+     * @param slug Expected StructMint Actor slug.
+     * @param runId ID returned by the original run.
+     * @returns The run status, up to ten Dataset rows, and its optional OUTPUT record.
+     * @throws {TypeError} If the Actor slug or run ID is invalid.
+     * @throws {StructMintRunError} If the Actor cannot be verified or the result is unavailable.
+     */
+    getActorRunPreview(slug: StructMintActorSlug, runId: string): Promise<StructMintRunResult<Record<string, unknown>, Record<string, unknown>> & {
+        itemLimit: number;
+    }>;
+    /**
      * Checks an existing Dataset Merger run before passing its Dataset to another Actor.
      * @param runId ID of an existing StructMint Dataset Merger run.
      * @returns Final counts and a Dataset ID only when its nonempty row count matches OUTPUT.
@@ -123,6 +134,7 @@ export declare class StructMintClient {
      * Reads the storages of a successful run.
      * @param runId ID of the existing Apify run.
      * @param status Latest status reported by Apify.
+     * @param preview Optional Dataset preview parameters.
      * @returns Dataset rows and OUTPUT, with a null OUTPUT when no record was written.
      * @throws {StructMintRunError} If the run is unsuccessful or a storage read fails.
      */

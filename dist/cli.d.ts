@@ -9,6 +9,14 @@ export interface ToolCatalogEntry {
     inputSchema: Record<string, unknown>;
     annotations: Record<string, unknown>;
 }
+/** Response envelope for a local MCP tool call. */
+interface ToolResponse {
+    isError?: boolean;
+    content: Array<{
+        type: "text";
+        text: string;
+    }>;
+}
 /** Minimal JSON-RPC 2.0 request envelope over stdio. */
 interface JsonRpcRequest {
     jsonrpc?: string;
@@ -60,13 +68,21 @@ export declare class StructMintCli {
      * @param rawArgs Caller-supplied input arguments object.
      * @returns MCP `tools/call` payload (`isError` set on missing token or API errors).
      */
-    executeToolCall(toolName: string, rawArgs: Record<string, unknown>): Promise<{
-        isError?: boolean;
-        content: Array<{
-            type: "text";
-            text: string;
-        }>;
-    }>;
+    executeToolCall(toolName: string, rawArgs: Record<string, unknown>): Promise<ToolResponse>;
+    /**
+     * Reads the original run without issuing a launch request.
+     * @param args Actor name and ID copied from the previous tool response.
+     * @param token Token used to access the original run.
+     * @returns Run status, result preview, or an error for an unverified run.
+     */
+    private readExistingRun;
+    /**
+     * Creates an Apify client with the CLI's bounded transport.
+     * @param token Token used by the caller.
+     * @param waitSeconds Upper bound for the status wait on a launch.
+     * @returns A client for this tool call.
+     */
+    private createClient;
     /** Starts listening for newline-delimited JSON-RPC 2.0 MCP requests on stdin. */
     startStdioServer(): void;
     /** Prints concise CLI usage instructions. */
