@@ -366,9 +366,15 @@ npm install --prefix "$n8n_nodes_dir" --omit=peer \
 
 Restart n8n and select **StructMint** in the node picker. Add a **StructMint (Apify API)** credential and set the maximum charge before starting an Actor. [n8n manual installation](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation)
 
+#### Try the installed node with two catalog rows
+
+[Import the native StructMint sample](./workflows/n8n/20-native-catalog-sample.json) on the self-hosted instance where you installed the package. In **Merge Catalog by SKU**, select your **StructMint (Apify API)** credential. Start the workflow manually. It submits two synthetic rows with SKU `00105`, merges by `sku`, requests both Excel and CSV, and sets a `$0.01` run cap.
+
+Open the node output and keep `runId`. Use `consoleRunUrl` to check the run. Once it succeeds, download `OUTPUT.xlsx` from **Storage → Key-value store** and check that it contains one row with SKU `00105`. For `PENDING` or `STATUS_UNAVAILABLE`, check that same run before starting another. If your instance cannot load the native node, [import the built-in workbook workflow](./workflows/n8n/17-catalog-csv-to-excel-dedupe.json).
+
 #### Recover the result of an existing run
 
-If the node returns a `runId`, open its `runUrl` to check the status and output in Apify. To load the result into n8n, import a matching template, configure its Apify Header Auth credential, and enter `runId` in `existingRunId` before running the manual trigger. The recovery path only reads the existing run.
+If the native node returns a `runId`, open its `consoleRunUrl` to check the status and output in Apify. To load the result into n8n, import a matching template, configure its Apify Header Auth credential, and enter `runId` in `existingRunId` before running the manual trigger. The recovery path only reads the existing run.
 
 - [Bulk Media](./workflows/n8n/10-bulk-media-downloader-webp-to-r2-s3.json) uses **Manual Recovery Config** to open an existing run. **Keep Bulk ZIP Receipt** returns the archive key, byte count, and `zipRecordUrl` before checking the file manifest. If the Dataset count differs from `OUTPUT`, use the receipt to inspect or download the ZIP from that same run.
 - [Podcast transcription](./workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json) uses **Manual Recovery Config**. Open **Keep Audio Caption Receipt** for the episode’s SRT, VTT and Markdown, including runs with RAG disabled. If a format has a `recordUrl`, use it with the Apify Header Auth credential and **Response Format → File**. If it has `inlineText`, use that text as the file content. The final vector step sends only existing RAG chunks when the Dataset count agrees with `OUTPUT`.

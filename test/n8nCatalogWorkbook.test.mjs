@@ -181,3 +181,23 @@ test('matches the CSV preview by default and allows explicit case folding and UR
   assert.throws(() => evaluate(expression, { ...config, csvText, caseSensitive: 'true' }), /Set caseSensitive to true or false/);
   assert.throws(() => evaluate(expression, { ...config, csvText, normalizeUrls: 'false' }), /Set normalizeUrls to true or false/);
 });
+
+test('the native sample is manual, capped and ships without a credential', () => {
+  const nativeSample = JSON.parse(readFileSync(new URL('../workflows/n8n/20-native-catalog-sample.json', import.meta.url)));
+  const [start, merge] = nativeSample.nodes;
+  assert.equal(nativeSample.active, false);
+  assert.equal(nativeSample.nodes.length, 2);
+  assert.equal(start.type, 'n8n-nodes-base.manualTrigger');
+  assert.equal(merge.type, 'n8n-nodes-structmint.structMint');
+  assert.deepEqual(nativeSample.connections[start.name].main, [[{ node: merge.name, type: 'main', index: 0 }]]);
+  assert.equal(merge.retryOnFail, false);
+  assert.ok(nativeSample.nodes.every(node => !node.credentials));
+  assert.deepEqual(merge.parameters, {
+    operation: 'csvDedupe',
+    dedupeSourceMode: 'csvText',
+    csvText: 'sku,name\n00105,Sample cable\n00105,Sample cable',
+    dedupeKeysText: 'sku',
+    exportFormat: 'both',
+    maxTotalChargeUsd: 0.01,
+  });
+});

@@ -1,0 +1,52 @@
+{
+  "name": "StructMint node — try Catalog Excel export",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "9208fdae-9367-4d69-a42a-bfb22ba26853",
+      "name": "When clicking Execute Workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "csvDedupe",
+        "dedupeSourceMode": "csvText",
+        "csvText": "sku,name\n00105,Sample cable\n00105,Sample cable",
+        "dedupeKeysText": "sku",
+        "exportFormat": "both",
+        "maxTotalChargeUsd": 0.01
+      },
+      "id": "1cd85940-56a5-4e34-84c0-b4e759c88c62",
+      "name": "Merge Catalog by SKU",
+      "type": "n8n-nodes-structmint.structMint",
+      "typeVersion": 1,
+      "position": [
+        240,
+        0
+      ],
+      "retryOnFail": false
+    }
+  ],
+  "connections": {
+    "When clicking Execute Workflow": {
+      "main": [
+        [
+          {
+            "node": "Merge Catalog by SKU",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
