@@ -263,6 +263,8 @@ https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pd
 
 See [Apify's remote client setup](https://docs.apify.com/mcp#streamable-http-with-oauth-recommended) and the [ready-to-copy presets below](#quickstart-1--split-live-mcp-configs-zero-404-errors). The Apify-hosted connection supplies its own tools for checking a run and reading stored outputs.
 
+For a fixed per-run budget, use the [capped OAuth setup below](#apify-oauth-with-a-run-budget). Actor-specific tools from directories such as ToolSDK can expose different inputs. The direct Audio and Dataset Merger tools omit `callOptions`. The capped setup passes `callOptions.maxTotalChargeUsd` to Apify's `call-actor` tool.
+
 #### Apify OAuth with a run budget
 
 Import the [OAuth configuration for capped runs](./mcp/apify_oauth_capped_runs.json) or add `https://mcp.apify.com?tools=fetch-actor-details,call-actor` as a remote connection. `call-actor` can run any Actor your signed-in Apify account can access. Select the intended StructMint Actor and confirm its price with `fetch-actor-details`.
