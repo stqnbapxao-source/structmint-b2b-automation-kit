@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\nConvert images, keep PDFs and download the ZIP or individual files. Watch mode skips assets already seen under the same watch key. A run-start fee can still apply when no files are new.\n\n### Set up\n1. Create an n8n **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select that same credential in **Start Bulk Media Run**, **Read Apify Run Status**, **Read Run Output** and **Read Dataset Rows**.\n2. In **Media Source Config**, replace the URL list or enter a readable `sourceDatasetId` to use only that Dataset. Put one field path per line in `datasetUrlFields`, such as `Image Src`. Set `maxFiles` to the intended batch size and confirm the charge cap. Use a stable watch key for each catalog. For a private bucket, configure a private task in Apify and use **Manual Recovery Config** to read its run. The sample stores files in Apify.\n3. Use **Run Sample Manually** once. Before enabling the 07:30 schedule, check the workflow timezone and disable any old copy of the same schedule.\n\nOpen **Keep Bulk ZIP Receipt** for the archive link and counts. `FILE_LIMIT` means the Actor queued only the configured number of URLs. **Read Run Output** includes billing details. **Prepare Asset Manifest Row** emits one item per downloaded file. To recover results after a timeout, copy the ID from **Keep Apify Run ID** into **Manual Recovery Config**, then select **Run Sample Manually**. If the launch returned no ID, check [Apify run history](https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs) first.",
+        "content": "## Bulk File & Image Downloader to WebP / R2 / S3 (Only New)\n\nConvert images, keep PDFs and download the ZIP or individual files. Watch mode skips assets already seen under the same watch key. A run-start fee can still apply when no files are new.\n\n### Set up\n1. Create an n8n **Header Auth** credential. Set **Name** to `Authorization` and **Value** to `Bearer <your Apify token>`. Select that same credential in **Start Bulk Media Run**, **Read Apify Run Status**, **Read Run Output** and **Read Dataset Rows**.\n2. Select **Run Sample Manually** with **Manual Recovery Config → trySample** on and the run ID blank. One public image is converted to WebP and zipped in Apify at 1 GB with a USD 0.01 charge cap. The sample leaves Watch history untouched.\n3. In **Media Source Config**, replace the URL list or enter a readable `sourceDatasetId` to use only that Dataset. Put one field path per line in `datasetUrlFields`, such as `Image Src`. Set `maxFiles` to the intended batch size and confirm the charge cap. Use a stable watch key for each catalog. For a private bucket, configure a private task in Apify and use **Manual Recovery Config** to read its run.\nTo start your configured batch manually, turn **trySample** off. Before enabling the 07:30 schedule, check the workflow timezone and disable any old copy of the same schedule.\n\nOpen **Keep Bulk ZIP Receipt** for the archive link and counts. `FILE_LIMIT` means the Actor queued only the configured number of URLs. **Read Run Output** includes billing details. **Prepare Asset Manifest Row** emits one item per downloaded file. To recover results after a timeout, copy the ID from **Keep Apify Run ID** into **Manual Recovery Config**, then select **Run Sample Manually**. If the launch returned no ID, check [Apify run history](https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs) first.",
         "height": 550,
         "width": 660
       },
@@ -19,7 +19,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## 1. Schedule and sources\nThe daily 07:30 schedule starts a new run. Manual execution starts a new run when its recovery ID is blank. Use one active schedule per source and a stable watch key.\n\nThe default per-run cap is **USD 0.25**. Estimate your batch before changing it. Incomplete batches can have budget-skipped files.",
+        "content": "## 1. Schedule and sources\nThe 07:30 schedule uses **Media Source Config**. For a manual run with no recovery ID, **trySample** chooses the public image or your configured batch. An existing run ID always opens that run.\n\nThe configured batch defaults to a **USD 0.25** cap. Estimate the batch first. Use one active schedule per source and a stable watch key.",
         "height": 550,
         "width": 460
       },
@@ -35,7 +35,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## 2. Track the same run\nWhile Apify is processing, n8n checks the run ID for up to about 10 minutes. If n8n stops waiting, the run can still finish on Apify. Enter that ID in **Manual Recovery Config** to recover its ZIP details and manifest using read requests. Clear the ID when you want to start a new manual batch.",
+        "content": "## 2. Track the same run\nWhile Apify is processing, n8n checks the run ID for up to about 10 minutes. If n8n stops waiting, the run can still finish on Apify. Enter that ID in **Manual Recovery Config** to recover its ZIP details and manifest using read requests. Clear the ID before another launch. Turn **trySample** off to run your configured batch.",
         "height": 550,
         "width": 1170
       },
@@ -84,6 +84,12 @@
               "name": "existingRunId",
               "value": "",
               "type": "string"
+            },
+            {
+              "id": "try-public-sample",
+              "name": "trySample",
+              "value": true,
+              "type": "boolean"
             }
           ]
         }
@@ -213,13 +219,13 @@
         240
       ],
       "parameters": {
-        "jsCode": "const config = $input.first().json;\nconst sourceDatasetId = (config.sourceDatasetId ?? '').trim();\nconst urlsText = (config.sampleUrls ?? []).map(url => url.trim()).filter(Boolean).join('\\n');\nconst maxFiles = config.maxFiles ?? 1000;\nif (!Number.isInteger(maxFiles) || maxFiles < 1 || maxFiles > 50000) {\n  throw new Error('Enter maxFiles as a whole number from 1 to 50,000 in Media Source Config.');\n}\nif (sourceDatasetId && !/^[A-Za-z0-9_~-]{4,64}$/.test(sourceDatasetId)) {\n  throw new Error('Enter a valid Apify Dataset ID in Media Source Config.');\n}\nif (!sourceDatasetId && !urlsText) {\n  throw new Error('Enter a Dataset ID or at least one URL in Media Source Config.');\n}\n\nconst input = {\n  maxFiles,\n  concurrency: 6,\n  optimizeImages: true,\n  imageFormat: 'webp',\n  imageQuality: 82,\n  maxWidth: 1600,\n  stripMetadata: true,\n  storeInKvs: true,\n  createZipArchive: true,\n  deduplicateByHash: true,\n  watchMode: true,\n  onlyNew: true,\n  watchNamespace: config.watchStateKey,\n};\nif (sourceDatasetId) {\n  input.sourceDatasetId = sourceDatasetId;\n  const fields = (config.datasetUrlFields ?? '').split(/\\r?\\n/).map(field => field.trim()).filter(Boolean);\n  if (fields.length) input.urlFieldPaths = fields;\n} else {\n  input.urlsText = urlsText;\n}\nreturn [{ json: { input, maxTotalChargeUsd: config.maxTotalChargeUsd } }];"
+        "jsCode": "const manual = $('Manual Recovery Config');\nconst trySample = manual.isExecuted && manual.first().json.trySample === true;\nif (trySample) {\n  return [{ json: {\n    input: {\n      urlsText: 'https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png',\n      extractFromWebpages: false,\n      maxFiles: 1,\n      optimizeImages: true,\n      imageFormat: 'webp',\n      maxWidth: 1200,\n      createZipArchive: true,\n      watchMode: false,\n    },\n    maxTotalChargeUsd: 0.01,\n    memoryMbytes: 1024,\n  } }];\n}\nconst config = $input.first().json;\nconst sourceDatasetId = (config.sourceDatasetId ?? '').trim();\nconst urlsText = (config.sampleUrls ?? []).map(url => url.trim()).filter(Boolean).join('\\n');\nconst maxFiles = config.maxFiles ?? 1000;\nif (!Number.isInteger(maxFiles) || maxFiles < 1 || maxFiles > 50000) {\n  throw new Error('Enter maxFiles as a whole number from 1 to 50,000 in Media Source Config.');\n}\nif (sourceDatasetId && !/^[A-Za-z0-9_~-]{4,64}$/.test(sourceDatasetId)) {\n  throw new Error('Enter a valid Apify Dataset ID in Media Source Config.');\n}\nif (!sourceDatasetId && !urlsText) {\n  throw new Error('Enter a Dataset ID or at least one URL in Media Source Config.');\n}\n\nconst input = {\n  maxFiles,\n  concurrency: 6,\n  optimizeImages: true,\n  imageFormat: 'webp',\n  imageQuality: 82,\n  maxWidth: 1600,\n  stripMetadata: true,\n  storeInKvs: true,\n  createZipArchive: true,\n  deduplicateByHash: true,\n  watchMode: true,\n  onlyNew: true,\n  watchNamespace: config.watchStateKey,\n};\nif (sourceDatasetId) {\n  input.sourceDatasetId = sourceDatasetId;\n  const fields = (config.datasetUrlFields ?? '').split(/\\r?\\n/).map(field => field.trim()).filter(Boolean);\n  if (fields.length) input.urlFieldPaths = fields;\n} else {\n  input.urlsText = urlsText;\n}\nreturn [{ json: { input, maxTotalChargeUsd: config.maxTotalChargeUsd } }];"
       }
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ (() => { const cap = $json.maxTotalChargeUsd; if (!Number.isFinite(cap) || cap <= 0) throw new Error('Media Source Config requires a positive USD cap.'); return 'https://api.apify.com/v2/actors/structmint~bulk-file-media-downloader/runs?waitForFinish=0&maxTotalChargeUsd=' + cap; })() }}",
+        "url": "={{ (() => { const cap = $json.maxTotalChargeUsd; if (!Number.isFinite(cap) || cap <= 0) throw new Error('Media Source Config requires a positive USD cap.'); return 'https://api.apify.com/v2/actors/structmint~bulk-file-media-downloader/runs?waitForFinish=0&maxTotalChargeUsd=' + cap + ($json.memoryMbytes ? '&memory=' + $json.memoryMbytes : ''); })() }}",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ $json.input }}",

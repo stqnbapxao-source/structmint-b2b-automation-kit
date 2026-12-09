@@ -22,7 +22,7 @@ const actId = 'szxBZWVjoOwVr1MXL';
 function executeCode(name, value, outputs = {}, now = 0) {
   const result = runInNewContext(`(() => { ${nodes[name].parameters.jsCode} })()`, {
     $input: { first: () => ({ json: value }) },
-    $: name => ({ first: () => ({ json: outputs[name] }) }),
+    $: name => ({ isExecuted: Object.hasOwn(outputs, name), first: () => ({ json: outputs[name] }) }),
     Date: { now: () => now },
   });
   return JSON.parse(JSON.stringify(result));
@@ -141,6 +141,47 @@ test('Bulk launch uses the live Actor schema for URLs and the existing watch che
   assert.equal(input.watchNamespace, 'daily-catalog-media-sync');
   assert.equal(input.watchStateKey, undefined);
   assert.equal(prepared.json.maxTotalChargeUsd, 0.25);
+});
+
+test('the imported manual sample uses one public image, its own cap and no Watch history', () => {
+  const manualConfig = nodes['Manual Recovery Config'].parameters.assignments.assignments;
+  const trySample = manualConfig.find(field => field.name === 'trySample');
+  assert.equal(trySample.type, 'boolean');
+  assert.equal(trySample.value, true);
+  const config = {
+    sourceDatasetId: 'ActualCatalogDataset',
+    datasetUrlFields: 'Image Src',
+    sampleUrls: ['https://example.com/configured.png'],
+    watchStateKey: 'actual-catalog',
+    maxTotalChargeUsd: 0.25,
+    maxFiles: 1000,
+  };
+  const outputs = { 'Manual Recovery Config': { trySample: trySample.value, existingRunId: '' } };
+  const [sample] = executeCode('Prepare Bulk Input', config, outputs);
+  assert.match(sample.json.input.urlsText, /\/docs\/structmint-hub-screenshot\.png$/);
+  assert.equal(sample.json.input.sourceDatasetId, undefined);
+  assert.equal(sample.json.input.urlFieldPaths, undefined);
+  assert.equal(sample.json.input.maxFiles, 1);
+  assert.equal(sample.json.input.extractFromWebpages, false);
+  assert.equal(sample.json.input.watchMode, false);
+  assert.equal(sample.json.input.watchNamespace, undefined);
+  assert.equal(sample.json.input.imageFormat, 'webp');
+  assert.equal(sample.json.input.createZipArchive, true);
+  const expression = nodes['Start Bulk Media Run'].parameters.url.match(/^=\{\{\s*(.*?)\s*\}\}$/)[1];
+  const sampleUrl = new URL(runInNewContext(expression, { $json: sample.json }));
+  assert.equal(sampleUrl.searchParams.get('memory'), '1024');
+  assert.equal(sampleUrl.searchParams.get('maxTotalChargeUsd'), '0.01');
+
+  outputs['Manual Recovery Config'].trySample = false;
+  const [manualBatch] = executeCode('Prepare Bulk Input', config, outputs);
+  const [scheduledBatch] = executeCode('Prepare Bulk Input', config);
+  assert.deepEqual(manualBatch, scheduledBatch);
+  assert.equal(scheduledBatch.json.input.watchMode, true);
+  assert.equal(scheduledBatch.json.input.watchNamespace, 'actual-catalog');
+  assert.equal(scheduledBatch.json.input.sourceDatasetId, 'ActualCatalogDataset');
+  const batchUrl = new URL(runInNewContext(expression, { $json: scheduledBatch.json }));
+  assert.equal(batchUrl.searchParams.has('memory'), false);
+  assert.equal(batchUrl.searchParams.get('maxTotalChargeUsd'), '0.25');
 });
 
 test('a verified Dataset replaces starter URLs and preserves the selected image column and namespace', () => {
