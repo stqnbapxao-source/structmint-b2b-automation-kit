@@ -3,9 +3,9 @@
   "nodes": [
     {
       "parameters": {
-        "height": 210,
+        "height": 246,
         "width": 650,
-        "content": "### Check an existing StructMint Dedupe run\n- Set **Existing Dedupe Run** to the run ID. Select an Apify Header Auth credential in the three GET nodes.\n- Check **Dataset Readiness**. Only `READY` provides a `sourceDatasetId`. When the Actor charge cap limits the Dataset, an existing CSV or Excel export can still contain more rows.\n- This workflow reads existing resources and never starts a Bulk Media or Dedupe run."
+        "content": "### Check an existing StructMint Dedupe run\n- Set **Existing Dedupe Run** to the run ID. Select an Apify Header Auth credential in each GET node.\n- **Dataset Readiness** supplies a `sourceDatasetId` when it returns `READY`.\n- If `INCOMPLETE`, **CSV From Existing Run** checks for `OUTPUT.csv` in that run. Download the file from the run's Storage or use its authenticated API URL. Check the row count and image column before preparing a Bulk batch.\n- Prepare the CSV at https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv . This workflow reads existing runs."
       },
       "id": "overview",
       "name": "Sticky Note — Dataset handoff",
@@ -144,6 +144,77 @@
         1090,
         120
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-only-incomplete",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "INCOMPLETE",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "csv-for-incomplete",
+      "name": "Dataset Incomplete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1310,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $('Dataset Readiness').first().json.runId + '/key-value-store/keys?prefix=OUTPUT.csv&limit=2' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "read-csv-key",
+      "name": "Read CSV Record Key",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1530,
+        10
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const readiness = $('Dataset Readiness').first().json;\nconst response = $input.first().json;\nconst body = response?.body?.data;\nconst items = response?.statusCode === 200 && Array.isArray(body?.items) ? body.items : null;\nconst matches = items?.filter(item => item?.key === 'OUTPUT.csv');\nconst size = matches?.length === 1 ? matches[0].size : null;\nconst available = Number.isSafeInteger(size) && size > 0;\nconst csvStatus = available ? 'AVAILABLE'\n  : matches?.length === 0 && body.isTruncated === false ? 'NOT_FOUND' : 'UNVERIFIED';\nconst csvRecordUrl = available\n  ? 'https://api.apify.com/v2/actor-runs/' + readiness.runId + '/key-value-store/records/OUTPUT.csv'\n  : null;\nconst nextSteps = {\n  AVAILABLE: 'Download OUTPUT.csv from this run and compare its row count with expectedRows. Prepare the image URLs from the downloaded CSV.',\n  NOT_FOUND: 'No OUTPUT.csv was found. Check Storage for an existing Excel export before deciding how to continue.',\n  UNVERIFIED: 'Could not verify OUTPUT.csv. Check the original run in Apify and the credential before deciding how to continue.'\n};\nreturn [{ json: { ...readiness, csvStatus, csvRecordUrl, csvBytes: available ? size : null, nextStep: nextSteps[csvStatus] } }];\n"
+      },
+      "id": "csv-result",
+      "name": "CSV From Existing Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1750,
+        10
+      ]
     }
   ],
   "pinData": {},
@@ -219,6 +290,40 @@
         [
           {
             "node": "Dataset Readiness",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dataset Readiness": {
+      "main": [
+        [
+          {
+            "node": "Dataset Incomplete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dataset Incomplete?": {
+      "main": [
+        [
+          {
+            "node": "Read CSV Record Key",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Read CSV Record Key": {
+      "main": [
+        [
+          {
+            "node": "CSV From Existing Run",
             "type": "main",
             "index": 0
           }

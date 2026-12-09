@@ -38,13 +38,21 @@ function readiness(expectedRows, datasetRows, observedDatasetId = datasetId) {
   });
 }
 
-test('the readiness template is manual and makes only the three authorized GET requests', () => {
+test('the template is manual and reads CSV metadata only for an incomplete Dataset', () => {
   assert.equal(workflow.active, false);
   assert.deepEqual(workflow.nodes.filter(node => node.type.endsWith('Trigger')).map(node => node.type), ['n8n-nodes-base.manualTrigger']);
   const requests = workflow.nodes.filter(node => node.type.endsWith('.httpRequest'));
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 4);
   assert.ok(requests.every(node => node.parameters.method === 'GET' && node.parameters.genericAuthType === 'httpHeaderAuth'));
   assert.ok(requests.every(node => !node.credentials && /^=\{\{ 'https:\/\/api\.apify\.com\/v2\//.test(node.parameters.url)));
+  const condition = workflow.nodes.find(node => node.name === 'Dataset Incomplete?');
+  const [clause] = condition.parameters.conditions.conditions;
+  assert.equal(clause.leftValue, '={{ $json.status }}');
+  assert.equal(clause.rightValue, 'INCOMPLETE');
+  assert.deepEqual(workflow.connections[condition.name].main, [[{ node: 'Read CSV Record Key', type: 'main', index: 0 }], []]);
+  const keyRequest = requests.find(node => node.name === 'Read CSV Record Key');
+  assert.match(keyRequest.parameters.url, /\/key-value-store\/keys\?prefix=OUTPUT\.csv&limit=2/);
+  assert.equal(keyRequest.parameters.options.response.response.fullResponse, true);
 });
 
 test('invalid inputs and other, unfinished or misidentified Actor runs stop before Dataset reads', () => {
@@ -71,4 +79,34 @@ test('only a matching nonempty Dataset yields a source ID for Bulk Media', () =>
   }
   assert.throws(() => readiness(2, 2, 'anotherDataset123'), /confirm the Dedupe output/);
   assert.throws(() => readiness(undefined, 2), /confirm the Dedupe output/);
+});
+
+
+test('the stored CSV path uses only a verified nonempty exact key on the original run', () => {
+  const earlier = { 'Dataset Readiness': readiness(7200, 1166) };
+  const exact = { key: 'OUTPUT.csv', size: 847866, recordPublicUrl: 'https://example.test/private-record' };
+  const backup = { key: 'OUTPUT.csv.bak', size: 1 };
+  const result = execute('CSV From Existing Run', { statusCode: 200, body: { data: { items: [backup, exact], isTruncated: false } } }, earlier);
+  assert.equal(result.status, 'INCOMPLETE');
+  assert.equal(result.sourceDatasetId, null);
+  assert.equal(result.expectedRows, 7200);
+  assert.equal(result.datasetRows, 1166);
+  assert.equal(result.csvStatus, 'AVAILABLE');
+  assert.equal(result.csvBytes, 847866);
+  assert.equal(result.csvRecordUrl, `https://api.apify.com/v2/actor-runs/${runId}/key-value-store/records/OUTPUT.csv`);
+  assert.doesNotMatch(JSON.stringify(result), /private-record/);
+  for (const [data, status] of [
+    [{ items: [backup], isTruncated: false }, 'NOT_FOUND'],
+    [{ items: [backup], isTruncated: true }, 'UNVERIFIED'],
+    [{ items: [{ ...exact, size: 0 }], isTruncated: false }, 'UNVERIFIED'],
+    [{ items: [exact, exact], isTruncated: false }, 'UNVERIFIED'],
+    [{}, 'UNVERIFIED'],
+  ]) {
+    const checked = execute('CSV From Existing Run', { statusCode: 200, body: { data } }, earlier);
+    assert.equal(checked.csvStatus, status);
+    assert.equal(checked.csvRecordUrl, null);
+  }
+  const denied = execute('CSV From Existing Run', { statusCode: 403, body: { error: { message: 'Access denied' } } }, earlier);
+  assert.equal(denied.csvStatus, 'UNVERIFIED');
+  assert.equal(denied.csvRecordUrl, null);
 });
