@@ -264,18 +264,21 @@ function estimateShopifyBudget(files, webp, capUsd) {
 }
 
 /**
- * Bind the local CSV form to its JSON preview, Copy button and existing cost estimator.
+ * Bind the local CSV form to Console and MCP previews and the existing cost estimator.
  * @param {Document} page Public kit document.
+ * @param {Clipboard|undefined} [clipboard=globalThis.navigator?.clipboard] Clipboard for copying prepared arguments.
  * @returns {void}
  */
-export function setupShopifyBulkInput(page) {
+export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.clipboard) {
   const form = page.querySelector('#shopify-csv-form');
   const result = page.querySelector('#shopify-csv-result');
   const output = page.querySelector('#shopify-csv-json');
+  const mcpOutput = page.querySelector('#shopify-csv-mcp-json');
   const status = page.querySelector('#shopify-csv-status');
   const budgetWarning = page.querySelector('#shopify-csv-budget-warning');
   const smallerBatchButton = page.querySelector('#shopify-csv-smaller-batch');
   const copy = page.querySelector('#shopify-csv-copy');
+  const mcpCopy = page.querySelector('#shopify-csv-mcp-copy');
   const estimate = page.querySelector('#shopify-csv-estimate');
   const sample = page.querySelector('#shopify-csv-sample');
   const prepareButton = form.querySelector('button[type="submit"]');
@@ -333,6 +336,7 @@ export function setupShopifyBulkInput(page) {
     optimized = 0;
     smallerBatch = 0;
     output.value = '';
+    mcpOutput.value = '';
     result.hidden = true;
     budgetWarning.hidden = true;
     budgetWarning.textContent = '';
@@ -388,6 +392,13 @@ export function setupShopifyBulkInput(page) {
       count = prepared.count;
       optimized = prepared.input.optimizeImages ? count : 0;
       output.value = JSON.stringify(prepared.input, null, 2);
+      const { maxTotalChargeUsd, ...actorInput } = prepared.input;
+      mcpOutput.value = JSON.stringify({
+        actor: 'structmint/bulk-file-media-downloader',
+        input: actorInput,
+        waitSecs: 0,
+        callOptions: { memory: 1024, maxTotalChargeUsd },
+      }, null, 2);
       const deferred = prepared.deferred ? ` ${prepared.deferred.toLocaleString('en-US')} other unique URLs are outside this batch.` : '';
       const completed = previousDataset ? ` Skipped ${prepared.completed.toLocaleString('en-US')} unique images covered by the selected ZIP exports.` : '';
       const otherFormat = prepared.otherFormat
@@ -410,15 +421,24 @@ export function setupShopifyBulkInput(page) {
     }
   }
 
-  /** Copy the JSON or select it so the user can copy it. @returns {Promise<void>} */
-  async function copyInput() {
+  /**
+   * Copy the selected preview or select its text when clipboard access fails.
+   * @param {MouseEvent} event Click from either preview's Copy button.
+   * @returns {Promise<void>} Settles after copying or selecting the arguments.
+   */
+  async function copyInput(event) {
+    const isMcp = event.currentTarget === mcpCopy;
+    const field = isMcp ? mcpOutput : output;
+    const label = isMcp ? 'Apify MCP arguments' : 'Bulk Media JSON';
+    const started = generation;
     try {
-      await navigator.clipboard.writeText(output.value);
-      status.textContent = 'Bulk Media JSON copied.';
+      await clipboard.writeText(field.value);
+      if (generation === started) status.textContent = `${label} copied.`;
     } catch {
-      output.focus();
-      output.select();
-      status.textContent = 'Bulk Media JSON selected. Use your device’s Copy command.';
+      if (generation !== started) return;
+      field.focus();
+      field.select();
+      status.textContent = `${label} selected. Use your device’s Copy command.`;
     }
   }
 
@@ -486,6 +506,7 @@ export function setupShopifyBulkInput(page) {
   sample.addEventListener('click', prepare);
   smallerBatchButton.addEventListener('click', prepareSmallerBatch);
   copy.addEventListener('click', copyInput);
+  mcpCopy.addEventListener('click', copyInput);
   estimate.addEventListener('click', applyCounts);
   mappingForm.addEventListener('input', () => { mappingGeneration++; mappingStatus.textContent = ''; });
   mappingForm.addEventListener('submit', downloadArchiveMap);

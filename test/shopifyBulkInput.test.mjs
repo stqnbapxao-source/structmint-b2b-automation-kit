@@ -6,9 +6,10 @@ import { buildShopifyArchiveMap, prepareShopifyBulkInput, setupShopifyBulkInput 
 
 /**
  * Bind the Shopify handlers to test controls with separate customer settings.
+ * @param {{writeText: function(string): Promise<void>}|undefined} [clipboard] Clipboard to capture copied arguments.
  * @returns {{nodes: Map<string, object>, elements: object, dispatch: function(string, string): unknown}} Form controls and event dispatcher.
  */
-function setupShopifyForm() {
+function setupShopifyForm(clipboard) {
   const nodes = new Map();
   const page = {
     querySelector(selector) {
@@ -41,7 +42,7 @@ function setupShopifyForm() {
     form.submission = form.handlers.submit({ currentTarget: form, preventDefault() {} });
   };
   page.querySelector('#shopify-csv-sample-file').href = 'https://example.test/sample.csv';
-  setupShopifyBulkInput(page);
+  setupShopifyBulkInput(page, clipboard);
   return {
     nodes,
     elements,
@@ -84,6 +85,42 @@ test('the sample cannot be interrupted by a competing submit and keeps its own f
   assert.equal(customer.optimizeImages, false);
   assert.equal(customer.maxTotalChargeUsd, 0.40);
   assert.equal(customer.urls[0].url, 'https://example.test/customer.png');
+});
+
+test('copies the currently selected batch as capped Apify MCP arguments without changing Console input', async t => {
+  const csv = readFileSync(new URL('../samples/catalog-product-images.csv', import.meta.url), 'utf8');
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, text: async () => csv }));
+  const clipboard = { writeText: t.mock.fn(async () => {}) };
+  const { dispatch, elements, nodes } = setupShopifyForm(clipboard);
+
+  await dispatch('#shopify-csv-sample', 'click');
+  const consoleOutput = nodes.get('#shopify-csv-json');
+  const mcpOutput = nodes.get('#shopify-csv-mcp-json');
+  const { maxTotalChargeUsd, ...input } = JSON.parse(consoleOutput.value);
+  const expected = {
+    actor: 'structmint/bulk-file-media-downloader',
+    input,
+    waitSecs: 0,
+    callOptions: { memory: 1024, maxTotalChargeUsd: 0.01 },
+  };
+
+  assert.equal(maxTotalChargeUsd, 0.01);
+  assert.equal(input.maxFiles, 2);
+  assert.deepEqual(JSON.parse(mcpOutput.value), expected);
+  await dispatch('#shopify-csv-mcp-copy', 'click');
+  assert.deepEqual(JSON.parse(clipboard.writeText.mock.calls[0].arguments[0]), expected);
+  await dispatch('#shopify-csv-copy', 'click');
+  assert.deepEqual(JSON.parse(clipboard.writeText.mock.calls[1].arguments[0]), { ...input, maxTotalChargeUsd: 0.01 });
+
+  elements.eventCapUsd.value = '0.04';
+  dispatch('#shopify-csv-form', 'input');
+  assert.equal(mcpOutput.value, '');
+  await dispatch('#shopify-csv-form', 'submit');
+  const customer = JSON.parse(mcpOutput.value);
+  assert.equal(customer.callOptions.maxTotalChargeUsd, 0.04);
+  assert.equal(customer.input.maxFiles, 1);
+  assert.equal(customer.input.urls[0].url, 'https://example.test/customer.png');
+  assert.equal(customer.input.optimizeImages, false);
 });
 
 test('uses a supplier image column throughout preview, resumed batches and the ZIP map', async () => {

@@ -1,6 +1,6 @@
 ---
 name: structmint-bulk-media-upscaler
-version: 1.0.1
+version: 1.0.2
 description: "Bulk download images and files from URLs/HTML/datasets into WebP/AVIF + SHA-256 deduped ZIP or Cloudflare R2/AWS S3/B2 buckets, plus batch 2x/4x Real-ESRGAN ONNX AI image upscaling preserving RGBA alpha ($0.0018/file download, $0.008/upscale, $5/mo free Apify credit)."
 ---
 
@@ -12,7 +12,7 @@ Use this skill when automating high-volume media pipelines for e-commerce (inclu
 
 Starting a run executes a Pay-Per-Event Apify Actor billed to the Apify account used for the connection (**`$5/mo` free starter credit** included on all Apify accounts — covers ~2,700 downloaded media files or ~625 AI-upscaled images). Before invoking a paid run:
 1. Show the user the target tool, URL count, image format / scale settings, and whether files will be saved only to Apify Key-Value Store or synced externally (`uploadToS3: true` to Cloudflare R2 / AWS S3 / Backblaze B2).
-2. Confirm the explicit `maxTotalChargeUsd` hard spend cap (default `$0.25` for tests).
+2. Confirm the `maxTotalChargeUsd` cap for Actor event charges. The one-image WebP example and the two-image CSV sample both use a `$0.01` cap. Estimate the cap separately for other batches.
 3. Wait for explicit user confirmation before executing `tools/call` or passing S3/R2/B2 credentials.
 
 ## Available Tools & Transparent Pricing (Free Tier)
@@ -73,21 +73,13 @@ Or pinned stdio CLI (`#mcp-v1.2.0` / commit `fee3f3bee25e9adcf8182fd23495ac10139
 
 ## Minimal Example Inputs
 
-### 1. Bulk Convert Product Images to WebP + ZIP (`structmint_bulk_media_download`)
+### 1. Convert product images to WebP and download the ZIP
 
-```json
-{
-  "urls": ["https://example.com/product-1.jpg", "https://example.com/product-2.png"],
-  "optimizeImages": true,
-  "imageFormat": "webp",
-  "imageQuality": 85,
-  "stripMetadata": true,
-  "deduplicateByHash": true,
-  "createZipArchive": true,
-  "maxFiles": 25,
-  "maxTotalChargeUsd": 0.20
-}
-```
+For one image, use the [capped WebP example](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/8f71f242cd65cc13253c289075072c2d91699dfb/skills/structmint-automation/SKILL.md#try-one-image-and-retrieve-the-zip). For a Shopify or supplier CSV, use the [CSV input preparer](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv) and start with **Try the sample CSV**. It prepares two unique images as WebP with a `$0.01` cap. You can [preview the sample ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#zip-example-output) before starting.
+
+Open **Use this batch with Apify MCP** and copy the generated `call-actor` arguments after reviewing the input and charge limit. Keep the returned run ID. If the client stops waiting, use `get-actor-run` with that ID and read the existing `output.archive` or the `ARCHIVE.zip` record in that run's Key-value store.
+
+On the gateway or pinned stdio, call `structmint_bulk_media_download` using the chosen image URLs and a top-level `maxTotalChargeUsd`. For a WebP ZIP, set `optimizeImages: true`, `imageFormat: "webp"`, `createZipArchive: true`, and `maxFiles` to the chosen image count.
 
 ### 2. Batch 2x/4x Product Thumbnail Upscale (`structmint_ai_image_upscaler_2x_4x`)
 

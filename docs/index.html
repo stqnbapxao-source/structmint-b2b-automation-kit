@@ -935,6 +935,15 @@
             <button id="shopify-csv-estimate" type="button" class="btn">Use file counts in estimate</button>
             <a class="btn" href="https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL" target="_blank" rel="noopener">Open Bulk Media input</a>
           </div>
+          <details>
+            <summary>Use this batch with Apify MCP</summary>
+            <p>Connect to <code>https://mcp.apify.com?tools=fetch-actor-details,call-actor</code>. Review the file URLs and charge limit, then pass these arguments to <code>call-actor</code>. Keep the returned run ID. Use <code>get-actor-run</code> or open the same run in Console to retrieve <code>ARCHIVE.zip</code>.</p>
+            <label for="shopify-csv-mcp-json">Apify MCP call-actor arguments</label>
+            <textarea id="shopify-csv-mcp-json" rows="7" readonly spellcheck="false"></textarea>
+            <div class="cta-row">
+              <button id="shopify-csv-mcp-copy" type="button" class="btn">Copy Apify MCP arguments</button>
+            </div>
+          </details>
         </div>
         <noscript><p>Copy the image URL column into Bulk Media with one URL per line.</p></noscript>
         <details>
@@ -957,7 +966,7 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=16';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=17';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script" type="module">
