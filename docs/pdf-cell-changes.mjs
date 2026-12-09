@@ -73,12 +73,36 @@ export function exportPdfCellChanges(data) {
 }
 
 /**
+ * Cross-check record counts against the OUTPUT summary from the same completed PDF Watch run.
+ * @param {unknown} dataset Parsed Apify Dataset export.
+ * @param {unknown} summary Parsed OUTPUT record from the run's key-value store.
+ * @returns {{emitted: number, unchanged: number}} Reported result and unchanged document counts.
+ * @throws {Error} If the files are invalid, processing failed, or the record counts disagree.
+ */
+function checkPdfExportCount(dataset, summary) {
+  if (!Array.isArray(dataset)) throw new Error('Choose the full Dataset export as a JSON array.');
+  const { status, documentsEmitted, documentsUnchanged, documentsFailed } = summary ?? {};
+  if (typeof status !== 'string' ||
+      ![documentsEmitted, documentsUnchanged, documentsFailed].every(count => Number.isSafeInteger(count) && count >= 0)) {
+    throw new Error('Choose the PDF Table Watch OUTPUT JSON record from the same run.');
+  }
+  if (status !== 'SUCCEEDED' || documentsFailed > 0) {
+    throw new Error(`OUTPUT reports ${status} and ${documentsFailed} failed PDF${documentsFailed === 1 ? '' : 's'}. Check the existing run before exporting.`);
+  }
+  if (dataset.length !== documentsEmitted) {
+    throw new Error(`This file has ${dataset.length} PDF record${dataset.length === 1 ? '' : 's'}. OUTPUT reports ${documentsEmitted}. Export the full Dataset from that same run before continuing.`);
+  }
+  return { emitted: documentsEmitted, unchanged: documentsUnchanged };
+}
+
+/**
  * Bind the local PDF Dataset file picker and CSV download control.
  * @param {HTMLFormElement} form PDF cell export form.
  * @returns {void}
  */
 export function mountPdfCellChanges(form) {
   const input = form.elements.datasetFile;
+  const summaryInput = form.elements.summaryFile;
   const status = form.querySelector('#pdf-cell-export-status');
   const download = form.querySelector('#pdf-cell-export-download');
   const reviews = form.querySelector('#pdf-cell-export-reviews');
@@ -95,6 +119,7 @@ export function mountPdfCellChanges(form) {
   }
 
   input.addEventListener('change', clear);
+  summaryInput.addEventListener('change', clear);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     clear();
@@ -102,9 +127,27 @@ export function mountPdfCellChanges(form) {
     const file = input.files[0];
     try {
       if (!file) throw new Error('Choose a Dataset JSON file.');
-      const source = await file.text();
+      const [source, summarySource] = await Promise.all([file.text(), summaryInput.files[0]?.text()]);
       if (started !== revision) return;
-      const result = exportPdfCellChanges(JSON.parse(source));
+      const dataset = JSON.parse(source);
+      let countNote = ' Dataset count unchecked. Add the same run’s OUTPUT JSON to compare counts.';
+      if (summarySource !== undefined) {
+        let summary;
+        try {
+          summary = JSON.parse(summarySource);
+        } catch (cause) {
+          throw new Error('Choose a valid OUTPUT JSON record from the same run.', { cause });
+        }
+        const { emitted, unchanged } = checkPdfExportCount(dataset, summary);
+        if (emitted === 0) {
+          status.textContent = unchanged
+            ? `OUTPUT reports ${unchanged} unchanged PDF${unchanged === 1 ? '' : 's'} and no records to export.`
+            : 'OUTPUT reports no records to export.';
+          return;
+        }
+        countNote = ` Dataset count matches OUTPUT (${emitted}).`;
+      }
+      const result = exportPdfCellChanges(dataset);
       const skipped = result.skipped ? ` Skipped ${result.skipped} Dataset entries.` : '';
       if (reviews) {
         for (const { entry, reason } of result.reviews) {
@@ -114,16 +157,16 @@ export function mountPdfCellChanges(form) {
         }
       }
       if (!result.compared) {
-        status.textContent = `No verified cell-value comparison in this export.${skipped}`;
+        status.textContent = `No verified cell-value comparison in this export.${skipped}${countNote}`;
         return;
       }
       if (!result.cells) {
-        status.textContent = `No changed cell values in the verified comparisons. Check the Dataset for added or removed rows or tables.${skipped}`;
+        status.textContent = `No changed cell values in the verified comparisons. Check the Dataset for added or removed rows or tables.${skipped}${countNote}`;
         return;
       }
       download.href = URL.createObjectURL(new Blob(['\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' }));
       download.hidden = false;
-      status.textContent = `${result.cells} reported cell changes from ${result.compared} verified comparisons.${skipped}`;
+      status.textContent = `${result.cells} reported cell change${result.cells === 1 ? '' : 's'} from ${result.compared} verified comparison${result.compared === 1 ? '' : 's'}.${skipped}${countNote}`;
     } catch (error) {
       if (started === revision) {
         status.textContent = error instanceof SyntaxError ? 'Choose a valid Dataset JSON export.'

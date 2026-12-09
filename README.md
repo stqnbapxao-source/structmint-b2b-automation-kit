@@ -579,7 +579,7 @@ If numeric footnotes renumber between editions, run the [two-page fee schedule s
 
 For a Watch that stores only hashes, keep the numeric footnote option consistent across editions. To change it, use [Compare your own PDF editions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-edition-compare) with the last verified PDF and the new edition together. The form creates a fresh comparison namespace so both PDFs use the selected option.
 
-To review changes in Excel, export the full Apify Dataset as JSON and open the [PDF cell CSV exporter](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-cell-export). It reads the file locally and downloads the reported cell values with their page and row key. Import the key and value columns as text to preserve the displayed format. For added or removed rows and tables, check `reportDiff` in the Dataset.
+To review changes in Excel, export the full Apify Dataset as JSON and open the [PDF cell CSV exporter](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-cell-export). It reads the file locally and downloads the reported cell values with their page and row key. To check that you downloaded every PDF record, also select the same run’s `OUTPUT` JSON from **Storage → Key-value store**. Import the key and value columns as text to preserve the displayed format. For added or removed rows and tables, check `reportDiff` in the Dataset.
 
 Keep the Apify run URL and open **Storage → Key-value store → OUTPUT** for that run. Its processing status and document counts explain what happened before you read the Dataset or repeat the request. [Apify run file API](https://docs.apify.com/api/v2/actor-run-key-value-store-record-get).
 

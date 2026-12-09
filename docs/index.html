@@ -642,6 +642,9 @@
         <form id="pdf-cell-export-form" hidden>
           <label for="pdf-cell-export-file">PDF Table Watch Dataset JSON</label>
           <input type="file" id="pdf-cell-export-file" name="datasetFile" accept=".json,application/json" required>
+          <label for="pdf-cell-export-summary">OUTPUT JSON from the same run (optional)</label>
+          <input type="file" id="pdf-cell-export-summary" name="summaryFile" accept=".json,application/json" aria-describedby="pdf-cell-export-summary-note">
+          <p class="estimate-notes" id="pdf-cell-export-summary-note">Download the <code>OUTPUT</code> record from the run’s key-value store to check for missing PDF records before exporting the CSV. Both files stay in your browser.</p>
           <div class="cta-row">
             <button type="submit" class="btn primary">Prepare CSV</button>
             <a id="pdf-cell-export-download" class="btn" download="pdf-cell-changes.csv" hidden>Download CSV</a>
@@ -651,7 +654,7 @@
         </form>
       </div>
       <script type="module">
-        import { mountPdfCellChanges } from './pdf-cell-changes.mjs?v=2';
+        import { mountPdfCellChanges } from './pdf-cell-changes.mjs?v=3';
         mountPdfCellChanges(document.querySelector('#pdf-cell-export-form'));
       </script>
       <h3 id="request-a-sample">Request a free sample run or get help with Sheets</h3>

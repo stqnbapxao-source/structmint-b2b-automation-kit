@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readCsvRows } from '../docs/csv-rows.mjs';
-import { exportPdfCellChanges } from '../docs/pdf-cell-changes.mjs';
+import { exportPdfCellChanges, mountPdfCellChanges } from '../docs/pdf-cell-changes.mjs';
 
 const after = 'https://kit.chcbz.net/collections/print/pdf-section-key-after.pdf';
 const verifiedDiff = { hasPreviousBaseline: true, diffGated: false, baselineMode: 'cell_values' };
@@ -76,4 +76,70 @@ test('rejects summary JSON and partial projections without cell locations', () =
     sourceUrl: after,
     reportDiff: { ...verifiedDiff, cellChanges: [{ ...changes[0], pageNumber: undefined }] },
   }]), /missing its location or value/);
+});
+
+
+test('checks the saved PDF run counts before allowing a cell CSV download', async () => {
+  const dataset = [
+    { reportDiff: { ...verifiedDiff, hasPreviousBaseline: false, cellChanges: [] } },
+    { sourceUrl: after, reportDiff: { ...verifiedDiff, cellChanges: changes } },
+  ];
+  const output = { status: 'SUCCEEDED', documentsEmitted: 2, documentsUnchanged: 0, documentsFailed: 0 };
+  const handlers = {};
+  const datasetFile = { files: [], addEventListener: (_, listener) => { handlers.dataset = listener; } };
+  const summaryFile = { files: [], addEventListener: (_, listener) => { handlers.summary = listener; } };
+  const status = { textContent: '' };
+  const download = {
+    hidden: true,
+    /** Removes a URL from the fake download control. @returns {void} */
+    removeAttribute() { this.href = ''; },
+  };
+  const form = {
+    elements: { datasetFile, summaryFile },
+    hidden: true,
+    /** @param {string} selector Form control ID. @returns {object|undefined} Matched control. */
+    querySelector(selector) {
+      return { '#pdf-cell-export-status': status, '#pdf-cell-export-download': download }[selector];
+    },
+    /** @param {string} _event Event name. @param {Function} listener Submit handler. @returns {void} */
+    addEventListener(_event, listener) { handlers.submit = listener; },
+  };
+  const submit = { /** @returns {void} */ preventDefault() {} };
+
+  /** @param {unknown} value Contents of a local file. @returns {Blob[]} File picker contents. */
+  function file(value) {
+    return [new Blob([JSON.stringify(value)])];
+  }
+
+  mountPdfCellChanges(form);
+  datasetFile.files = file(dataset.slice(1));
+  summaryFile.files = file(output);
+  await handlers.submit(submit);
+  assert.match(status.textContent, /1 PDF record.*OUTPUT reports 2/);
+  assert.equal(download.hidden, true);
+
+  datasetFile.files = file(dataset);
+  await handlers.submit(submit);
+  assert.equal(download.hidden, false);
+  assert.match(status.textContent, /2 reported cell changes.*Dataset count matches OUTPUT \(2\)/);
+  handlers.summary();
+  assert.equal(download.hidden, true);
+
+  summaryFile.files = file({ ...output, status: 'PARTIAL_SUCCESS', documentsFailed: 1 });
+  await handlers.submit(submit);
+  assert.match(status.textContent, /1 failed PDF/);
+  assert.equal(download.hidden, true);
+
+  summaryFile.files = file({ ...output, documentsEmitted: 0, documentsUnchanged: 1 });
+  datasetFile.files = file([]);
+  await handlers.submit(submit);
+  assert.match(status.textContent, /1 unchanged PDF.*no records/);
+  assert.equal(download.hidden, true);
+
+  summaryFile.files = [];
+  datasetFile.files = file(dataset);
+  await handlers.submit(submit);
+  assert.match(status.textContent, /Dataset count unchecked/);
+  assert.equal(download.hidden, false);
+  handlers.dataset();
 });
