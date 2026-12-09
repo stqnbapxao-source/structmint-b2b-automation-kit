@@ -163,6 +163,43 @@ test('a verified Dataset replaces starter URLs and preserves the selected image 
   assert.throws(() => executeCode('Prepare Bulk Input', { ...config, sourceDatasetId: '', sampleUrls: [] }), /Dataset ID or at least one URL/);
 });
 
+test('Bulk launch accepts a deliberate batch file limit and keeps the legacy default', () => {
+  const config = { sampleUrls: ['https://example.com/a.png'], maxTotalChargeUsd: 0.25 };
+  const fields = nodes['Media Source Config'].parameters.assignments.assignments;
+  assert.equal(fields.find(field => field.name === 'maxFiles')?.value, 1000);
+  for (const maxFiles of [1, 1001, 50000]) {
+    const [prepared] = executeCode('Prepare Bulk Input', { ...config, maxFiles });
+    assert.equal(prepared.json.input.maxFiles, maxFiles);
+    assert.equal(prepared.json.maxTotalChargeUsd, 0.25);
+  }
+  const [legacy] = executeCode('Prepare Bulk Input', config);
+  assert.equal(legacy.json.input.maxFiles, 1000);
+  for (const maxFiles of [0, -1, 1.5, 50001, '1001']) {
+    assert.throws(() => executeCode('Prepare Bulk Input', { ...config, maxFiles }), /maxFiles.*1.*50,000/);
+  }
+});
+
+test('the ZIP receipt distinguishes a truncated input queue from a complete or budget-limited batch', () => {
+  const outputs = { 'Keep Apify Run ID': { runId, runUrl: 'https://console.apify.com/view/runs/' + runId } };
+  const summary = {
+    status: 'SUCCEEDED', downloadedCount: 1, zipArchiveKey: 'ARCHIVE.zip',
+    warnings: ['Discovered 1001 unique URLs; truncated to maxFiles=1000.'],
+  };
+  const [receipt] = executeCode('Keep Bulk ZIP Receipt', response(summary), outputs);
+  assert.equal(receipt.json.batchStatus, 'FILE_LIMIT');
+  assert.equal(receipt.json.zipArchiveKey, 'ARCHIVE.zip');
+  assert.deepEqual(receipt.json.fileLimit, { uniqueUrlsDiscovered: 1001, maxFiles: 1000 });
+  outputs['Keep Bulk ZIP Receipt'] = receipt.json;
+  const [row] = executeCode('Prepare Asset Manifest Row', response([{status: 'downloaded', filename: 'a.webp'}]), outputs);
+  assert.deepEqual(row.json.fileLimit, receipt.json.fileLimit);
+  const [both] = executeCode('Keep Bulk ZIP Receipt', response({ ...summary, budgetLimitReached: true }), outputs);
+  assert.equal(both.json.batchStatus, 'BUDGET_LIMIT');
+  assert.deepEqual(both.json.fileLimit, receipt.json.fileLimit);
+  const [full] = executeCode('Keep Bulk ZIP Receipt', response({ ...summary, warnings: [] }), outputs);
+  assert.equal(full.json.batchStatus, 'SUCCEEDED');
+  assert.equal(full.json.fileLimit, null);
+});
+
 test('polling retains the ID through pending and terminal states', () => {
   const [receipt] = executeCode('Keep Apify Run ID', { data: { id: runId } }, {}, 1_000);
   const outputs = { 'Keep Apify Run ID': receipt.json };
