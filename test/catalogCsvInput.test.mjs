@@ -82,7 +82,7 @@ test('builds an asynchronous Dataset Merger launch URL only with an exact chosen
   for (const cap of [0, NaN, 0.015, -1, Infinity]) assert.equal(catalogLaunchUrl(cap), '');
 });
 
-test('copies normalized Dify CSV without selected keys and clears it after input changes', async () => {
+test('copies normalized Dify CSV and prepares the same capped workbook for Make and MCP', async () => {
   /** Build the form controls and events used by the CSV preview. @returns {object} Test control. */
   const control = () => ({
     value: '',
@@ -166,20 +166,35 @@ test('copies normalized Dify CSV without selected keys and clears it after input
   const cap = controls.get('#dedupe-cost-form input[name="capUsd"]');
   const make = controls.get('#catalog-csv-make');
   const makeUrl = controls.get('#catalog-csv-make-url');
+  const mcp = controls.get('#catalog-csv-mcp');
+  const mcpJson = controls.get('#catalog-csv-mcp-json');
   assert.equal(make.hidden, true);
   assert.equal(makeUrl.value, '');
+  assert.equal(mcp.hidden, true);
+  assert.equal(mcpJson.value, '');
   cap.validity = { valid: true };
   cap.valueAsNumber = 2.17;
   cap.listeners.input();
   assert.equal(make.hidden, false);
   assert.match(controls.get('#catalog-csv-cap-note').textContent, /\$2\.17/);
   assert.equal(makeUrl.value, catalogLaunchUrl(2.17));
+  assert.equal(mcp.hidden, false);
+  assert.deepEqual(JSON.parse(mcpJson.value), {
+    actor: 'structmint/dataset-lead-dedupe-normalizer',
+    input,
+    waitSecs: 0,
+    callOptions: { memory: 512, maxTotalChargeUsd: 2.17 },
+  });
   await controls.get('#catalog-csv-make-copy').listeners.click();
   assert.equal(makeUrl.selected, true);
+  await controls.get('#catalog-csv-mcp-copy').listeners.click();
+  assert.equal(mcpJson.selected, true);
   cap.validity.valid = false;
   cap.listeners.input();
   assert.equal(makeUrl.value, '');
   assert.equal(make.hidden, true);
+  assert.equal(mcpJson.value, '');
+  assert.equal(mcp.hidden, true);
   cap.validity.valid = true;
   cap.listeners.input();
 
@@ -187,6 +202,7 @@ test('copies normalized Dify CSV without selected keys and clears it after input
   assert.match(controls.get('#catalog-csv-status').textContent, /1 input row\./);
   assert.equal(controls.get('#catalog-csv-json').value, '');
   assert.equal(makeUrl.value, '');
+  assert.equal(mcpJson.value, '');
 });
 
 test('reports malformed and ambiguous CSV before an Actor input can be copied', () => {

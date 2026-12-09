@@ -179,22 +179,35 @@ export function mountCatalogCsvInput(page) {
   const makeUrl = page.querySelector('#catalog-csv-make-url');
   const makeCopy = page.querySelector('#catalog-csv-make-copy');
   const makeStatus = page.querySelector('#catalog-csv-make-status');
+  const mcpOptions = page.querySelector('#catalog-csv-mcp');
+  const mcpJson = page.querySelector('#catalog-csv-mcp-json');
+  const mcpCopy = page.querySelector('#catalog-csv-mcp-copy');
+  const mcpStatus = page.querySelector('#catalog-csv-mcp-status');
   if (!form || !fields || !keys || !json || !actions || !status || !copy || !sample
     || !difyCopy || !difyFallback || !difyCsv || !estimateRows || !estimateCap || !capNote
-    || !makeOptions || !makeUrl || !makeCopy || !makeStatus) return;
+    || !makeOptions || !makeUrl || !makeCopy || !makeStatus
+    || !mcpOptions || !mcpJson || !mcpCopy || !mcpStatus) return;
 
   let catalog;
   let revision = 0;
 
-  /** Show the current cap beside the Actor JSON and clear stale Make URLs. @returns {void} */
+  /** Show the current cap and refresh the launch arguments for each client. @returns {void} */
   function updateRunCap() {
     const cap = estimateCap.validity?.valid ? estimateCap.valueAsNumber : NaN;
     makeUrl.value = json.value ? catalogLaunchUrl(cap) : '';
     makeOptions.hidden = !makeUrl.value;
     makeStatus.textContent = '';
+    mcpJson.value = makeUrl.value ? JSON.stringify({
+      actor: 'structmint/dataset-lead-dedupe-normalizer',
+      input: JSON.parse(json.value),
+      waitSecs: 0,
+      callOptions: { memory: 512, maxTotalChargeUsd: cap },
+    }, null, 2) : '';
+    mcpOptions.hidden = !mcpJson.value;
+    mcpStatus.textContent = '';
     capNote.textContent = makeUrl.value
-      ? `In Apify Run options, set Maximum cost per run to $${cap.toFixed(2)}. The Make URL uses the same limit.`
-      : 'Set a maximum cost per run above to prepare a Make URL. For the supplier sample, use $0.01.';
+      ? `In Apify Run options, set Maximum cost per run to $${cap.toFixed(2)}. Make and Apify MCP both use this limit.`
+      : 'Set a maximum cost per run above to prepare the Make URL or MCP arguments. For the supplier sample, use $0.01.';
   }
 
   /** Clear the last preview when the source changes. @returns {void} */
@@ -334,19 +347,32 @@ export function mountCatalogCsvInput(page) {
     }
   });
 
-  makeCopy.addEventListener('click', async () => {
-    const url = makeUrl.value;
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      if (makeUrl.value === url) makeStatus.textContent = 'Make URL copied.';
-    } catch {
-      if (makeUrl.value !== url) return;
-      makeUrl.focus();
-      makeUrl.select();
-      makeStatus.textContent = 'Make URL selected. Use your device’s Copy command.';
-    }
-  });
+  /**
+   * Copy the prepared launch configuration, with a selection fallback for clipboard denial.
+   * @param {HTMLButtonElement} button Button beside the prepared value.
+   * @param {HTMLInputElement|HTMLTextAreaElement} field Control holding the current configuration.
+   * @param {HTMLElement} feedback Live status for this button.
+   * @param {string} label Name of the configuration to copy.
+   * @returns {void}
+   */
+  function bindLaunchCopy(button, field, feedback, label) {
+    button.addEventListener('click', async () => {
+      const prepared = field.value;
+      if (!prepared) return;
+      try {
+        await navigator.clipboard.writeText(prepared);
+        if (field.value === prepared) feedback.textContent = `${label} copied.`;
+      } catch {
+        if (field.value !== prepared) return;
+        field.focus();
+        field.select();
+        feedback.textContent = `${label} selected. Use your device’s Copy command.`;
+      }
+    });
+  }
+
+  bindLaunchCopy(makeCopy, makeUrl, makeStatus, 'Make URL');
+  bindLaunchCopy(mcpCopy, mcpJson, mcpStatus, 'Apify MCP arguments');
 
   difyCopy.addEventListener('click', async () => {
     if (!catalog || difyCopy.disabled) return;
