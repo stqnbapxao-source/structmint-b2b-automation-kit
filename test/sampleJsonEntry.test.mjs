@@ -42,7 +42,7 @@ test('each valid sample input points to its Actor form and retains the intended 
   const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));
   assert.deepEqual(Object.keys(json), [
     'catalog-sample-input', 'webp-sample-input', 'bulk-mixed-input', 'audio-sample-input',
-    'ocr-hybrid-input', 'pdf-sample-input', 'pdf-compare-input', 'pdf-wrapped-fee-input', 'pdf-section-key-input',
+    'ocr-hybrid-input', 'pdf-sample-input', 'pdf-compare-input', 'pdf-wrapped-fee-input', 'pdf-section-key-input', 'pdf-footnote-input',
   ]);
   assert.deepEqual(json['catalog-sample-input'].records.map(record => record.sku), ['00105', '00105']);
   assert.deepEqual(json['catalog-sample-input'].dedupeKeys, ['sku']);
@@ -120,6 +120,22 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.deepEqual(sectionKeyComparison.rowKeyColumns, ['section', 'local_code']);
   assert.match(section, /data-copy-input="pdf-section-key-input" data-fresh-watch/);
   assert.match(html, /href="#pdf-section-key-sample"/);
+  const footnoteComparison = json['pdf-footnote-input'];
+  const footnoteFiles = ['multipage-fee-footnotes-before.pdf', 'multipage-fee-footnotes-after.pdf'];
+  const sampleBase = 'https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/';
+  assert.deepEqual(footnoteComparison.pdfUrls, footnoteFiles.map(file => sampleBase + file));
+  for (const file of footnoteFiles) {
+    const pdf = readFileSync(new URL(`../samples/${file}`, import.meta.url));
+    assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  }
+  assert.equal(footnoteComparison.watchMode, true);
+  assert.equal(footnoteComparison.ignoreNumericFootnoteMarkersInDiff, true);
+  assert.equal(footnoteComparison.storeCellValuesForDiff, true);
+  assert.equal(footnoteComparison.matchBaselineAcrossSeries, true);
+  assert.equal(footnoteComparison.maxPagesPerPdf, 2);
+  assert.deepEqual(footnoteComparison.rowKeyColumns, ['Code']);
+  assert.match(section, /data-copy-input="pdf-footnote-input" data-fresh-watch/);
+  assert.match(html, /href="#pdf-footnote-sample"/);
   assert.match(html, /href="#pdf-compare-sample"/);
   assert.match(section, /id="pdf-compare-sample"[\s\S]*?Maximum cost per run<\/strong> to <strong>\$0\.02/);
   assert.match(html, /href="https:\/\/apify\.com\/structmint\/pdf-structured-tables-watch\/examples\/extract-pdf-tables-to-json-csv"/);
@@ -140,6 +156,7 @@ test('each valid sample input points to its Actor form and retains the intended 
     '/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI',
     '/actors/lpNKRMJGdNxaqLLgP',
     '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC',
+    '/actors/DCkQiVeERzDAvz1VC',
   ]);
   assert.ok(forms.every(url => url.pathname.endsWith(`/${url.searchParams.get('addFromActorId')}`)));
 });
