@@ -89,17 +89,15 @@ Add any of the 8 tools as a node in a **Dify Workflow / Chatflow** or attach the
 
 ## Transparent Pay-Per-Event Pricing & Spend Guard
 
-All 8 StructMint Actors use Apify Pay-Per-Event pricing with zero monthly subscription fees. Every tool call passes `max_spend_usd` directly to Apify's `maxTotalChargeUsd` query parameter so runs stop safely at your budget ceiling:
+Before running a workflow, check **Pricing** on the Actor's Store page for your Apify plan and the events your input will generate. Dify passes `max_spend_usd` to Apify as `maxTotalChargeUsd` for each run. Use a cap that covers the planned events and meets the Actor's minimum. Actor starts count toward this cap, and your BYOK or cloud storage provider can bill you separately. When a run reaches its cap, check its output before retrying. [Apify Store billing](https://docs.apify.com/actors/store)
 
-| Actor | Starter Rate (Apify Free Tier) | Notes |
-| --- | --- | --- |
-| `bulk-file-media-downloader` | `$1.80` / 1,000 files (`$0.00005` start) | Failed, blocked, oversized, and duplicate URLs cost `$0.00`. |
-| `dataset-lead-dedupe-normalizer` | `$0.30` / 1,000 rows (`$0.00005` start) | CSV and Excel (`.xlsx`) exports included free. |
-| `audio-podcast-transcriber` | `$0.0075/min` local Whisper (`tiny`/`base`), `$0.0025/min` BYOK, `$0.020/min` local `small` | Unchanged watch-mode episodes skipped at `$0.00`. |
-| `pdf-structured-tables-watch` | `$0.0060` per emitted PDF (`$0.00005` start) | Unchanged watch-mode PDFs emit 0 items (`$0.00` item cost). |
-| `google-sheets-dataset-sync` | `$0.0050` sync + `$0.00010` / synced row (`$0.00005` start) | Failed runs, dry runs, and unchanged watch/upsert rows cost `$0.00`. |
-| `pdf-image-ocr-text-extractor` | `$0.0025` / OCR page · `$0.0005` / text-layer page (`$0.00005` start) | `OUTPUT.md`, `OUTPUT.txt`, boxes, RAG chunks, and failed files are `$0.00`. |
-| `ai-image-upscaler-2x-4x-batch` | `$0.0080` / upscaled image (`$0.00005` start) | Alpha preservation, `ARCHIVE.zip`, and failed downloads are `$0.00`. |
-| `pagespeed-lighthouse-cwv-auditor` | `$0.0060` / URL strategy audit (`$0.00005` start) | Bot-blocked, SSRF-rejected, failed URLs, and `OUTPUT.csv` are `$0.00`. |
-
-Volume discounts apply automatically on higher Apify tiers. Full pricing schedules are published on each Actor's page at https://apify.com/structmint.
+| Actor pricing on Apify | Events to budget for |
+| --- | --- |
+| [Bulk Media Downloader](https://apify.com/structmint/bulk-file-media-downloader/pricing) | Files downloaded, image conversion, storage and cloud upload. [Estimate your media batch](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-media-cost). |
+| [Dataset Merge, Dedupe & Export](https://apify.com/structmint/dataset-lead-dedupe-normalizer/pricing) | Output rows. [Estimate your CSV batch](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#dedupe-cost). |
+| [Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber/pricing) | Audio minutes by model, plus optional RAG packs. [Estimate your audio batch](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost). |
+| [PDF Tables & Diff Watch](https://apify.com/structmint/pdf-structured-tables-watch/pricing) | PDF results emitted to the dataset. |
+| [Google Sheets Sync](https://apify.com/structmint/google-sheets-dataset-sync/pricing) | Completed syncs and synced rows. |
+| [PDF & Image OCR](https://apify.com/structmint/pdf-image-ocr-text-extractor/pricing) | OCR pages and digital text-layer pages. |
+| [AI Image Upscaler](https://apify.com/structmint/ai-image-upscaler-2x-4x-batch/pricing) | Images successfully upscaled. |
+| [PageSpeed & Lighthouse](https://apify.com/structmint/pagespeed-lighthouse-cwv-auditor/pricing) | URL and device-strategy audits. Selecting both devices can produce two audits per URL. |

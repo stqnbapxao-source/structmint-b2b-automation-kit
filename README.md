@@ -262,6 +262,8 @@ If Apify returns before the run finishes, use `get-actor-run` with the returned 
 
 Using Dify? [Convert a product image to a WebP ZIP](./workflows/dify/product-image-to-webp-zip.md), [merge a catalog CSV and download Excel](./workflows/dify/catalog-dedupe-to-excel.md), or [recover a long audio transcript from an existing Apify run](./workflows/dify/recover-audio-transcript.md).
 
+[Check current Actor prices and set a per-run cap in Dify](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/tree/main/packages/dify-plugin#transparent-pay-per-event-pricing--spend-guard).
+
 ### Option B — One-Command Zero-Dependency `npx` (Claude Desktop, Cursor & VS Code)
 
 Inspect all eight tools with the prebuilt GitHub package. Tool discovery needs no Apify token.
