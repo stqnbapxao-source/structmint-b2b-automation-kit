@@ -29,6 +29,14 @@ test('the public sample landing offers a capped WebP run via MCP', () => {
   assert.equal(example.callOptions.maxTotalChargeUsd, 0.01);
 });
 
+test('the sample landing links referrals to the customer event estimate for benchmark runs', () => {
+  const landing = html.split('<section id="apify-samples"')[1]?.split('<div class="cta-row">')[0];
+  const link = landing?.match(/href="([^"]+)">See event estimates for the larger benchmark runs<\/a>/)?.[1];
+  assert.equal(link, 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#estimate-the-december-8-scale-examples');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.match(readme, /^### Estimate the December 8 scale examples$/m);
+});
+
 test('each valid sample input points to its Actor form and retains the intended sample options', () => {
   const inputs = [...section.matchAll(/<textarea id="([^"]+)" rows="\d+" readonly>([\s\S]+?)<\/textarea>/g)];
   const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));
