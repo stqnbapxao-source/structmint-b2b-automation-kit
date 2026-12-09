@@ -125,6 +125,7 @@
     #pdf-edition-form input[type="url"] { width: 100%; box-sizing: border-box; }
     .csv-panel .cta-row { margin-top: 10px; }
     .csv-panel button { cursor: pointer; }
+    #pdf-cell-export-download[hidden] { display: none; }
     .csv-panel details { margin-top: 18px; }
     .csv-panel summary { cursor: pointer; font-weight: 600; }
     #catalog-csv-key-options { display: flex; flex-wrap: wrap; gap: 8px 20px; }
@@ -391,6 +392,7 @@
             <div class="sample-json-actions">
               <button type="button" class="btn" data-copy-input="pdf-section-key-input" data-fresh-watch aria-label="Copy PDF comparison by section and code JSON" hidden>Copy JSON</button>
               <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener" aria-label="Open PDF comparison by section and code Actor input">Open Actor input</a>
+              <a href="#pdf-cell-export">Download changed cells from your run</a>
             </div>
           </div>
         </div>
@@ -465,6 +467,24 @@
       <script type="module">
         import { setupPdfEditionInput } from './pdf-edition-input.mjs';
         setupPdfEditionInput(document.querySelector('#pdf-edition-form'));
+      </script>
+      <div class="csv-panel" id="pdf-cell-export">
+        <h3>Download changed PDF cells as CSV</h3>
+        <p>Open your completed PDF Table Watch run and export the full Dataset as JSON. Choose that file here to get the current PDF link, page, row key, and before-and-after cell values. The file stays in your browser.</p>
+        <p class="estimate-notes">Use a comparison with a previous baseline and cell values enabled. To keep leading zeros and exact number formats, import the row key and value columns as text in Excel.</p>
+        <form id="pdf-cell-export-form" hidden>
+          <label for="pdf-cell-export-file">PDF Table Watch Dataset JSON</label>
+          <input type="file" id="pdf-cell-export-file" name="datasetFile" accept=".json,application/json" required>
+          <div class="cta-row">
+            <button type="submit" class="btn primary">Prepare CSV</button>
+            <a id="pdf-cell-export-download" class="btn" download="pdf-cell-changes.csv" hidden>Download CSV</a>
+          </div>
+          <p id="pdf-cell-export-status" role="status"></p>
+        </form>
+      </div>
+      <script type="module">
+        import { mountPdfCellChanges } from './pdf-cell-changes.mjs';
+        mountPdfCellChanges(document.querySelector('#pdf-cell-export-form'));
       </script>
       <h3 id="request-a-sample">Request a free sample run or get help with Sheets</h3>
       <div id="sample-request-choices">
@@ -778,7 +798,7 @@
         renderDedupeCost();
       </script>
       <script type="module">
-        import { mountCatalogCsvInput } from './catalog-csv-input.mjs?v=6';
+        import { mountCatalogCsvInput } from './catalog-csv-input.mjs?v=7';
         mountCatalogCsvInput(document);
       </script>
     </section>

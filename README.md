@@ -463,6 +463,8 @@ In the Dataset item, expect one table on `pageNumber: 1`, with `Code` equal to `
 
 When a code repeats across sections, use both the section and the code column as the row key. The [sample comparison by section and code](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-section-key-sample) pairs two public editions and shows how to check the two rate changes after the sections move.
 
+To review changes in Excel, export the full Apify Dataset as JSON and open the [PDF cell CSV exporter](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-cell-export). It reads the file locally and downloads the reported cell values with their page and row key. Import the key and value columns as text to preserve the displayed format. For added or removed rows and tables, check `reportDiff` in the Dataset.
+
 Keep the Apify run URL and open **Storage → Key-value store → OUTPUT** for that run. Its processing status and document counts explain what happened before you read the Dataset or repeat the request. [Apify run file API](https://docs.apify.com/api/v2/actor-run-key-value-store-record-get).
 
 | What you see | What to check |

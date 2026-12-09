@@ -1,4 +1,4 @@
-import { readCsvRows } from './csv-rows.mjs?v=2';
+import { readCsvRows, serializeCommaRows } from './csv-rows.mjs?v=3';
 
 const MAX_INPUT_ROWS = 50_000;
 const MAX_INPUT_BYTES = 9 * 1024 * 1024;
@@ -10,17 +10,6 @@ const sampleSupplierFiles = [
   'Supplier,sku,Title\nNorth,00105,"Cotton Tee, Blue"',
   'sku,Price,Supplier\n00105,19.99,North\n00105,20.99,South',
 ];
-
-/**
- * Serialize spreadsheet rows to the comma-separated text supported by the Actor.
- * @param {string[][]} rows Parsed header and data rows.
- * @returns {string} CSV text with quoted separators, line breaks and quotes preserved.
- */
-function serializeCommaRows(rows) {
-  return rows.map(row => row.map(cell => (
-    /[,"\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell
-  )).join(',')).join('\r\n');
-}
 
 /**
  * Check the CSV format and expose column names and a conservative charge row count.

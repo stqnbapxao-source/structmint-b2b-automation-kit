@@ -1,4 +1,15 @@
 /**
+ * Serialize rows as comma-separated text, preserving quotes and line breaks.
+ * @param {string[][]} rows Header and data rows.
+ * @returns {string} CSV with CRLF row separators.
+ */
+export function serializeCommaRows(rows) {
+  return rows.map(row => row.map(cell => (
+    /[,"\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell
+  )).join(',')).join('\r\n');
+}
+
+/**
  * Read delimited spreadsheet rows using CSV quote and newline rules.
  * @param {string} source CSV text, optionally beginning with a UTF-8 BOM.
  * @param {string} delimiter Column separator, comma by default.
