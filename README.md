@@ -550,7 +550,32 @@ For an MCP client, use the [PDF skill's capped example](./skills/structmint-pdf-
 
 [Kamal Mosadegh's one-page fixture](https://gist.github.com/kamalmosadegh/aa4f6ef8d616edfbfabd7b09c2f62d59/0242eb3d8ecad587d547aa038ca76414370a98a0) uses upright values with a vertical label in one row and another label spanning two rows. The current Apify build `1.0.12` identifies a partial table and misses the last value. In a local candidate, [the extracted CSV](./docs/sample-outputs/pdf-ruled-rotated-labels-candidate.csv) retains all three data rows, attaches `TOTAL` to A2, and records `SUBTOTAL` on A3 and A4. The fixture has no column headings, so the CSV uses `column_1` and `column_2` for the upright cells and `Rotated label` for the vertical text.
 
-In a second local edition, only the value on A4 changed from `56.00` to `59.00`. Watch reported one changed cell using `column_1` as the row key, with zero added or removed rows. The candidate evaluation is local. Wait for an Apify release of this fix before depending on this layout in a scheduled Watch.
+In a second local edition, only the value on A4 changed from `56.00` to `59.00`. Watch reported one changed cell using `column_1` as the row key, with zero added or removed rows. The candidate evaluation is local. Before scheduling Watch on the rotated layout, confirm that all rows and labels appear in the Dataset.
+
+On build `1.0.12`, use `tableStrategy: "text"` to spot-check the last two prices in the original layout. Local replay kept A3 and A4 and detected the A4 change. A2 appeared as the header and the vertical labels were missing from the table.
+
+If you control the PDF export, add a header row and put each label horizontally in its own column. Repeat a merged label on each row it describes. [Earlier example](./samples/upright-fee-table-before.pdf) · [Later example](./samples/upright-fee-table-after.pdf).
+
+For a one-time comparison of these two public examples, paste the input below into [PDF Table Watch](https://apify.com/structmint/pdf-structured-tables-watch). Change the example namespace to a fresh one, use 512 MB, and set **Maximum cost per run** to **$0.02**.
+
+```json
+{
+  "pdfUrls": [
+    "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/upright-fee-table-before.pdf",
+    "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/upright-fee-table-after.pdf"
+  ],
+  "tableStrategy": "auto",
+  "watchMode": true,
+  "watchNamespace": "upright-fee-table-change-this",
+  "matchBaselineAcrossSeries": true,
+  "rowKeyColumns": ["Item"],
+  "storeCellValuesForDiff": true,
+  "maxPagesPerPdf": 1,
+  "includeRagChunks": false
+}
+```
+
+In the later Dataset item, check that all three rows retain their labels. The only entry in `reportDiff.cellChanges` should be **Item A4**, **Amount**, **56.00 → 59.00**. The comparison was verified locally with the source of build `1.0.12`.
 
 ### Compare a sparse vector PDF with a scan
 
