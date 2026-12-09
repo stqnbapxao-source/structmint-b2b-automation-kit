@@ -169,7 +169,7 @@ test('inline CSV passes unchanged and rejects a second source before launch', ()
   const csvText = '\uFEFFItem Code,Title\r\n00105,"Tee, Blue"\r\n00105,"  Tee, Blue  "\r\n';
   const fields = { csvText, publicCsvUrl: '', dedupeColumn: ' Item Code ' };
   const inline = JSON.parse(evaluate(expression, fields));
-  assert.deepEqual(inline, { mode: 'generic', dedupeKeys: ['Item Code'], exportFormat: 'xlsx', csvText });
+  assert.deepEqual(inline, { mode: 'generic', dedupeKeys: ['Item Code'], survivorship: 'most-complete', exportFormat: 'xlsx', csvText });
   assert.throws(() => evaluate(expression, { ...fields, publicCsvUrl: 'https://example.test/catalog.csv' }), /Choose one CSV source/);
   const sample = JSON.parse(evaluate(expression, { ...fields, csvText: ' \r\n', dedupeColumn: 'sku' }));
   assert.equal(sample.records.length, 2);
@@ -181,7 +181,7 @@ test('accepts multiple exact headers for pasted or URL catalogs and keeps the or
   const csvText = 'sku,Image Src,"Style, Code"\n00105,https://example.test/front.jpg,A';
   const additionalDedupeColumns = ' Image Src \r\n\r\nStyle, Code\r\nsku';
   const inline = JSON.parse(evaluate(expression, { ...config, csvText, additionalDedupeColumns }));
-  assert.deepEqual(inline, { mode: 'generic', dedupeKeys: ['sku', 'Image Src', 'Style, Code'], exportFormat: 'xlsx', caseSensitive: true, normalizeUrls: false, csvText });
+  assert.deepEqual(inline, { mode: 'generic', dedupeKeys: ['sku', 'Image Src', 'Style, Code'], exportFormat: 'xlsx', survivorship: 'most-complete', caseSensitive: true, normalizeUrls: false, csvText });
 
   const publicCsvUrl = 'https://example.test/catalog.csv';
   const fetched = JSON.parse(evaluate(expression, { ...config, publicCsvUrl, additionalDedupeColumns }));
@@ -206,6 +206,24 @@ test('matches the CSV preview by default and allows explicit case folding and UR
   assert.equal(normalized.normalizeUrls, true);
   assert.throws(() => evaluate(expression, { ...config, csvText, caseSensitive: 'true' }), /Set caseSensitive to true or false/);
   assert.throws(() => evaluate(expression, { ...config, csvText, normalizeUrls: 'false' }), /Set normalizeUrls to true or false/);
+});
+
+test('requests the same duplicate-row priority as the catalog preview', () => {
+  const config = Object.fromEntries(nodes.get('Workbook Config').parameters.assignments.assignments.map(field => [field.name, field.value]));
+  const expression = nodes.get('Start Dedupe Run').parameters.jsonBody;
+  const csvText = 'Supplier,sku,Price\nNorth,00105,19.99\nNorth,00105,24.99\nSouth,00105,20.99';
+  const additionalDedupeColumns = 'Supplier';
+
+  for (const survivorship of ['first-seen', 'last-seen', 'most-complete']) {
+    const inline = JSON.parse(evaluate(expression, { ...config, csvText, additionalDedupeColumns, survivorship }));
+    assert.deepEqual(inline.dedupeKeys, ['sku', 'Supplier']);
+    assert.equal(inline.survivorship, survivorship);
+    const linked = JSON.parse(evaluate(expression, { ...config, publicCsvUrl: 'https://example.test/supplier.csv', survivorship }));
+    assert.equal(linked.survivorship, survivorship);
+  }
+  assert.equal(JSON.parse(evaluate(expression, { ...config, survivorship: undefined })).survivorship, 'most-complete');
+  assert.throws(() => evaluate(expression, { ...config, csvText, survivorship: 'newest' }), /Set survivorship/);
+  assert.throws(() => evaluate(expression, { ...config, dedupeColumn: 'Supplier' }), /Provide a catalog CSV/);
 });
 
 test('the native sample is manual, capped and ships without a credential', () => {
