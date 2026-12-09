@@ -10,7 +10,7 @@ Import the [Dify app package](https://raw.githubusercontent.com/stqnbapxao-sourc
 https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png
 ```
 
-The Workflow limits the run to one file, resizes to at most 1200 px wide, saves the files in Apify and sets a $0.01 Actor charge cap. Automatic retries are disabled. Check that Dify returned one file record with `status` set to `downloaded`. [Preview a sample ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/sample-outputs/catalog-webp-preview.zip).
+The Workflow limits the run to one file, resizes to at most 1200 px wide, saves the files in Apify and sets a $0.01 Actor charge cap. Automatic retries are disabled. For your own image, use the direct URL of a public PNG, JPEG, or WebP file. On a product page, open the product image itself and copy that address. A page URL can make Bulk Media select another asset, such as the site logo. Before using the ZIP, check that Dify returned one record with `status: downloaded`, the requested `sourceUrl`, `mimeType: image/webp`, and a `zipEntryPath`. [Preview a sample ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/sample-outputs/catalog-webp-preview.zip).
 
 ## Get the ZIP from that run
 
