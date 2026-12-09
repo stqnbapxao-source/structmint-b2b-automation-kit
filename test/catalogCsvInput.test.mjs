@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { catalogLaunchUrl, catalogWorkbookJson, combineCatalogCsv, inspectCatalogCsv, mountCatalogCsvInput, previewCatalogMatches } from '../docs/catalog-csv-input.mjs';
 
@@ -212,6 +213,20 @@ test('previews repeated keys locally and prepares the same capped workbook for M
   assert.equal(csv.value, 'sku,Title,Price\r\n00105,Tee,\r\n00105,,19.99');
 
   const files = form.elements.csvFile.files;
+  const workbook = readFileSync(new URL('../docs/sample-outputs/catalog-sku-merged.xlsx', import.meta.url));
+  form.elements.csvFile.files = [...files, new File([workbook], 'supplier.csv', { type: 'text/csv' })];
+  form.elements.csvFile.listeners.change();
+  await form.listeners.submit(submit);
+  assert.match(controls.get('#catalog-csv-status').textContent, /CSV file 3:.*save the worksheet as CSV UTF-8.*paste the cells/i);
+  assert.equal(controls.get('#catalog-csv-fields').hidden, true);
+  assert.equal(controls.get('#catalog-csv-actions').hidden, true);
+  assert.equal(controls.get('#catalog-csv-json').value, '');
+  assert.equal(controls.get('#catalog-csv-make-url').value, '');
+  assert.equal(controls.get('#catalog-csv-mcp-json').value, '');
+  form.elements.csvFile.files = files;
+  await form.listeners.submit(submit);
+  assert.match(controls.get('#catalog-csv-status').textContent, /2 input rows across 2 files/);
+
   form.elements.csvText.value = 'sku;Price\n00201;12,50';
   form.elements.csvSeparator.value = 'semicolon';
   controls.get('#catalog-csv-sample').listeners.click();

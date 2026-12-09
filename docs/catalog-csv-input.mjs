@@ -25,6 +25,9 @@ const sampleSupplierFiles = [
  * @throws {Error} If the input exceeds the Actor's limits or has ambiguous columns.
  */
 export function inspectCatalogCsv(csv, delimiter = ',') {
+  if (csv.startsWith('PK\u0003\u0004') || csv.includes('\u0000')) {
+    throw new Error('Save the worksheet as CSV UTF-8, or paste the cells with their headers and select Tab (copied cells).');
+  }
   if (encoder.encode(csv).length > MAX_INPUT_BYTES) {
     throw new Error('This CSV is too large to paste into the Actor. Use an Apify Dataset or a public CSV URL.');
   }
