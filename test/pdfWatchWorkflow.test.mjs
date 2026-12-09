@@ -164,14 +164,19 @@ test('only the expected Actor and a successful terminal status reach Dataset rea
 });
 
 test('an empty Dataset reaches the formatter only when PDF processing failed', () => {
-  /** Runs the import’s Dataset reader. @param {unknown} body Dataset response body. @param {number} documentsFailed Failed PDFs in OUTPUT. @returns {object[]} Extracted rows or an item to report the failure. @throws {Error} If the body is not an array. */
-  function unpack(body, documentsFailed = 0) {
+  /** Runs the import’s Dataset reader. @param {unknown} body Dataset response body. @param {number} documentsFailed Failed PDFs in OUTPUT. @param {number} [documentsEmitted] Reported document count. @returns {object[]} Extracted rows or an item to report the failure. @throws {Error} If the body or count is inconsistent. */
+  function unpack(body, documentsFailed = 0, documentsEmitted) {
     return runInNewContext(`(function () {${unpackNode.parameters.jsCode}})()`, {
       $input: { first: () => ({ json: { body } }) },
-      $: name => ({ first: () => ({ json: name === 'Check PDF Watch Summary' ? { documentsFailed } : receipt }) }),
+      $: name => ({ first: () => ({ json: name === 'Check PDF Watch Summary' ? { documentsFailed, documentsEmitted } : receipt }) }),
     });
   }
   assert.equal(unpack([]).length, 0);
+  assert.equal(unpack([], 0, 0).length, 0);
+  assert.equal(unpack([{ documentId: 'same-run-fees' }], 0, 1).length, 1);
+  assert.throws(() => unpack([], 0, 1), /0 of 1 expected.*view\/runs\/PdfWatchSample/);
+  assert.throws(() => unpack([{ documentId: 'earlier' }], 0, 2), /1 of 2 expected.*view\/runs\/PdfWatchSample/);
+  assert.throws(() => unpack([{ documentId: 'earlier' }, null], 0, 2), /1 of 2 expected/);
   const partial = unpack([], 1);
   assert.equal(partial.length, 1);
   assert.equal(partial[0].pairedItem.item, 0);
@@ -192,6 +197,9 @@ test('unchanged PDF runs pass the summary check while total processing failures 
   }
   const unchanged = { status: 'SUCCEEDED', documentsEmitted: 0, documentsUnchanged: 1, documentsFailed: 0 };
   assert.equal(checkSummary(200, JSON.stringify(unchanged)).processingStatus, 'SUCCEEDED');
+  assert.equal(checkSummary(200, JSON.stringify(unchanged)).documentsEmitted, 0);
+  assert.equal(checkSummary(200, { ...unchanged, documentsEmitted: 2 }).documentsEmitted, 2);
+  assert.throws(() => checkSummary(200, { ...unchanged, documentsEmitted: '2' }), /invalid.*document count/);
   assert.equal(checkSummary(200, { status: 'PARTIAL_SUCCESS', documentsFailed: 1 }).documentsFailed, 1);
   assert.throws(() => checkSummary(200, { status: 'COMPLETED_WITH_ERRORS', documentsFailed: 2 }), /COMPLETED_WITH_ERRORS.*2 failed PDFs.*view\/runs\/PdfWatchSample/);
   assert.throws(() => checkSummary(200, { status: 'NO_INPUT_URLS', documentsFailed: 0 }), /NO_INPUT_URLS.*view\/runs\/PdfWatchSample/);

@@ -564,6 +564,7 @@ Keep the Apify run URL and open **Storage → Key-value store → OUTPUT** for t
 | What you see | What to check |
 | --- | --- |
 | `status: SUCCEEDED`, `documentsFailed: 0`, and `documentsUnchanged` accounts for the whole batch | The reports were unchanged. With `onlyChanged: true`, the Dataset can be empty. |
+| The Dataset contains fewer PDF records than `OUTPUT.documentsEmitted` | Check the Dataset and the run limit before using the change report. The n8n template stops before formatting a digest and returns the existing run link. |
 | `status: PARTIAL_SUCCESS` | Review the failed PDFs in `OUTPUT` even if the Dataset is empty. The n8n template includes `documentsFailed` in verified change digests. With no verified change to send, it stops with a link to the existing run for review. |
 | `status: COMPLETED_WITH_ERRORS` or `NO_INPUT_URLS` | Inspect `errors`, `notes` and the original Input. A failed fetch can leave the Dataset empty. Check `urlsProcessed` against `urlsRequested` for a partial batch. |
 | The later edition has `reportDiff.hasPreviousBaseline: false` or `reportDiff.diffGated: true` | Check the earlier edition, the reported reason and any unreadable pages. Review the source or [try the OCR sample for a scanned PDF](https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr). |
