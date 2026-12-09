@@ -459,7 +459,7 @@ Start with the [12-second Podcast RSS sample](https://apify.com/structmint/audio
 
 Already have output from [RSS, Atom, Podcast & App Store Feed Normalizer](https://apify.com/structmint/rss-podcast-appstore-feed-json)? Open its Dataset and check that the first row contains the episode you want in `enclosureAudioUrl`. If it appears later, use the episode's `enclosureAudioUrl` directly in the Transcriber's **Audio / Video URLs** field. To quote several selected episodes from a saved export, open **Use a saved RSS Normalizer export** in the [Audio calculator](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-run-config) and paste the Dataset JSON. Review which enclosure URLs and durations were loaded before starting.
 
-To try the first Dataset row, open [Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber), switch to JSON input, and replace `YOUR_RSS_DATASET_ID` with the Dataset ID from the completed RSS run. Paste the whole input. The supplied Dataset takes precedence over the built-in audio sample. If Console prompts for Dataset access, select it in **Source Apify Dataset** to grant that run read access.
+To try the first Dataset row, open the [Audio Dataset sample](https://apify.com/structmint/audio-podcast-transcriber/examples/apify-dataset-audio-media-batch-transcriber). Choose the completed RSS Dataset in **Source Apify Dataset**, enter `enclosureAudioUrl` in **Dataset Audio / Media URL Field**, and keep **Max Dataset Items to Inspect** at 1. The saved $0.01 cap is for the short clip. Set a cap for the duration of your own episode before starting. If you use JSON input, replace `YOUR_RSS_DATASET_ID` below and grant the run Read access if prompted.
 
 ```json
 {
