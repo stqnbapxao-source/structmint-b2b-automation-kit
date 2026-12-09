@@ -249,7 +249,9 @@ url = "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp"
 bearer_token_env_var = "APIFY_TOKEN"
 ```
 
-An MCP tool call starts an Apify run and may incur charges. The hosted gateway returns `runId`, `status`, and `runUrl` after starting that run. A successful reply can include a preview of up to 1,000 dataset rows. If `itemsTruncated` is true, use `datasetItemsUrl` with your Apify token to fetch the full dataset. For file outputs such as ZIP and Excel, use `outputSummaryUrl` with the same token to open the run's `OUTPUT` record when the Actor provides one. For long runs or request timeouts, check `runUrl` or your recent Apify runs before starting the same work again.
+An MCP tool call starts an Apify run and may incur charges. The hosted gateway returns `runId`, `status`, and `runUrl` after starting that run. A successful reply can include a preview of up to 1,000 dataset rows. If `itemsTruncated` is true, use `datasetItemsUrl` with your Apify token to fetch the stored rows. For file outputs such as ZIP and Excel, use `outputSummaryUrl` with the same token to open the run's `OUTPUT` record when the Actor provides one. For long runs or request timeouts, check `runUrl` or your recent Apify runs before starting the same work again.
+
+For Dataset Merger, check `datasetCoverage` before forwarding the result to Bulk Media, Sheets, or another workflow. `READY` means the stored row count matches a nonempty `OUTPUT` summary. `INCOMPLETE` means the run can report `SUCCEEDED` while its Dataset has fewer rows. Read the requested Excel or CSV from the same run when available. With `COUNT_MISMATCH` or `UNVERIFIED`, inspect the existing run before forwarding its data. `itemsTruncated` describes the preview size only.
 
 #### Apify OAuth sign-in
 
