@@ -236,7 +236,8 @@
         <a class="btn" href="#audio-cost">Estimate an audio batch</a>
       </div>
       <details class="sample-json" id="bulk-webp-mcp-sample">
-        <summary>Turn one PNG into a WebP ZIP with Apify MCP</summary>
+        <summary>Turn one PNG into a WebP ZIP with MCP</summary>
+        <h3>Apify OAuth</h3>
         <p><a href="./sample-outputs/one-webp-mcp-sample.zip" download>Download the recorded ZIP (7 KB)</a> or <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/pdf-structured-tables-watch.png">view the input PNG</a>.</p>
         <p>Connect to <code>https://mcp.apify.com?tools=fetch-actor-details,call-actor</code> and sign in. The sample has a <strong>$0.01 Actor charge cap</strong> at 1 GB. Review the URL and cap, then submit the copied arguments once to <code>call-actor</code>.</p>
         <label for="bulk-webp-mcp-input">Apify MCP call-actor arguments</label>
@@ -264,6 +265,28 @@
         </div>
         <p id="bulk-webp-mcp-status" role="status"></p>
         <p>Keep the run ID and check it with <code>get-actor-run</code>. Open its archive link or download <code>ARCHIVE.zip</code> from the same successful run in Apify Console.</p>
+
+        <h3>StructMint gateway or local stdio</h3>
+        <p>Use the StructMint gateway or the current local stdio package. Call <code>structmint_bulk_media_download</code> with these arguments. The input uses one public PNG, a <strong>$0.01 Actor charge cap</strong>, and Apify storage for the WebP ZIP.</p>
+        <label for="bulk-webp-structmint-input">StructMint bulk media arguments</label>
+        <textarea id="bulk-webp-structmint-input" rows="8" readonly spellcheck="false">{
+  "urls": ["https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/pdf-structured-tables-watch.png"],
+  "optimizeImages": true,
+  "imageFormat": "webp",
+  "maxWidth": 480,
+  "maxFiles": 1,
+  "storeInKvs": true,
+  "createZipArchive": true,
+  "uploadToS3": false,
+  "extraInput": { "extractFromWebpages": false },
+  "maxTotalChargeUsd": 0.01
+}</textarea>
+        <div class="cta-row">
+          <button type="button" class="btn" data-copy-input="bulk-webp-structmint-input" data-copy-status="bulk-webp-structmint-status" hidden>Copy StructMint WebP arguments</button>
+          <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#option-b--one-command-zero-dependency-npx-claude-desktop-cursor--vs-code">Set up local stdio</a>
+        </div>
+        <p id="bulk-webp-structmint-status" role="status"></p>
+        <p>Open the receipt’s <code>runUrl</code> in Apify Console and download <code>ARCHIVE.zip</code> from the finished run. On current stdio, pass the receipt’s <code>actor</code> and <code>runId</code> to <code>structmint_read_run</code>. If an older client returned only rows or timed out, check the Actor’s recent runs before trying again.</p>
       </details>
       <details class="sample-json">
         <summary>Run a sample once with JSON</summary>

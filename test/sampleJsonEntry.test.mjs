@@ -45,6 +45,47 @@ test('the public sample landing offers a capped WebP run via MCP', () => {
   assert.equal(example.callOptions.maxTotalChargeUsd, 0.01);
 });
 
+test('the same WebP sample also has copyable StructMint arguments with a top-level cap', async () => {
+  const officialInput = html.match(/id="bulk-webp-mcp-input"[^>]*>([\s\S]*?)<\/textarea>/)[1];
+  const value = html.match(/id="bulk-webp-structmint-input"[^>]*>([\s\S]*?)<\/textarea>/)[1];
+  const oauth = JSON.parse(officialInput);
+  const native = JSON.parse(value);
+  const { urlsText, extractFromWebpages, ...imageOptions } = oauth.input;
+  assert.deepEqual(native, {
+    urls: [urlsText],
+    ...imageOptions,
+    uploadToS3: false,
+    extraInput: { extractFromWebpages },
+    maxTotalChargeUsd: oauth.callOptions.maxTotalChargeUsd,
+  });
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.match(readme, /Copy a capped WebP example for your MCP connection[^\n]*#bulk-webp-mcp-sample/);
+  assert.match(readme, /\x60rssFeedUrls\x60.*\x60maxEpisodesPerFeed: 1\x60/);
+  assert.match(readme, /\x60scale\x60, either \x602\x60 or \x604\x60/);
+  assert.match(readme, /\x60strategy\x60 set to \x60mobile\x60 or \x60desktop\x60/);
+  const copyControl = html.match(/<button[^>]+data-copy-input="bulk-webp-structmint-input"[^>]+data-copy-status="([^"]+)"/)?.[1];
+  assert.equal(copyControl, 'bulk-webp-structmint-status');
+  const status = { textContent: '' };
+  const input = { value };
+  const button = {
+    dataset: { copyInput: 'bulk-webp-structmint-input', copyStatus: copyControl },
+    hidden: true,
+    addEventListener(event, copy) { if (event === 'click') button.copy = copy; },
+  };
+  const clipboard = { async writeText(text) { clipboard.copied = text; } };
+  runInNewContext(script, {
+    document: {
+      querySelector: () => ({ textContent: '' }),
+      querySelectorAll: () => [button],
+      getElementById: id => id === copyControl ? status : input,
+    },
+    navigator: { clipboard },
+  });
+  await button.copy();
+  assert.equal(clipboard.copied, value);
+  assert.equal(status.textContent, 'Sample JSON copied.');
+});
+
 test('the sample landing links referrals to the customer event estimate for benchmark runs', () => {
   const landing = html.split('<section id="apify-samples"')[1]?.split('<div class="cta-row">')[0];
   const link = landing?.match(/href="([^"]+)">See event estimates for the larger benchmark runs<\/a>/)?.[1];

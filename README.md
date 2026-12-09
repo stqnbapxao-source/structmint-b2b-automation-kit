@@ -29,6 +29,18 @@ Production-ready **MIT open-source Remote Streamable HTTP (`https://structmint-m
 
 For the small Apify samples above, set **Run options → Maximum cost per run** to **$0.01** before you start. If you change the input or run options, check the estimate for the new batch.
 
+Using a StructMint skill from a directory? [Copy a capped WebP example for your MCP connection](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-webp-mcp-sample) and use the live tool schema when configuring a different tool.
+
+### StructMint MCP fields
+
+| Tool | Input fields |
+| --- | --- |
+| `structmint_transcribe_audio_podcast` | `mediaUrls` for files or `rssFeedUrls` for feeds. Both take arrays. Set `maxEpisodesPerFeed: 1` for a first feed run. |
+| `structmint_ai_image_upscaler_2x_4x` | Public image URLs in `urls` and a number in `scale`, either `2` or `4`. |
+| `structmint_pagespeed_lighthouse_cwv_auditor` | Public page URLs in `urls` and `strategy` set to `mobile` or `desktop`. |
+
+On the StructMint gateway or stdio server set `maxTotalChargeUsd` at the top level of the tool arguments. On the Apify OAuth server use the selected Actor’s input schema and set the cap in `callOptions.maxTotalChargeUsd`.
+
 ## Live Community Benchmarks & Open Edge-Case Challenges
 
 We benchmark our Actors openly against nasty public edge cases submitted by developers, publish honest Before/After pass/fail numbers, and ship fixes within hours:
