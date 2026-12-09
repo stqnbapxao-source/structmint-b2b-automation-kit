@@ -224,7 +224,7 @@
       <div class="cta-row">
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
-        <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-with-a-run-budget">Try one WebP via MCP ($0.01 cap)</a>
+        <a class="btn" href="#bulk-webp-mcp-sample">Try one WebP via MCP ($0.01 cap)</a>
         <a class="btn" href="#bulk-mixed-sample">Download a PNG and PDF in one ZIP</a>
         <a class="btn" href="#audio-clip-example">Prepare a 12-second audio clip</a>
         <a class="btn" href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">Extract tables from a text-based PDF</a>
@@ -234,6 +234,36 @@
         <a class="btn" href="#bulk-media-cost">Estimate an image batch</a>
         <a class="btn" href="#audio-cost">Estimate an audio batch</a>
       </div>
+      <details class="sample-json" id="bulk-webp-mcp-sample">
+        <summary>Turn one PNG into a WebP ZIP with Apify MCP</summary>
+        <p><a href="./sample-outputs/one-webp-mcp-sample.zip" download>Download the recorded ZIP (7 KB)</a> or <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/pdf-structured-tables-watch.png">view the input PNG</a>.</p>
+        <p>Connect to <code>https://mcp.apify.com?tools=fetch-actor-details,call-actor</code> and sign in. The sample has a <strong>$0.01 Actor charge cap</strong> at 1 GB. Review the URL and cap, then submit the copied arguments once to <code>call-actor</code>.</p>
+        <label for="bulk-webp-mcp-input">Apify MCP call-actor arguments</label>
+        <textarea id="bulk-webp-mcp-input" rows="8" readonly spellcheck="false">{
+  "actor": "structmint/bulk-file-media-downloader",
+  "input": {
+    "urlsText": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/pdf-structured-tables-watch.png",
+    "extractFromWebpages": false,
+    "optimizeImages": true,
+    "imageFormat": "webp",
+    "maxWidth": 480,
+    "createZipArchive": true,
+    "storeInKvs": true,
+    "maxFiles": 1
+  },
+  "waitSecs": 0,
+  "callOptions": {
+    "memory": 1024,
+    "maxTotalChargeUsd": 0.01
+  }
+}</textarea>
+        <div class="cta-row">
+          <button type="button" class="btn" data-copy-input="bulk-webp-mcp-input" data-copy-status="bulk-webp-mcp-status" hidden>Copy WebP MCP arguments</button>
+          <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-with-a-run-budget">Set up the Apify connection</a>
+        </div>
+        <p id="bulk-webp-mcp-status" role="status"></p>
+        <p>Keep the run ID and check it with <code>get-actor-run</code>. Open its archive link or download <code>ARCHIVE.zip</code> from the same successful run in Apify Console.</p>
+      </details>
       <details class="sample-json">
         <summary>Run a sample once with JSON</summary>
         <p>Copy a sample and open its Actor input. Select <strong>JSON</strong>, paste the input, then check the memory setting and <strong>Maximum cost per run</strong>. The estimates below use Free-tier Actor event prices for the sample.</p>
@@ -735,6 +765,17 @@
         }
         revealNativeSheetsPreview();
         window.addEventListener('hashchange', revealNativeSheetsPreview);
+      </script>
+      <script type="module">
+        const webpMcpSample = document.querySelector('#bulk-webp-mcp-sample');
+
+        /** Open the WebP arguments when a shared link points to the sample. @returns {void} */
+        function revealWebpMcpSample() {
+          if (location.hash === '#bulk-webp-mcp-sample') webpMcpSample.open = true;
+        }
+
+        revealWebpMcpSample();
+        window.addEventListener('hashchange', revealWebpMcpSample);
       </script>
       <script id="sample-json-script">
         const sampleCopyStatus = document.querySelector('#sample-json-status');

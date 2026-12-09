@@ -20,7 +20,23 @@ test('opens the three supplier catalog tools from the Shopify landing page', () 
 test('the public sample landing offers a capped WebP run via MCP', () => {
   const landing = html.match(/id="apify-samples"[^>]*>([\s\S]*?)<details class="sample-json">/)?.[1];
   const link = landing?.match(/href="([^"]+)">Try one WebP via MCP \(\$0\.01 cap\)<\/a>/)?.[1];
-  assert.equal(link, 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-with-a-run-budget');
+  assert.equal(link, '#bulk-webp-mcp-sample');
+  const inline = html.match(/id="bulk-webp-mcp-input"[^>]*>([\s\S]*?)<\/textarea>/)?.[1];
+  assert.ok(inline);
+  const sample = JSON.parse(inline);
+  assert.deepEqual(sample.callOptions, { memory: 1024, maxTotalChargeUsd: 0.01 });
+  assert.equal(sample.actor, 'structmint/bulk-file-media-downloader');
+  assert.equal(sample.waitSecs, 0);
+  assert.equal(sample.input.maxFiles, 1);
+  assert.equal(sample.input.maxWidth, 480);
+  assert.equal(sample.input.extractFromWebpages, false);
+  assert.equal(sample.input.imageFormat, 'webp');
+  assert.equal(sample.input.createZipArchive, true);
+  assert.match(sample.input.urlsText, /\/assets\/icons\/pdf-structured-tables-watch\.png$/);
+  assert.match(html, /href="\.\/sample-outputs\/one-webp-mcp-sample\.zip" download/);
+  const archive = readFileSync(new URL('../docs/sample-outputs/one-webp-mcp-sample.zip', import.meta.url));
+  assert.equal(archive.length, 7240);
+  assert.ok(archive.includes('pdf-structured-tables-watch.webp'));
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const guide = readme.split('#### Apify OAuth with a run budget\n')[1];
   const example = JSON.parse(guide.match(/```json\r?\n([\s\S]*?)```/)[1]);
