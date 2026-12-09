@@ -3,8 +3,8 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Podcast RSS transcription to RAG chunks\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Audio Run**, **Read Apify Run Status**, **Read Audio Run Output** and **Read Dataset Rows**.\n2. Run **Try Sample Feed Manually** and check the output. To use your own feed, set its URL, a unique watch namespace, episode count, maximum minutes per file and USD cap in **Podcast Feed Config**. Enable the six-hour schedule only once per feed.\n3. Connect a downstream store to **Expand Vector-Ready RAG Chunks** when your test returns the rows you expect.\n\nThe default `$0.50` cap covers Actor events for the run. At 2 GB, one exact 60-minute episode with built-in Whisper base and RAG costs about `$0.34010` on Free or `$0.33910` on Bronze. A three-episode backlog can exceed the cap. The first run captures the newest episodes, up to your limit. The feed limit selects the newest entries before Watch skips completed episodes. Repeating a small feed run will not advance through older entries. An Actor-start fee can still apply when no episodes are new. [Live pricing](https://apify.com/structmint/audio-podcast-transcriber/pricing)",
-        "height": 580,
+        "content": "## Podcast RSS transcription to RAG chunks\n\n1. Create a **Header Auth** credential with **Name** set to `Authorization` and **Value** set to `Bearer <your Apify token>`. Select it in **Start Audio Run**, **Read Apify Run Status**, **Read Audio Run Output** and **Read Dataset Rows**.\n2. For a first test, enable **tryShortClip** in **Manual Recovery Config**, leave the run ID and episode URLs blank, then run **Try Sample Feed Manually** once. This transcribes a 12-second clip at 2 GB with a `$0.01` Actor event cap. Open **Keep Audio Caption Receipt** for SRT, VTT and Markdown. The clip sends no RAG rows.\n3. Turn **tryShortClip** off for a feed test. Set the feed URL, watch namespace, episode count, maximum minutes per file and USD cap in **Podcast Feed Config**. Enable the six-hour schedule only once per feed.\n4. Connect a downstream store to **Expand Vector-Ready RAG Chunks** when your test returns the rows you expect.\n\nThe default `$0.50` cap covers Actor events for the run. At 2 GB, one exact 60-minute episode with built-in Whisper base and RAG costs about `$0.34010` on Free or `$0.33910` on Bronze. A three-episode backlog can exceed the cap. The first run captures the newest episodes, up to your limit. The feed limit selects the newest entries before Watch skips completed episodes. Repeating a small feed run will not advance through older entries. An Actor-start fee can still apply when no episodes are new. [Live pricing](https://apify.com/structmint/audio-podcast-transcriber/pricing)",
+        "height": 640,
         "width": 560
       },
       "id": "sticky-overview-11",
@@ -19,7 +19,7 @@
     {
       "parameters": {
         "color": 7,
-        "content": "## Schedule and feed\nUse the manual button first. Import leaves the schedule inactive. Keep the same watch namespace for the same feed, and change it when moving from the sample feed to a different feed.\nMatch maxDurationMinutes, memoryMbytes, includeRagChunks and the USD cap to the [audio batch estimate](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost). Defaults are 60 minutes per file, 2048 MB, and RAG on. Turn RAG off when you only need captions or Markdown.\n\nTo process older episodes, put exact file URLs in **Manual Recovery Config → manualEpisodeUrls**, one per line, and leave the existing run ID blank. Keep the same namespace for the same feed and let any active run finish before testing the manual batch. The scheduled path reads the feed.",
+        "content": "## Schedule and feed\nUse the manual button first. Import leaves the schedule inactive. Keep the same watch namespace for the same feed, and change it when moving from the sample feed to a different feed.\nMatch maxDurationMinutes, memoryMbytes, includeRagChunks and the USD cap to the [audio batch estimate](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost). Defaults are 60 minutes per file, 2048 MB, and RAG on. Turn RAG off when you only need captions or Markdown.\n\nTo process older episodes, put exact file URLs in **Manual Recovery Config → manualEpisodeUrls**, one per line, with **tryShortClip** off and the existing run ID blank. Keep the same namespace for the same feed and let any active run finish before testing the manual batch. The scheduled path reads the feed.",
         "height": 320,
         "width": 420
       },
@@ -44,7 +44,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        520,
+        760,
         -100
       ]
     },
@@ -60,7 +60,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1830,
+        2070,
         -100
       ]
     },
@@ -110,6 +110,12 @@
               "name": "manualEpisodeUrls",
               "value": "",
               "type": "string"
+            },
+            {
+              "id": "try-short-clip",
+              "name": "tryShortClip",
+              "value": false,
+              "type": "boolean"
             }
           ]
         }
@@ -221,11 +227,24 @@
     },
     {
       "parameters": {
+        "jsCode": "const config = $input.first().json;\nconst manualNode = $('Manual Recovery Config');\nconst manual = manualNode.isExecuted ? manualNode.first().json : {};\nconst shortClip = manual.tryShortClip === true;\nconst manualUrls = manual.manualEpisodeUrls ?? '';\nif (shortClip && manualUrls.trim()) {\n  throw new Error('Clear manualEpisodeUrls before enabling tryShortClip.');\n}\n\nconst cap = shortClip ? 0.01 : config.maxTotalChargeUsd;\nconst memory = shortClip ? 2048 : config.memoryMbytes ?? 2048;\nif (!Number.isFinite(cap) || cap <= 0) {\n  throw new Error('Podcast Feed Config requires a positive USD cap.');\n}\nif (![1024, 2048, 4096].includes(memory)) {\n  throw new Error('Set memoryMbytes in Podcast Feed Config to 1024, 2048, or 4096.');\n}\n\nconst maxDurationMinutes = shortClip ? 1 : config.maxDurationMinutes ?? 60;\nif (!Number.isInteger(maxDurationMinutes) || maxDurationMinutes < 1 || maxDurationMinutes > 180) {\n  throw new Error('Set maxDurationMinutes in Podcast Feed Config to a whole number from 1 to 180.');\n}\nconst maxFileSizeMb = shortClip ? 1 : config.maxFileSizeMb ?? 150;\nif (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > 500) {\n  throw new Error('Set maxFileSizeMb in Podcast Feed Config to a whole number from 1 to 500.');\n}\nconst includeRagChunks = shortClip ? false : config.includeRagChunks ?? true;\nif (typeof includeRagChunks !== 'boolean') {\n  throw new Error('Set includeRagChunks in Podcast Feed Config to true or false.');\n}\n\nconst episodeUrls = [...new Set(manualUrls.split(/\\r?\\n/).map(url => url.trim()).filter(Boolean))];\nif (episodeUrls.length > 50 || episodeUrls.some(url => !/^https?:\\/\\/[^/\\s?#@]+(?:[/?#][^\\s]*)?$/i.test(url))) {\n  throw new Error('Enter up to 50 public HTTP or HTTPS episode file URLs, one per line and without credentials.');\n}\nif (shortClip) {\n  episodeUrls.push('https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-clip.mp3');\n}\nconst source = episodeUrls.length\n  ? { mediaUrls: episodeUrls, maxEpisodesPerFeed: 1 }\n  : { rssFeedUrls: [config.rssFeedUrl], maxEpisodesPerFeed: config.maxEpisodesPerFeed };\n\nconst actorInput = {\n  maxDurationMinutes,\n  ...(maxFileSizeMb === 150 ? {} : { maxFileSizeMb }),\n  ...source,\n  ...(shortClip ? { byokProvider: 'none' } : {}),\n  modelSize: 'base',\n  includeSrt: true,\n  includeVtt: true,\n  includeMarkdown: true,\n  includeRagChunks,\n  ragMaxTokens: 300,\n  saveFilesToKvs: true,\n  watchMode: !shortClip,\n  onlyNew: !shortClip,\n  ...(shortClip ? {} : { watchNamespace: config.watchNamespace }),\n  vadFilter: true,\n};\nconst launchUrl = 'https://api.apify.com/v2/actors/structmint~audio-podcast-transcriber/runs?waitForFinish=0&maxTotalChargeUsd=' + cap + '&memory=' + memory;\nreturn [{ json: { launchUrl, actorInput } }];"
+      },
+      "id": "prepare-audio-launch",
+      "name": "Prepare Audio Launch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        260
+      ]
+    },
+    {
+      "parameters": {
         "method": "POST",
-        "url": "={{ (() => {\n  const cap = $json.maxTotalChargeUsd;\n  const memory = $json.memoryMbytes ?? 2048;\n  if (!Number.isFinite(cap) || cap <= 0) throw new Error('Podcast Feed Config requires a positive USD cap.');\n  if (![1024, 2048, 4096].includes(memory)) {\n    throw new Error('Set memoryMbytes in Podcast Feed Config to 1024, 2048, or 4096.');\n  }\n  return 'https://api.apify.com/v2/actors/structmint~audio-podcast-transcriber/runs?waitForFinish=0&maxTotalChargeUsd=' + cap + '&memory=' + memory;\n})() }}",
+        "url": "={{ $json.launchUrl }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ (() => {\n  const maxDurationMinutes = $json.maxDurationMinutes ?? 60;\n  if (!Number.isInteger(maxDurationMinutes) || maxDurationMinutes < 1 || maxDurationMinutes > 180) {\n    throw new Error('Set maxDurationMinutes in Podcast Feed Config to a whole number from 1 to 180.');\n  }\n  const maxFileSizeMb = $json.maxFileSizeMb ?? 150;\n  if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > 500) {\n    throw new Error('Set maxFileSizeMb in Podcast Feed Config to a whole number from 1 to 500.');\n  }\n  const includeRagChunks = $json.includeRagChunks ?? true;\n  if (typeof includeRagChunks !== 'boolean') throw new Error('Set includeRagChunks in Podcast Feed Config to true or false.');\n  const manual = $('Manual Recovery Config');\n  const urls = manual.isExecuted ? manual.first().json.manualEpisodeUrls ?? '' : '';\n  const episodeUrls = [...new Set(urls.split(/\\r?\\n/).map(url => url.trim()).filter(Boolean))];\n  if (episodeUrls.length > 50 || episodeUrls.some(url => !/^https?:\\/\\/[^/\\s?#@]+(?:[/?#][^\\s]*)?$/i.test(url))) {\n    throw new Error('Enter up to 50 public HTTP or HTTPS episode file URLs, one per line and without credentials.');\n  }\n  const source = episodeUrls.length\n    ? { mediaUrls: episodeUrls, maxEpisodesPerFeed: 1 }\n    : { rssFeedUrls: [$json.rssFeedUrl], maxEpisodesPerFeed: $json.maxEpisodesPerFeed };\n  return JSON.stringify({ maxDurationMinutes, ...(maxFileSizeMb !== 150 ? { maxFileSizeMb } : {}), ...source, modelSize: 'base', includeSrt: true, includeVtt: true, includeMarkdown: true, includeRagChunks, ragMaxTokens: 300, saveFilesToKvs: true, watchMode: true, onlyNew: true, watchNamespace: $json.watchNamespace, vadFilter: true });\n})() }}",
+        "jsonBody": "={{ JSON.stringify($json.actorInput) }}",
         "options": {
           "timeout": 30000
         },
@@ -237,7 +256,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        320,
+        560,
         260
       ],
       "retryOnFail": false
@@ -251,7 +270,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        560,
+        800,
         260
       ]
     },
@@ -269,7 +288,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        800,
+        1040,
         260
       ]
     },
@@ -282,7 +301,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1040,
+        1280,
         260
       ]
     },
@@ -314,7 +333,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        1280,
+        1520,
         260
       ]
     },
@@ -329,7 +348,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        1520,
+        1760,
         440
       ],
       "webhookId": "47782549-b28e-4372-b2db-c4faa3cfa1ee"
@@ -348,7 +367,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1520,
+        1760,
         260
       ]
     },
@@ -372,7 +391,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1760,
+        2000,
         260
       ]
     },
@@ -385,7 +404,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2000,
+        2240,
         260
       ]
     },
@@ -398,7 +417,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2230,
+        2470,
         260
       ]
     }
@@ -427,6 +446,17 @@
       ]
     },
     "Podcast Feed Config": {
+      "main": [
+        [
+          {
+            "node": "Prepare Audio Launch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Audio Launch": {
       "main": [
         [
           {

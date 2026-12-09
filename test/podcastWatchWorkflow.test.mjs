@@ -23,24 +23,37 @@ function runCode(name, context) {
 }
 
 /**
- * Render the exported launch body as a scheduled or manually triggered invocation.
+ * Prepare the exported request as a scheduled or manually triggered invocation.
  * @param {object} config Podcast Feed Config values.
- * @param {object|undefined} manual Optional Manual Recovery Config values.
- * @returns {object} Parsed Actor input JSON.
+ * @param {object} [manual] Optional Manual Recovery Config values.
+ * @returns {{launchUrl: string, actorInput: object}} URL and JSON passed to the Actor.
+ * @throws {Error} If the launch inputs are invalid.
+ */
+function buildLaunch(config, manual) {
+  return runCode('Prepare Audio Launch', {
+    $input: { first: () => ({ json: { maxTotalChargeUsd: 0.5, ...config } }) },
+    $: name => {
+      assert.equal(name, 'Manual Recovery Config');
+      return {
+        isExecuted: manual !== undefined,
+        first: () => {
+          assert.notEqual(manual, undefined);
+          return { json: manual };
+        },
+      };
+    },
+  })[0].json;
+}
+
+/**
+ * Read the parsed Actor request body from a launch.
+ * @param {object} config Podcast Feed Config values.
+ * @param {object} [manual] Optional Manual Recovery Config values.
+ * @returns {object} The Actor input JSON.
  * @throws {Error} If the launch inputs are invalid.
  */
 function buildLaunchInput(config, manual) {
-  const expression = nodes.get('Start Audio Run').parameters.jsonBody.slice(3, -2);
-  return JSON.parse(runInNewContext(expression, {
-    $json: config,
-    $: name => {
-      assert.equal(name, 'Manual Recovery Config');
-      return { isExecuted: manual !== undefined, first: () => {
-        assert.notEqual(manual, undefined);
-        return { json: manual };
-      } };
-    },
-  }));
+  return buildLaunch(config, manual).actorInput;
 }
 
 /**
@@ -79,15 +92,16 @@ test('imports inactive, uses Header Auth and sends one asynchronous launch with 
   const launches = requests.filter(node => node.parameters.method === 'POST');
   assert.equal(launches.length, 1);
   assert.equal(launches[0].retryOnFail, false);
-  const { url } = launches[0].parameters;
+  const { url, jsonBody } = launches[0].parameters;
   const values = { rssFeedUrl: 'https://example.test/feed.xml', maxEpisodesPerFeed: 1, maxTotalChargeUsd: 0.5, watchNamespace: 'example-feed' };
-  const launchUrl = new URL(runInNewContext(url.slice(3, -2), { $json: values }));
+  const prepared = buildLaunch(values);
+  const launchUrl = new URL(runInNewContext(url.slice(3, -2), { $json: prepared }));
   assert.match(launchUrl.pathname, /audio-podcast-transcriber\/runs$/);
   assert.equal(launchUrl.searchParams.get('waitForFinish'), '0');
   assert.equal(launchUrl.searchParams.get('maxTotalChargeUsd'), '0.5');
   assert.equal(launchUrl.searchParams.get('memory'), '2048');
-  assert.throws(() => runInNewContext(url.slice(3, -2), { $json: { maxTotalChargeUsd: 0 } }), /positive USD cap/);
-  const input = buildLaunchInput(values);
+  assert.throws(() => buildLaunch({ maxTotalChargeUsd: 0 }), /positive USD cap/);
+  const input = JSON.parse(runInNewContext(jsonBody.slice(3, -2), { $json: prepared }));
   assert.equal(input.maxEpisodesPerFeed, 1);
   assert.equal(input.maxDurationMinutes, 60);
   assert.equal(input.watchNamespace, values.watchNamespace);
@@ -99,9 +113,8 @@ test('launches with the selected RAM and captions-only budget without requesting
   const config = nodes.get('Podcast Feed Config').parameters.assignments.assignments;
   assert.equal(config.find(entry => entry.name === 'memoryMbytes').value, 2048);
   assert.equal(config.find(entry => entry.name === 'includeRagChunks').value, true);
-  const launchUrlExpression = nodes.get('Start Audio Run').parameters.url.slice(3, -2);
   const values = { memoryMbytes: 4096, maxTotalChargeUsd: 0.34, includeRagChunks: false };
-  const url = new URL(runInNewContext(launchUrlExpression, { $json: values }));
+  const url = new URL(buildLaunch(values).launchUrl);
   assert.equal(url.searchParams.get('memory'), '4096');
   assert.equal(url.searchParams.get('maxTotalChargeUsd'), '0.34');
   for (const body of [buildLaunchInput(values), buildLaunchInput(values, { manualEpisodeUrls: 'https://example.test/archive.mp3' })]) {
@@ -111,7 +124,7 @@ test('launches with the selected RAM and captions-only budget without requesting
     assert.equal(body.includeMarkdown, true);
     assert.equal(body.saveFilesToKvs, true);
   }
-  assert.throws(() => runInNewContext(launchUrlExpression, { $json: { ...values, memoryMbytes: 2000 } }), /1024, 2048, or 4096/);
+  assert.throws(() => buildLaunch({ ...values, memoryMbytes: 2000 }), /1024, 2048, or 4096/);
   assert.throws(() => buildLaunchInput({ includeRagChunks: 'false' }), /true or false/);
 });
 
@@ -140,12 +153,14 @@ test('shares the Actor download size limit across scheduled and manual launches'
 
 test('manual recovery uses the existing Audio run without entering the launch branch', () => {
   const branch = nodes.get('Existing Apify Run?').parameters.conditions.conditions[0].leftValue.slice(3, -2);
-  assert.equal(runInNewContext(branch, { $json: { existingRunId: runId } }), true);
+  assert.equal(runInNewContext(branch, { $json: { existingRunId: runId, tryShortClip: true } }), true);
   assert.equal(runInNewContext(branch, { $json: { existingRunId: '   ' } }), false);
   assert.equal(workflow.connections['Try Sample Feed Manually'].main[0][0].node, 'Manual Recovery Config');
   assert.equal(workflow.connections['Manual Recovery Config'].main[0][0].node, 'Existing Apify Run?');
   assert.equal(workflow.connections['Existing Apify Run?'].main[1][0].node, 'Podcast Feed Config');
   assert.equal(workflow.connections['Every 6 Hours'].main[0][0].node, 'Podcast Feed Config');
+  assert.equal(workflow.connections['Podcast Feed Config'].main[0][0].node, 'Prepare Audio Launch');
+  assert.equal(workflow.connections['Prepare Audio Launch'].main[0][0].node, 'Start Audio Run');
 
   const pending = [workflow.connections['Existing Apify Run?'].main[0][0].node];
   const visited = new Set();
@@ -190,6 +205,47 @@ test('manually transcribes exact episode files within the existing watch history
   }
   const recovery = nodes.get('Existing Apify Run?').parameters.conditions.conditions[0].leftValue.slice(3, -2);
   assert.equal(runInNewContext(recovery, { $json: { existingRunId: runId, manualEpisodeUrls: older } }), true);
+});
+
+test('prefilled short clip has a fixed event cap and leaves RSS watch settings alone', () => {
+  const fields = nodes.get('Manual Recovery Config').parameters.assignments.assignments;
+  assert.equal(fields.find(field => field.name === 'tryShortClip').value, false);
+  const config = {
+    rssFeedUrl: 'https://example.test/feed.xml',
+    maxEpisodesPerFeed: 3,
+    watchNamespace: 'customer-feed',
+    maxTotalChargeUsd: 0.5,
+    memoryMbytes: 4096,
+    maxDurationMinutes: 90,
+    maxFileSizeMb: 300,
+    includeRagChunks: true,
+  };
+  const { launchUrl, actorInput } = buildLaunch(config, { tryShortClip: true, manualEpisodeUrls: '  ' });
+  const options = new URL(launchUrl).searchParams;
+  assert.equal(options.get('maxTotalChargeUsd'), '0.01');
+  assert.equal(options.get('memory'), '2048');
+  assert.deepEqual(actorInput.mediaUrls, [
+    'https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-clip.mp3',
+  ]);
+  assert.equal(actorInput.rssFeedUrls, undefined);
+  assert.equal(actorInput.maxEpisodesPerFeed, 1);
+  assert.equal(actorInput.maxDurationMinutes, 1);
+  assert.equal(actorInput.maxFileSizeMb, 1);
+  assert.equal(actorInput.byokProvider, 'none');
+  assert.equal(actorInput.modelSize, 'base');
+  assert.equal(actorInput.includeRagChunks, false);
+  assert.equal(actorInput.watchMode, false);
+  assert.equal(actorInput.onlyNew, false);
+  assert.equal(actorInput.watchNamespace, undefined);
+  assert.equal(actorInput.includeSrt, true);
+  assert.equal(actorInput.includeVtt, true);
+  assert.equal(actorInput.includeMarkdown, true);
+  assert.equal(actorInput.saveFilesToKvs, true);
+  assert.deepEqual(buildLaunch(config, { tryShortClip: false }), buildLaunch(config));
+  assert.throws(() => buildLaunch(config, {
+    tryShortClip: true,
+    manualEpisodeUrls: 'https://example.test/episode.mp3',
+  }), /Clear manualEpisodeUrls/);
 });
 
 test('retains the same receipt through pending, success, terminal failure and a wait timeout', () => {
