@@ -5,6 +5,7 @@ import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 import { StructMintClient, StructMintRunError } from "./StructMintClient.js";
 const MAX_RESPONSE_CHARS = 400_000;
+const MIN_CHARGE_USD = 0.01;
 const HARD_MAX_CHARGE_USD = 50;
 const LAUNCH_TIMEOUT_MS = 10_000;
 const STATUS_WAIT_SECONDS = 25;
@@ -12,6 +13,22 @@ const ACTIVE_RUN_STATUSES = new Set(["READY", "RUNNING", "TIMING-OUT", "ABORTING
 const FAILED_RUN_STATUSES = new Set(["FAILED", "TIMED-OUT", "ABORTED"]);
 const REMOTE_MCP_URL = "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp";
 const PACKAGE_URL = "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz";
+/**
+ * Resolve the charge limit without exceeding either of the caller's valid limits.
+ * @param requestedCap Top-level tool cap or undefined when omitted.
+ * @param extraCap Actor input cap supplied inside extraInput, if present.
+ * @param defaultCap The tool's published default when no top-level cap is supplied.
+ * @returns The effective Apify launch cap in USD.
+ * @throws {RangeError} If either supplied cap is outside the catalog's numeric range.
+ */
+function resolveCliSpendCap(requestedCap, extraCap, defaultCap) {
+    const provided = [requestedCap, extraCap].filter((cap) => cap !== undefined);
+    if (!provided.every((cap) => typeof cap === "number" && Number.isFinite(cap) &&
+        cap >= MIN_CHARGE_USD && cap <= HARD_MAX_CHARGE_USD)) {
+        throw new RangeError(`maxTotalChargeUsd must be a JSON number from ${MIN_CHARGE_USD} to ${HARD_MAX_CHARGE_USD} USD.`);
+    }
+    return Math.min(requestedCap === undefined ? defaultCap : HARD_MAX_CHARGE_USD, ...provided);
+}
 /**
  * Zero-dependency CLI & stdio MCP bridge for the StructMint Apify Automation Kit.
  * Supports `--list` / `--mcp-config` inspection and spec-compliant stdio JSON-RPC 2.0 MCP.
@@ -148,15 +165,21 @@ export class StructMintCli {
                 ],
             };
         }
-        const rawCap = rawArgs.maxTotalChargeUsd;
-        let spendCap = spec.defaultMaxTotalChargeUsd;
-        if (typeof rawCap === "number" && Number.isFinite(rawCap) && rawCap > 0) {
-            spendCap = Math.min(HARD_MAX_CHARGE_USD, Number(rawCap.toFixed(6)));
+        const extraInput = rawArgs.extraInput && typeof rawArgs.extraInput === "object" && !Array.isArray(rawArgs.extraInput)
+            ? rawArgs.extraInput
+            : undefined;
+        let spendCap;
+        try {
+            spendCap = resolveCliSpendCap(rawArgs.maxTotalChargeUsd, extraInput?.maxTotalChargeUsd, spec.defaultMaxTotalChargeUsd);
         }
-        const inputPayload = {};
-        if (rawArgs.extraInput && typeof rawArgs.extraInput === "object" && !Array.isArray(rawArgs.extraInput)) {
-            Object.assign(inputPayload, rawArgs.extraInput);
+        catch (error) {
+            const message = error instanceof RangeError ? error.message : "Could not validate the Actor charge cap.";
+            return {
+                isError: true,
+                content: [{ type: "text", text: `${message} No Apify run was started.` }],
+            };
         }
+        const inputPayload = { ...extraInput };
         for (const [k, v] of Object.entries(rawArgs)) {
             if (k !== "extraInput" && v !== undefined) {
                 inputPayload[k] = v;

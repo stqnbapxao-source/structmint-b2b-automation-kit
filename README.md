@@ -293,7 +293,9 @@ Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor
 
 *(Prefer cloning? `git clone https://github.com/stqnbapxao-source/structmint-b2b-automation-kit.git && cd structmint-b2b-automation-kit/packages/mcp-server && npm ci && npm run build` and point to `packages/mcp-server/dist/index.js`.)*
 
-Each call starts one capped Apify run and waits briefly for its result. Use `runUrl` to open the same run if `outputState` is `PENDING`, if a read fails, or if the text response shows `truncated: true`. After the run succeeds, use its **Storage → Key-value store** for a ZIP, Excel workbook or caption file. An unconfirmed launch includes the Actor run history so you can check whether the request started a run before trying again.
+Set `maxTotalChargeUsd` as a JSON number from `0.01` to `50` in the prebuilt `npx` package. Leaving it out uses the tool's listed cap. A valid lower cap in `extraInput.maxTotalChargeUsd` also limits the launch. The package rejects invalid caps before calling Apify.
+
+Each call with valid arguments starts one capped Apify run and waits briefly for its result. Use `runUrl` to open the same run if `outputState` is `PENDING`, if a read fails, or if the text response shows `truncated: true`. After the run succeeds, use its **Storage → Key-value store** for a ZIP, Excel workbook or caption file. An unconfirmed launch includes the Actor run history so you can check whether the request started a run before trying again.
 
 ### Option C — Docker (Zero Local Node Setup)
 

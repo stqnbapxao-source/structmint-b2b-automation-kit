@@ -105,6 +105,53 @@ test("CLI starts one capped Bulk Media run and returns its receipt with the resu
 	assert.deepEqual(calls.map(({ method }) => method), ["POST", "GET", "GET", "GET"]);
 });
 
+test("CLI rejects explicit invalid caps without making any requests", async () => {
+	let requests = 0;
+	const cli = new StructMintCli({
+		env: { APIFY_TOKEN: "local-fixture" },
+		/** Record any unexpected Apify request. @returns {Promise<Response>} Dummy response. */
+		fetchImpl: async () => {
+			requests++;
+			return new Response(null, { status: 400 });
+		},
+	});
+	for (const cap of ["0.01", null, true, 0, -1, 0.005, Infinity, NaN, 51]) {
+		const invalid = await cli.executeToolCall("structmint_dedupe_merge_dataset", { maxTotalChargeUsd: cap });
+		assert.equal(invalid.isError, true);
+		assert.match(invalid.content[0].text, /JSON number from 0\.01 to 50 USD.*No Apify run was started/);
+	}
+	const nested = await cli.executeToolCall("structmint_dedupe_merge_dataset", {
+		maxTotalChargeUsd: 0.25, extraInput: { maxTotalChargeUsd: "0.01" },
+	});
+	assert.equal(nested.isError, true);
+	assert.equal(requests, 0);
+});
+
+test("CLI keeps a lower explicit or nested cap in both the request and the Actor input", async () => {
+	const caps = [];
+	const cli = new StructMintCli({
+		env: { APIFY_TOKEN: "local-fixture" },
+		/** Capture the launch before returning a rejection from the fixture. */
+		fetchImpl: async (url, init) => {
+			assert.equal(init.method, "POST");
+			const cap = new URL(url).searchParams.get("maxTotalChargeUsd");
+			assert.equal(JSON.parse(init.body).maxTotalChargeUsd, Number(cap));
+			caps.push(Number(cap));
+			return new Response(null, { status: 400 });
+		},
+	});
+	for (const capsSent of [
+		{},
+		{ extraInput: { maxTotalChargeUsd: 0.01 } },
+		{ maxTotalChargeUsd: 0.08, extraInput: { maxTotalChargeUsd: 0.02 } },
+		{ maxTotalChargeUsd: 0.0147008, extraInput: { maxTotalChargeUsd: 0.02 } },
+		{ extraInput: { maxTotalChargeUsd: 0.50 } },
+	]) {
+		await cli.executeToolCall("structmint_dedupe_merge_dataset", { records: [{ sku: "00105" }], ...capsSent });
+	}
+	assert.deepEqual(caps, [0.25, 0.01, 0.02, 0.0147008, 0.25]);
+});
+
 test("CLI keeps the Audio run ID on pending, failed, and unavailable result paths", async () => {
 	for (const [status, expected] of [
 		["RUNNING", "PENDING"],
