@@ -460,6 +460,8 @@ To try it with [PDF Table Watch](https://apify.com/structmint/pdf-structured-tab
 
 Open the Dataset item and check the `pageNumber`, `headers`, and `rows` in each `tables` entry. Compare the strings in order so leading zeros and values attached to the wrong row can be checked. The local StructMint extractor matched all 27 data cells and all three header rows in this independent synthetic check.
 
+For an MCP client, use the [PDF skill's capped example](./skills/structmint-pdf-ocr-tables/SKILL.md#check-row-order-on-one-digital-pdf) to check the same document and retrieve the existing run's Dataset.
+
 ### Compare a sparse vector PDF with a scan
 
 In this [two-page synthetic PDF](./samples/sparse-vector-and-raster-tables.pdf), both pages have the same 18 extractable characters. Page 1 has a fully populated vector grid. Page 2 paints that same grid as an image and carries a hidden text layer.

@@ -1,6 +1,6 @@
 ---
 name: structmint-pdf-ocr-tables
-version: 1.0.1
+version: 1.0.2
 description: "Extract clean Markdown, line-item JSON tables, bounding boxes, and edition-to-edition price diffs from scanned invoices, receipts, EXIF-rotated photos, and multi-page digital PDFs via RapidOCR ONNX + deterministic PDF table parsing on Apify ($5/mo free credit, $0 failed files)."
 ---
 
@@ -12,7 +12,7 @@ Use this skill when an agent needs to turn **scanned PDFs, supplier invoices, th
 
 Starting a run executes a Pay-Per-Event Apify Actor billed to the Apify account used for the connection (**`$5/mo` free starter credit** included on all Apify accounts — covers ~2,000 scanned OCR pages or ~800 PDF table-diff runs). Before invoking a paid run:
 1. Show the user the selected tool, input PDF/image URLs, and estimated page/document count.
-2. Confirm the explicit `maxTotalChargeUsd` hard spend cap (recommended `$0.10`–`$0.25` for initial tests).
+2. Confirm the `maxTotalChargeUsd` cap for Actor event charges. Use `$0.01` for the one-document table check below. Estimate the charge separately for your own documents and OCR pages.
 3. Wait for explicit user confirmation before executing `tools/call`.
 
 ## Which Tool to Choose
@@ -77,33 +77,33 @@ Or local pinned stdio (`#mcp-v1.2.0` / commit `fee3f3bee25e9adcf8182fd23495ac101
 }
 ```
 
-## Minimal Example Inputs
+## Check row order on one digital PDF
 
-### 1. Scanned Supplier Invoice / Receipt OCR (`structmint_pdf_image_ocr_text_extractor`)
-
-```json
-{
-  "urls": ["https://example.com/supplier-invoice-scan.pdf"],
-  "ocrMode": "auto",
-  "autoRotate": true,
-  "includeMarkdown": true,
-  "includeRagChunks": false,
-  "maxPagesPerPdf": 20,
-  "maxTotalChargeUsd": 0.15
-}
-```
-
-### 2. Supplier Price-List Table Diff (`structmint_extract_diff_pdf_tables`)
+Use the same synthetic table on three pages. Page 1 is upright. On pages 2 and 3 the PDF rotates the table by 90° and 270° and writes the cells and words in reverse order. After the user approves the charge cap, send these arguments to Apify's `call-actor` tool.
 
 ```json
 {
-  "pdfUrls": ["https://example.com/2026-wholesale-price-list.pdf"],
-  "watchMode": true,
-  "onlyChanged": true,
-  "watchStateKey": "supplier-acme-pricelist",
-  "storeCellValuesForDiff": true,
-  "rowKeyColumns": ["SKU", "ItemCode"],
-  "maxPagesPerPdf": 50,
-  "maxTotalChargeUsd": 0.15
+  "actor": "structmint/pdf-structured-tables-watch",
+  "input": {
+    "pdfUrls": ["https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/bfa1453490f08096c74a2688a09ab1c768640026/samples/rotated-table-reordered-text.pdf"],
+    "tableStrategy": "auto",
+    "watchMode": false,
+    "includeRagChunks": false,
+    "maxPagesPerPdf": 3
+  },
+  "waitSecs": 0,
+  "callOptions": {
+    "memory": 512,
+    "maxTotalChargeUsd": 0.01
+  }
 }
 ```
+
+For `structmint_extract_diff_pdf_tables` on the gateway or pinned stdio, copy the fields from `input` and put `maxTotalChargeUsd` alongside them at the top level. The Free-tier charge estimate for one extracted document at 512 MB is `$0.00605`.
+
+Use `get-actor-run` with the returned `runId` before considering another launch. After it completes, use `get-dataset-items` and check `tables[].pageNumber`, `headers`, and `rows`. Each page should have codes `001`, `007`, `019` with the matching service and rate in the [expected CSV](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/bfa1453490f08096c74a2688a09ab1c768640026/samples/rotated-table-expected-rows.csv). If no rows appear, read `OUTPUT` in that run's default Key-value store for the document counts, notes, and errors.
+
+## Try a scan or compare editions
+
+- For pages that contain an image of text, open the [three-page OCR sample](https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr). Check the Markdown and page results before using a larger document.
+- For two text-based editions, use the [sample with matching section and code](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-section-key-sample). Use a dedicated `watchNamespace` (`watchStateKey` on the gateway) and check `reportDiff.cellChanges` in the later edition. The [cell CSV exporter](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-cell-export) reads the saved Dataset locally for spreadsheet review.

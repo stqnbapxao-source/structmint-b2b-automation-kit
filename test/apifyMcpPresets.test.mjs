@@ -103,3 +103,21 @@ test('the Audio skill caps its built-in clip and explains how to retrieve captio
   assert.match(sample, /get-dataset-items.*SRT\/VTT/);
   assert.match(sample, /kvsArtifacts\.srtUrl.*kvsArtifacts\.vttUrl/);
 });
+
+test('the PDF skill uses one capped document and checks page-level rows', () => {
+  const skill = readFileSync(new URL('../skills/structmint-pdf-ocr-tables/SKILL.md', import.meta.url), 'utf8');
+  const sample = skill.split('## Check row order on one digital PDF\n')[1];
+  const example = JSON.parse(sample.match(/```json\r?\n([\s\S]*?)```/)[1]);
+  const [document] = example.input.pdfUrls;
+
+  assert.equal(example.actor, 'structmint/pdf-structured-tables-watch');
+  assert.equal(example.waitSecs, 0);
+  assert.deepEqual(example.callOptions, { memory: 512, maxTotalChargeUsd: 0.01 });
+  assert.equal(example.input.pdfUrls.length, 1);
+  assert.match(document, /\/[a-f0-9]{40}\/samples\/rotated-table-reordered-text\.pdf$/);
+  assert.equal(example.input.maxPagesPerPdf, 3);
+  assert.equal(example.input.watchMode, false);
+  assert.match(sample, /get-actor-run.*runId/);
+  assert.match(sample, /get-dataset-items.*pageNumber/);
+  assert.ok(sample.includes(document.replace('rotated-table-reordered-text.pdf', 'rotated-table-expected-rows.csv')));
+});
