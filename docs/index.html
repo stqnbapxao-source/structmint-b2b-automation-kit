@@ -1622,53 +1622,74 @@
       </p>
       <p class="lead" style="font-size:14px; margin-bottom:10px;">Install as an Agent Skill (<code>npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit</code>), add in Claude Code (<code>/plugin marketplace add stqnbapxao-source/structmint-b2b-automation-kit</code>), list the stdio tools (<code>npx -y https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz --list</code>), or connect straight to our zero-auth-discovery Streamable HTTP endpoint:</p>
       <div class="cta-row" style="margin-bottom:12px;">
-        <button type="button" id="mcp-probe-btn" class="btn primary" style="cursor:pointer;">Test Live MCP Endpoint (0 Tokens)</button>
+        <button type="button" id="mcp-probe-btn" class="btn primary" style="cursor:pointer;">Check gateway tool list</button>
         <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-sign-in">Connect with Apify OAuth</a>
         <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-with-a-run-budget">Set a run budget with Apify OAuth</a>
-        <button type="button" id="mcp-copy-btn" class="btn" style="cursor:pointer;">Copy StructMint gateway config</button>
+        <button type="button" id="mcp-copy-btn" class="btn" style="cursor:pointer;">Copy Claude Code config</button>
       </div>
-      <div id="mcp-probe-out" style="display:none; margin-bottom:12px; padding:12px 14px; border-radius:8px; border:1px solid var(--border); background:var(--surface); font-size:13px;"></div>
+      <div id="mcp-probe-out" role="status" hidden style="margin-bottom:12px; padding:12px 14px; border-radius:8px; border:1px solid var(--border); background:var(--surface); font-size:13px;"></div>
+      <p>For Claude Code, use this in <code>.mcp.json</code> and set <code>APIFY_TOKEN</code> in your environment. Checking the tool list requires no token. Running an Actor uses your Apify account and can incur charges.</p>
       <pre><code id="mcp-json-code">{
   "mcpServers": {
     "structmint-media-pdf-kit": {
+      "type": "http",
       "url": "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp",
       "headers": {
-        "Authorization": "Bearer YOUR_APIFY_API_TOKEN"
+        "Authorization": "Bearer ${APIFY_TOKEN}"
       }
     }
   }
 }</code></pre>
       <script>
-        (function () {
-          var probeBtn = document.getElementById("mcp-probe-btn");
-          var copyBtn = document.getElementById("mcp-copy-btn");
-          var out = document.getElementById("mcp-probe-out");
-          var codeEl = document.getElementById("mcp-json-code");
-          if (copyBtn && codeEl) {
-            copyBtn.addEventListener("click", function () {
-              navigator.clipboard.writeText(codeEl.textContent).then(function () {
-                copyBtn.textContent = "Copied MCP JSON!";
-                setTimeout(function () { copyBtn.textContent = "Copy StructMint gateway config"; }, 2000);
-              });
-            });
+        {
+          const probeButton = document.getElementById('mcp-probe-btn');
+          const copyButton = document.getElementById('mcp-copy-btn');
+          const status = document.getElementById('mcp-probe-out');
+          const config = document.getElementById('mcp-json-code');
+
+          /** Copies the Claude Code template or directs the user to the selectable JSON. @returns {Promise<void>} */
+          async function copyGatewayConfig() {
+            status.hidden = false;
+            try {
+              await navigator.clipboard.writeText(config.textContent);
+              status.textContent = 'Claude Code config copied.';
+            } catch {
+              status.textContent = 'Select and copy the JSON below.';
+            }
           }
-          if (probeBtn && out) {
-            probeBtn.addEventListener("click", function () {
-              out.style.display = "block";
-              out.textContent = "Querying https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp (tools/list)...";
-              fetch("https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp", {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "Accept": "application/json" },
-                body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
-              }).then(function (r) { return r.json(); }).then(function (d) {
-                var tools = (d && d.result && d.result.tools) ? d.result.tools : [];
-                out.innerHTML = "<strong>Live HTTP 200 &mdash; " + tools.length + " MCP tools active:</strong> " + tools.map(function (t) { return "<code>" + t.name + "</code>"; }).join(", ");
-              }).catch(function (err) {
-                out.textContent = "Probe failed: " + String(err && err.message ? err.message : err);
+
+          /** Checks the public tool list and displays the result. @returns {Promise<void>} */
+          async function checkGatewayTools() {
+            probeButton.disabled = true;
+            status.hidden = false;
+            status.textContent = 'Checking the gateway tool list…';
+            try {
+              const response = await fetch('https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+                signal: AbortSignal.timeout(10000),
               });
-            });
+              if (!response.ok) throw new Error(`HTTP ${response.status}`);
+              const payload = await response.json();
+              const tools = payload?.result?.tools;
+              if (payload?.id !== 1 || payload.error || !Array.isArray(tools) || tools.length === 0 ||
+                  tools.some(tool => typeof tool?.name !== 'string' || !tool.name)) {
+                throw new Error('The gateway did not return a tool list.');
+              }
+              const count = tools.length === 1 ? '1 tool' : `${tools.length} tools`;
+              status.textContent = `Gateway returned ${count}. ${tools.map(tool => tool.name).join(', ')}`;
+            } catch (error) {
+              const detail = error instanceof Error ? error.message : String(error);
+              status.textContent = `Tool list check failed. ${detail}`;
+            } finally {
+              probeButton.disabled = false;
+            }
           }
-        })();
+
+          copyButton.addEventListener('click', copyGatewayConfig);
+          probeButton.addEventListener('click', checkGatewayTools);
+        }
       </script>
     </section>
 

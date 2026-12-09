@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 
 const sizes = {
   'cursor_mcp.json': 15,
@@ -21,6 +22,68 @@ function loadServer(name) {
   const servers = Object.values(document.mcpServers);
   assert.equal(servers.length, 1);
   return servers[0];
+}
+
+test('the public gateway button copies a Claude Code HTTP config with an environment token', async () => {
+  const page = createGatewayPage();
+  await page.buttons.get('mcp-copy-btn')();
+
+  const copied = JSON.parse(page.clipboard[0]);
+  assert.deepEqual(copied.mcpServers['structmint-media-pdf-kit'], {
+    type: 'http',
+    url: 'https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp',
+    headers: { Authorization: 'Bearer ${APIFY_TOKEN}' },
+  });
+});
+
+test('the public gateway probe uses only tools/list and distinguishes transport and RPC errors', async () => {
+  const cases = [
+    { reply: new Response(JSON.stringify({ id: 1, result: { tools: [{ name: 'structmint_bulk_media_download' }] } })), expected: /^Gateway returned 1 tool\./ },
+    { reply: new Response('{}', { status: 503 }), expected: /^Tool list check failed\. HTTP 503$/ },
+    { reply: new Response(JSON.stringify({ id: 1, error: { code: -32601 } })), expected: /^Tool list check failed\./ },
+  ];
+
+  for (const { reply, expected } of cases) {
+    const page = createGatewayPage(reply);
+    await page.buttons.get('mcp-probe-btn')();
+    assert.match(page.status.textContent, expected);
+    const [{ headers, body }] = page.requests;
+    assert.equal(page.requests.length, 1);
+    assert.equal(headers.Authorization, undefined);
+    assert.equal(JSON.parse(body).method, 'tools/list');
+  }
+});
+
+/**
+ * Load the landing page's gateway controls with local DOM, clipboard and HTTP substitutes.
+ * @param {Response} [reply] Response returned by the simulated gateway.
+ * @returns {{buttons: Map, clipboard: string[], requests: object[], status: object}} Controls and observations.
+ * @throws {Error} If the page script fails to initialize.
+ */
+function createGatewayPage(reply) {
+  const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+  const config = html.match(/<code id="mcp-json-code">([\s\S]*?)<\/code>/)[1];
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const gatewayScript = scripts.find(([, source]) => source.includes('mcp-probe-btn'))?.[1];
+  assert.ok(gatewayScript);
+  const buttons = new Map();
+  const clipboard = [];
+  const requests = [];
+  const status = { hidden: true, textContent: '' };
+  const registerButton = id => ({ addEventListener: (_event, handler) => buttons.set(id, handler) });
+  const nodes = {
+    'mcp-probe-btn': registerButton('mcp-probe-btn'),
+    'mcp-copy-btn': registerButton('mcp-copy-btn'),
+    'mcp-probe-out': status,
+    'mcp-json-code': { textContent: config },
+  };
+  runInNewContext(gatewayScript, {
+    document: { getElementById: id => nodes[id] },
+    navigator: { clipboard: { writeText: async value => { clipboard.push(value); } } },
+    fetch: async (_url, options) => { requests.push(options); return reply; },
+    AbortSignal,
+  });
+  return { buttons, clipboard, requests, status };
 }
 
 test('Apify OAuth presets use exact Actor selectors and contain no bearer fields', () => {
