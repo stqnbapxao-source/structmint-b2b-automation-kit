@@ -16,7 +16,12 @@ const statusNode = workflow.nodes.find(node => node.id === 'check-run-status');
 const summaryReadNode = workflow.nodes.find(node => node.id === 'read-pdf-watch-summary');
 const summaryCheckNode = workflow.nodes.find(node => node.id === 'check-pdf-watch-summary');
 const unpackNode = workflow.nodes.find(node => node.id === 'unpack-pdf-watch-documents');
-const receipt = { runId: 'PdfWatchSample', runUrl: 'https://console.apify.com/view/runs/PdfWatchSample', pollUntil: Date.now() + 60_000 };
+const receipt = {
+  runId: 'PdfWatchSample',
+  runUrl: 'https://console.apify.com/view/runs/PdfWatchSample',
+  recoveryHint: 'Open https://console.apify.com/view/runs/PdfWatchSample and enter PdfWatchSample in Manual Recovery Config → existingRunId to retry the read.',
+  pollUntil: Date.now() + 60_000,
+};
 
 /**
  * Evaluate the n8n launch preparation and HTTP expressions for one trigger path.
@@ -151,7 +156,7 @@ test('only the expected Actor and a successful terminal status reach Dataset rea
   /** Runs the status node with an Apify response. @param {object} run Apify run. @returns {object} Check output. @throws {Error} For a mismatched or failed run. */
   function checkRun(run) {
     return runInNewContext(`(function () {${statusNode.parameters.jsCode}})()`, {
-      $input: { first: () => ({ json: { data: run } }) },
+      $input: { first: () => ({ json: { statusCode: 200, body: { data: run } } }) },
       $: () => ({ first: () => ({ json: receipt }) }),
     })[0].json;
   }
@@ -163,11 +168,38 @@ test('only the expected Actor and a successful terminal status reach Dataset rea
   assert.throws(() => checkRun({ ...run, id: 'anotherRun', status: 'SUCCEEDED' }), /expected run/);
 });
 
+test('read failures at each stage identify the original run and the read-only recovery field', () => {
+  const readers = [
+    ['Read Apify Run Status', statusNode, 'status'],
+    ['Read PDF Watch Summary', summaryCheckNode, 'OUTPUT summary'],
+    ['Read PDF Watch Dataset', unpackNode, 'Dataset'],
+  ];
+  for (const [name, code, stage] of readers) {
+    const node = workflow.nodes.find(entry => entry.name === name);
+    assert.equal(node.onError, 'continueRegularOutput');
+    assert.equal(node.parameters.options.response.response.fullResponse, true);
+    assert.equal(node.parameters.options.response.response.neverError, true);
+    for (const response of [{ statusCode: 503, body: { error: 'upstream' } }, { error: 'socket closed' }]) {
+      assert.throws(() => runInNewContext(`(function () {${code.parameters.jsCode}})()`, {
+        $input: { first: () => ({ json: response }) },
+        $: () => ({ first: () => ({ json: receipt }) }),
+      }), error => {
+        assert.ok(error.message.includes(stage));
+        assert.ok(error.message.includes(receipt.runUrl));
+        assert.match(error.message, /existingRunId/);
+        if (response.statusCode) assert.match(error.message, /HTTP 503/);
+        else assert.doesNotMatch(error.message, /undefined|socket closed|HTTP/);
+        return true;
+      });
+    }
+  }
+});
+
 test('an empty Dataset reaches the formatter only when PDF processing failed', () => {
   /** Runs the import’s Dataset reader. @param {unknown} body Dataset response body. @param {number} documentsFailed Failed PDFs in OUTPUT. @param {number} [documentsEmitted] Reported document count. @returns {object[]} Extracted rows or an item to report the failure. @throws {Error} If the body or count is inconsistent. */
   function unpack(body, documentsFailed = 0, documentsEmitted) {
     return runInNewContext(`(function () {${unpackNode.parameters.jsCode}})()`, {
-      $input: { first: () => ({ json: { body } }) },
+      $input: { first: () => ({ json: { statusCode: 200, body } }) },
       $: name => ({ first: () => ({ json: name === 'Check PDF Watch Summary' ? { documentsFailed, documentsEmitted } : receipt }) }),
     });
   }

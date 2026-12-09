@@ -11,7 +11,10 @@
       "name": "PDF Watch Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [215, -480]
+      "position": [
+        215,
+        -480
+      ]
     },
     {
       "parameters": {},
@@ -19,7 +22,10 @@
       "name": "Manual Test",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [220, 460]
+      "position": [
+        220,
+        460
+      ]
     },
     {
       "parameters": {
@@ -38,7 +44,10 @@
       "name": "Daily Schedule (08:15)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [220, 300]
+      "position": [
+        220,
+        300
+      ]
     },
     {
       "parameters": {
@@ -63,7 +72,10 @@
       "name": "Manual Recovery Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [440, 460]
+      "position": [
+        440,
+        460
+      ]
     },
     {
       "parameters": {
@@ -92,7 +104,10 @@
       "name": "Existing Apify Run?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [680, 460]
+      "position": [
+        680,
+        460
+      ]
     },
     {
       "parameters": {
@@ -159,7 +174,10 @@
       "name": "Watch Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [680, 300]
+      "position": [
+        680,
+        300
+      ]
     },
     {
       "parameters": {
@@ -169,7 +187,10 @@
       "name": "Prepare PDF Watch Input",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [790, 125]
+      "position": [
+        790,
+        125
+      ]
     },
     {
       "parameters": {
@@ -188,24 +209,38 @@
       "name": "Start PDF Watch Run",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [900, 300],
+      "position": [
+        900,
+        300
+      ],
       "retryOnFail": false
     },
     {
       "parameters": {
-        "jsCode": "const source = $input.first().json;\nconst runId = source.data?.id ?? source.existingRunId?.trim();\nif (typeof runId !== 'string' || !/^[A-Za-z0-9]+$/.test(runId)) {\n  throw new Error('Enter a valid Apify run ID, or check Apify run history before retrying a launch without a receipt.');\n}\nreturn [{ json: {\n  runId,\n  runUrl: 'https://console.apify.com/view/runs/' + runId,\n  pollUntil: Date.now() + 10 * 60 * 1000\n} }];"
+        "jsCode": "const source = $input.first().json;\nconst runId = source.data?.id ?? source.existingRunId?.trim();\nif (typeof runId !== 'string' || !/^[A-Za-z0-9]+$/.test(runId)) {\n  throw new Error('Enter a valid Apify run ID, or check Apify run history before retrying a launch without a receipt.');\n}\nconst runUrl = 'https://console.apify.com/view/runs/' + runId;\nreturn [{ json: {\n  runId,\n  runUrl,\n  recoveryHint: 'Open ' + runUrl +\n    ' and enter ' + runId + ' in Manual Recovery Config → existingRunId to retry the read.',\n  pollUntil: Date.now() + 10 * 60 * 1000\n} }];"
       },
       "id": "keep-run-receipt",
       "name": "Keep Apify Run ID",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1120, 300]
+      "position": [
+        1120,
+        300
+      ]
     },
     {
       "parameters": {
         "url": "={{ 'https://api.apify.com/v2/actor-runs/' + $json.runId }}",
         "options": {
-          "timeout": 30000
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text",
+              "outputPropertyName": "body"
+            }
+          }
         },
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth"
@@ -214,17 +249,24 @@
       "name": "Read Apify Run Status",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1340, 300]
+      "position": [
+        1340,
+        300
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "const { runId, runUrl, pollUntil } = $('Keep Apify Run ID').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== runId) {\n  throw new Error('Apify did not return the expected run. Check ' + runUrl);\n}\nif (run.actId !== 'DCkQiVeERzDAvz1VC') {\n  throw new Error('Use a run from StructMint PDF Table Watch: ' + runUrl);\n}\n\nif (run.status === 'SUCCEEDED') {\n  return [{ json: { runId, runUrl, shouldPoll: false } }];\n}\n\nif (['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)) {\n  if (Date.now() < pollUntil) {\n    return [{ json: { runId, runUrl, shouldPoll: true } }];\n  }\n  throw new Error('Stopped waiting for Apify (' + run.status + '). Check results at ' + runUrl + ' before starting another run.');\n}\n\nthrow new Error('Apify returned ' + (run.status || 'an unknown status') + '. Review ' + runUrl + ' before starting another run.');"
+        "jsCode": "const { runId, runUrl, recoveryHint, pollUntil } = $('Keep Apify Run ID').first().json;\nconst response = $input.first().json;\nif (response.statusCode !== 200) {\n  const http = Number.isInteger(response.statusCode) ? ' (HTTP ' + response.statusCode + ')' : '';\n  throw new Error('Could not read the PDF Watch run status' + http + '. ' + recoveryHint);\n}\nlet run;\ntry {\n  const body = typeof response.body === 'string' ? JSON.parse(response.body) : response.body;\n  run = body?.data;\n} catch {\n  throw new Error('PDF Watch run status was not valid JSON. ' + recoveryHint);\n}\nif (run?.id !== runId) {\n  throw new Error('Apify did not return the expected run. Check ' + runUrl);\n}\nif (run.actId !== 'DCkQiVeERzDAvz1VC') {\n  throw new Error('Use a run from StructMint PDF Table Watch: ' + runUrl);\n}\n\nif (run.status === 'SUCCEEDED') {\n  return [{ json: { runId, runUrl, shouldPoll: false } }];\n}\n\nif (['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)) {\n  if (Date.now() < pollUntil) {\n    return [{ json: { runId, runUrl, shouldPoll: true } }];\n  }\n  throw new Error('Stopped waiting for Apify (' + run.status + '). Check results at ' + runUrl + ' before starting another run.');\n}\n\nthrow new Error('Apify returned ' + (run.status || 'an unknown status') + '. Review ' + runUrl + ' before starting another run.');"
       },
       "id": "check-run-status",
       "name": "Check Apify Run Status",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1560, 300]
+      "position": [
+        1560,
+        300
+      ]
     },
     {
       "parameters": {
@@ -253,7 +295,10 @@
       "name": "Still Running?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [1780, 300]
+      "position": [
+        1780,
+        300
+      ]
     },
     {
       "parameters": {
@@ -265,7 +310,10 @@
       "name": "Wait Before Checking Again",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [1780, 460],
+      "position": [
+        1780,
+        460
+      ],
       "webhookId": "b775ea14-bec7-46af-98bf-4dbe15cb7027"
     },
     {
@@ -289,17 +337,24 @@
       "name": "Read PDF Watch Summary",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2010, 300]
+      "position": [
+        2010,
+        300
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "const { runId, runUrl } = $('Keep Apify Run ID').first().json;\nconst response = $input.first().json;\nif (response.statusCode !== 200) {\n  throw new Error('Could not read the PDF Watch OUTPUT summary (HTTP ' + response.statusCode + '). Check ' + runUrl);\n}\n\nlet summary;\ntry {\n  summary = typeof response.body === 'string' ? JSON.parse(response.body) : response.body;\n} catch {\n  throw new Error('PDF Watch OUTPUT was not valid JSON. Check ' + runUrl);\n}\nif (typeof summary?.status !== 'string' || !Number.isInteger(summary.documentsFailed) || summary.documentsFailed < 0) {\n  throw new Error('PDF Watch OUTPUT did not contain a valid processing summary. Check ' + runUrl);\n}\n\nconst { status: processingStatus, documentsFailed, documentsEmitted } = summary;\nif (documentsEmitted !== undefined && (!Number.isSafeInteger(documentsEmitted) || documentsEmitted < 0)) {\n  throw new Error('PDF Watch OUTPUT contained an invalid emitted document count. Check ' + runUrl);\n}\nif (processingStatus === 'COMPLETED_WITH_ERRORS' || processingStatus === 'NO_INPUT_URLS') {\n  throw new Error(`PDF Watch could not complete processing (${processingStatus}; ${documentsFailed} failed PDFs). Open OUTPUT at ${runUrl}`);\n}\nif (processingStatus !== 'SUCCEEDED' && processingStatus !== 'PARTIAL_SUCCESS') {\n  throw new Error('PDF Watch returned an unknown processing status. Check ' + runUrl);\n}\nreturn [{ json: { runId, runUrl, processingStatus, documentsFailed, documentsEmitted } }];"
+        "jsCode": "const { runId, runUrl, recoveryHint } = $('Keep Apify Run ID').first().json;\nconst response = $input.first().json;\nif (response.statusCode !== 200) {\n  const http = Number.isInteger(response.statusCode) ? ' (HTTP ' + response.statusCode + ')' : '';\n  throw new Error('Could not read the PDF Watch OUTPUT summary' + http + '. ' + recoveryHint);\n}\n\nlet summary;\ntry {\n  summary = typeof response.body === 'string' ? JSON.parse(response.body) : response.body;\n} catch {\n  throw new Error('PDF Watch OUTPUT was not valid JSON. Check ' + runUrl);\n}\nif (typeof summary?.status !== 'string' || !Number.isInteger(summary.documentsFailed) || summary.documentsFailed < 0) {\n  throw new Error('PDF Watch OUTPUT did not contain a valid processing summary. Check ' + runUrl);\n}\n\nconst { status: processingStatus, documentsFailed, documentsEmitted } = summary;\nif (documentsEmitted !== undefined && (!Number.isSafeInteger(documentsEmitted) || documentsEmitted < 0)) {\n  throw new Error('PDF Watch OUTPUT contained an invalid emitted document count. Check ' + runUrl);\n}\nif (processingStatus === 'COMPLETED_WITH_ERRORS' || processingStatus === 'NO_INPUT_URLS') {\n  throw new Error(`PDF Watch could not complete processing (${processingStatus}; ${documentsFailed} failed PDFs). Open OUTPUT at ${runUrl}`);\n}\nif (processingStatus !== 'SUCCEEDED' && processingStatus !== 'PARTIAL_SUCCESS') {\n  throw new Error('PDF Watch returned an unknown processing status. Check ' + runUrl);\n}\nreturn [{ json: { runId, runUrl, processingStatus, documentsFailed, documentsEmitted } }];"
       },
       "id": "check-pdf-watch-summary",
       "name": "Check PDF Watch Summary",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2230, 300]
+      "position": [
+        2230,
+        300
+      ]
     },
     {
       "parameters": {
@@ -309,7 +364,9 @@
           "response": {
             "response": {
               "fullResponse": true,
-              "responseFormat": "json"
+              "neverError": true,
+              "responseFormat": "text",
+              "outputPropertyName": "body"
             }
           }
         },
@@ -320,17 +377,24 @@
       "name": "Read PDF Watch Dataset",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2450, 300]
+      "position": [
+        2450,
+        300
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "const { runUrl } = $('Keep Apify Run ID').first().json;\nconst { documentsFailed, documentsEmitted } = $('Check PDF Watch Summary').first().json;\nconst documents = $input.first().json.body;\nif (!Array.isArray(documents)) {\n  throw new Error('Apify did not return PDF Dataset rows. Check ' + runUrl);\n}\nconst items = documents\n  .filter(doc => typeof doc?.documentId === 'string' && doc.documentId.length > 0)\n  .map(json => ({ json, pairedItem: { item: 0 } }));\n\nif (documentsEmitted !== undefined && items.length !== documentsEmitted) {\n  throw new Error(`PDF Watch Dataset has ${items.length} of ${documentsEmitted} expected PDF records. Review OUTPUT and the Dataset at ${runUrl} before interpreting the change report.`);\n}\n\n// Keep the formatter reachable when onlyChanged suppresses every successful PDF.\nif (items.length === 0 && documentsFailed > 0) {\n  return [{ json: {}, pairedItem: { item: 0 } }];\n}\nreturn items;"
+        "jsCode": "const { runUrl, recoveryHint } = $('Keep Apify Run ID').first().json;\nconst { documentsFailed, documentsEmitted } = $('Check PDF Watch Summary').first().json;\nconst response = $input.first().json;\nif (response.statusCode !== 200) {\n  const http = Number.isInteger(response.statusCode) ? ' (HTTP ' + response.statusCode + ')' : '';\n  throw new Error('Could not read the PDF Watch Dataset' + http + '. ' + recoveryHint);\n}\nlet documents;\ntry {\n  documents = typeof response.body === 'string' ? JSON.parse(response.body) : response.body;\n} catch {\n  throw new Error('PDF Watch Dataset was not valid JSON. ' + recoveryHint);\n}\nif (!Array.isArray(documents)) {\n  throw new Error('Apify did not return PDF Dataset rows. Check ' + runUrl);\n}\nconst items = documents\n  .filter(doc => typeof doc?.documentId === 'string' && doc.documentId.length > 0)\n  .map(json => ({ json, pairedItem: { item: 0 } }));\n\nif (documentsEmitted !== undefined && items.length !== documentsEmitted) {\n  throw new Error(`PDF Watch Dataset has ${items.length} of ${documentsEmitted} expected PDF records. Review OUTPUT and the Dataset at ${runUrl} before interpreting the change report.`);\n}\n\n// Keep the formatter reachable when onlyChanged suppresses every successful PDF.\nif (items.length === 0 && documentsFailed > 0) {\n  return [{ json: {}, pairedItem: { item: 0 } }];\n}\nreturn items;"
       },
       "id": "unpack-pdf-watch-documents",
       "name": "Unpack PDF Documents",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2670, 300]
+      "position": [
+        2670,
+        300
+      ]
     },
     {
       "parameters": {
@@ -340,7 +404,10 @@
       "name": "Format Table Change Digest",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2890, 300]
+      "position": [
+        2890,
+        300
+      ]
     }
   ],
   "connections": {
