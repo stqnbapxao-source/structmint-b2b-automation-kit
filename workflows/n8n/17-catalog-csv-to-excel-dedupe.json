@@ -137,11 +137,24 @@
     },
     {
       "parameters": {
+        "jsCode": "/**\n * Validate the selected input and build the Actor start request.\n * @param {object} config Values from Workbook Config.\n * @returns {object} The payload for the Catalog Actor.\n * @throws {Error} When settings conflict or the pasted CSV is malformed.\n */\nfunction prepareInput(config) {\n  function readCsvRows(source, delimiter = ',') {\n    const text = source.replace(/^\\uFEFF/, '');\n    const rows = [];\n    let row = [];\n    let field = '';\n    let quoted = false;\n    let closedQuote = false;\n  \n    for (let index = 0; index < text.length; index++) {\n      const character = text[index];\n      if (quoted) {\n        if (character !== '\"') {\n          field += character;\n        } else if (text[index + 1] === '\"') {\n          field += '\"';\n          index++;\n        } else {\n          quoted = false;\n          closedQuote = true;\n        }\n        continue;\n      }\n      if (character === delimiter || character === '\\r' || character === '\\n') {\n        row.push(field);\n        field = '';\n        closedQuote = false;\n        if (character !== delimiter) {\n          rows.push(row);\n          row = [];\n          if (character === '\\r' && text[index + 1] === '\\n') index++;\n        }\n        continue;\n      }\n      if (closedQuote && (character === ' ' || character === '\\t')) continue;\n      if (closedQuote || (character === '\"' && field.length > 0)) {\n        throw new Error('The CSV contains an unexpected quote. Check the quoted fields or use the original CSV export.');\n      }\n      if (character === '\"') quoted = true;\n      else field += character;\n    }\n    if (quoted) throw new Error('The CSV ends inside a quoted field. Check that you copied or exported the whole file.');\n    if (field || row.length) rows.push([...row, field]);\n    return rows;\n  }\n  /**\n   * Reject pasted CSV records that would lose fields in the current Actor.\n   * @param {string} csv The original comma-separated data sent to Apify.\n   * @throws {Error} If a quote is malformed or a record exceeds the header width.\n   */\n  function validateCsv(csv) {\n    const rows = readCsvRows(csv);\n    const headerIndex = rows.findIndex(row => row.some(value => value.trim()));\n    if (headerIndex < 0) return;\n    const width = rows[headerIndex].length;\n    const firstOverwide = rows.findIndex((row, index) =>\n      index > headerIndex && row.slice(width).some(value => value.trim()));\n    if (firstOverwide >= 0) {\n      throw new Error('CSV record ' + (firstOverwide + 1) + ' has data beyond its header. Quote fields containing commas and recheck the CSV.');\n    }\n  }\n  const workbookInputJson = config.workbookInputJson ?? '';\n  const url = config.publicCsvUrl.trim();\n  const csvText = config.csvText ?? '';\n  const priorities = ['most-complete', 'first-seen', 'last-seen'];\n  if (typeof workbookInputJson !== 'string') throw new Error('Paste the workbook JSON as text.');\n  if (workbookInputJson.trim()) {\n    if (url || csvText.trim()) throw new Error('Clear csvText and publicCsvUrl when using workbookInputJson.');\n    const message = 'Paste the full workbook JSON from Copy workbook JSON in the Catalog CSV checker.';\n    let body;\n    try {\n      body = JSON.parse(workbookInputJson);\n    } catch (error) {\n      throw new Error(message);\n    }\n    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error(message);\n    const { records, csvText: preparedCsv, mode, dedupeKeys, caseSensitive, normalizeUrls, survivorship, exportFormat, ...extra } = body;\n    if (Object.keys(extra).length || !Array.isArray(records) || records.length || mode !== 'generic' || exportFormat !== 'xlsx' ||\n        typeof preparedCsv !== 'string' || !preparedCsv.trim() || typeof caseSensitive !== 'boolean' ||\n        typeof normalizeUrls !== 'boolean' || !priorities.includes(survivorship)) throw new Error(message);\n    if (!Array.isArray(dedupeKeys) || !dedupeKeys.length || dedupeKeys.length > 20 ||\n        dedupeKeys.some(key => typeof key !== 'string' || !key.trim()) || new Set(dedupeKeys).size !== dedupeKeys.length) throw new Error(message);\n    validateCsv(preparedCsv);\n    return body;\n  }\n  const column = config.dedupeColumn.trim();\n  if (!column) throw new Error('Enter the name of the deduplication column.');\n  if (url && csvText.trim()) throw new Error('Choose one CSV source: publicCsvUrl or csvText.');\n  if (url && !/^https?:\\/\\//i.test(url)) throw new Error('Enter a public HTTP or HTTPS CSV URL.');\n  const extraColumns = (config.additionalDedupeColumns ?? '').split(/\\r?\\n/).map(header => header.trim()).filter(Boolean);\n  const dedupeKeys = [...new Set([column, ...extraColumns])];\n  if (dedupeKeys.length > 20) throw new Error('Choose up to 20 deduplication columns.');\n  const survivorship = config.survivorship ?? 'most-complete';\n  if (!priorities.includes(survivorship)) {\n    throw new Error('Set survivorship to most-complete, first-seen, or last-seen.');\n  }\n  const output = { mode: 'generic', dedupeKeys, survivorship, exportFormat: 'xlsx' };\n  for (const name of ['caseSensitive', 'normalizeUrls']) {\n    const choice = config[name];\n    if (choice === undefined) continue;\n    if (typeof choice !== 'boolean') throw new Error('Set ' + name + ' to true or false.');\n    output[name] = choice;\n  }\n  if (url) return { ...output, sourceUrls: [url] };\n  if (csvText.trim()) {\n    validateCsv(csvText);\n    return { ...output, csvText };\n  }\n  if (dedupeKeys.length !== 1 || column !== 'sku') throw new Error('Provide a catalog CSV for keys other than the built-in sample’s sku column.');\n  return { ...output, records: [\n    { sku: '00105', name: 'Cotton Tee', category: 'Apparel' },\n    { sku: '00105', name: '  cotton tee ', weight_g: 220 },\n  ] };\n}\nconst config = $input.first().json;\nreturn [{ json: { maxTotalChargeUsd: config.maxTotalChargeUsd, payload: prepareInput(config) } }];"
+      },
+      "name": "Prepare Catalog Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        435,
+        440
+      ],
+      "id": "validate-catalog-input"
+    },
+    {
+      "parameters": {
         "method": "POST",
         "url": "={{ (() => { const cap = $json.maxTotalChargeUsd; if (!Number.isFinite(cap) || cap <= 0) throw new Error('Workbook Config requires a positive USD cap.'); return 'https://api.apify.com/v2/actors/structmint~dataset-lead-dedupe-normalizer/runs?waitForFinish=0&maxTotalChargeUsd=' + cap; })() }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ (() => {\n  const workbookInputJson = $json.workbookInputJson ?? '';\n  const url = $json.publicCsvUrl.trim();\n  const csvText = $json.csvText ?? '';\n  const priorities = ['most-complete', 'first-seen', 'last-seen'];\n  if (typeof workbookInputJson !== 'string') throw new Error('Paste the workbook JSON as text.');\n  if (workbookInputJson.trim()) {\n    if (url || csvText.trim()) throw new Error('Clear csvText and publicCsvUrl when using workbookInputJson.');\n    const message = 'Paste the full workbook JSON from Copy workbook JSON in the Catalog CSV checker.';\n    let body;\n    try {\n      body = JSON.parse(workbookInputJson);\n    } catch (error) {\n      throw new Error(message);\n    }\n    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error(message);\n    const { records, csvText: preparedCsv, mode, dedupeKeys, caseSensitive, normalizeUrls, survivorship, exportFormat, ...extra } = body;\n    if (Object.keys(extra).length || !Array.isArray(records) || records.length || mode !== 'generic' || exportFormat !== 'xlsx' ||\n        typeof preparedCsv !== 'string' || !preparedCsv.trim() || typeof caseSensitive !== 'boolean' ||\n        typeof normalizeUrls !== 'boolean' || !priorities.includes(survivorship)) throw new Error(message);\n    if (!Array.isArray(dedupeKeys) || !dedupeKeys.length || dedupeKeys.length > 20 ||\n        dedupeKeys.some(key => typeof key !== 'string' || !key.trim()) || new Set(dedupeKeys).size !== dedupeKeys.length) throw new Error(message);\n    return JSON.stringify(body);\n  }\n  const column = $json.dedupeColumn.trim();\n  if (!column) throw new Error('Enter the name of the deduplication column.');\n  if (url && csvText.trim()) throw new Error('Choose one CSV source: publicCsvUrl or csvText.');\n  if (url && !/^https?:\\/\\//i.test(url)) throw new Error('Enter a public HTTP or HTTPS CSV URL.');\n  const extraColumns = ($json.additionalDedupeColumns ?? '').split(/\\r?\\n/).map(header => header.trim()).filter(Boolean);\n  const dedupeKeys = [...new Set([column, ...extraColumns])];\n  if (dedupeKeys.length > 20) throw new Error('Choose up to 20 deduplication columns.');\n  const survivorship = $json.survivorship ?? 'most-complete';\n  if (!priorities.includes(survivorship)) {\n    throw new Error('Set survivorship to most-complete, first-seen, or last-seen.');\n  }\n  const output = { mode: 'generic', dedupeKeys, survivorship, exportFormat: 'xlsx' };\n  for (const name of ['caseSensitive', 'normalizeUrls']) {\n    const choice = $json[name];\n    if (choice === undefined) continue;\n    if (typeof choice !== 'boolean') throw new Error('Set ' + name + ' to true or false.');\n    output[name] = choice;\n  }\n  if (url) return JSON.stringify({ ...output, sourceUrls: [url] });\n  if (csvText.trim()) return JSON.stringify({ ...output, csvText });\n  if (dedupeKeys.length !== 1 || column !== 'sku') throw new Error('Provide a catalog CSV for keys other than the built-in sample’s sku column.');\n  return JSON.stringify({ ...output, records: [\n    { sku: '00105', name: 'Cotton Tee', category: 'Apparel' },\n    { sku: '00105', name: '  cotton tee ', weight_g: 220 },\n  ] });\n})() }}",
+        "jsonBody": "={{ $json.payload }}",
         "options": {
           "timeout": 30000
         },
@@ -153,8 +166,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        530,
-        440
+        660,
+        520
       ],
       "retryOnFail": false
     },
@@ -400,7 +413,7 @@
         ],
         [
           {
-            "node": "Start Dedupe Run",
+            "node": "Prepare Catalog Input",
             "type": "main",
             "index": 0
           }
@@ -518,6 +531,17 @@
         [
           {
             "node": "Complete Dataset?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Catalog Input": {
+      "main": [
+        [
+          {
+            "node": "Start Dedupe Run",
             "type": "main",
             "index": 0
           }

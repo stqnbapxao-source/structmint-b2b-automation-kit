@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { catalogWorkbookJson, inspectCatalogCsv } from '../docs/catalog-csv-input.mjs';
+import { readCsvRows } from '../docs/csv-rows.mjs';
 
 const workflow = JSON.parse(readFileSync(new URL('../workflows/n8n/17-catalog-csv-to-excel-dedupe.json', import.meta.url)));
 const nodes = new Map(workflow.nodes.map(node => [node.name, node]));
@@ -18,6 +19,20 @@ function evaluate(expression, config) {
   return runInNewContext(expression.slice(3, -2), { $json: config });
 }
 
+/**
+ * Evaluate the Code node that creates a new run's payload.
+ * @param {object} config The input item produced by Workbook Config.
+ * @returns {object} The payload, normalized to the current JS realm.
+ * @throws {Error} If the Code node rejects the configuration.
+ */
+function prepareBody(config) {
+  const code = nodes.get('Prepare Catalog Input').parameters.jsCode;
+  const [result] = runInNewContext(`(() => {${code}})()`, {
+    $input: { first: () => ({ json: config }) },
+  });
+  return JSON.parse(JSON.stringify(result.json.payload));
+}
+
 test('the workbook sample starts once, with Header Auth and a separate read-only path', () => {
   assert.equal(workflow.active, false);
   assert.equal(workflow.nodes.filter(node => node.type === 'n8n-nodes-base.scheduleTrigger').length, 0);
@@ -28,6 +43,9 @@ test('the workbook sample starts once, with Header Auth and a separate read-only
   const serializedUrl = evaluate(launch.parameters.url, { maxTotalChargeUsd: 0.01 });
   assert.equal(new URL(serializedUrl).searchParams.get('maxTotalChargeUsd'), '0.01');
   assert.equal(launch.retryOnFail, false);
+  assert.equal(launch.parameters.jsonBody, '={{ $json.payload }}');
+  assert.equal(workflow.connections['Existing Apify Run?'].main[1][0].node, 'Prepare Catalog Input');
+  assert.equal(workflow.connections['Prepare Catalog Input'].main[0][0].node, launch.name);
   assert.equal(workflow.connections['Existing Apify Run?'].main[0][0].node, 'Keep Apify Run ID');
   assert.equal(workflow.connections['Still Running?'].main[1][0].node, 'Read Workbook Summary');
   assert.equal(workflow.connections['Read Workbook Summary'].main[0][0].node, 'Read Dataset Item Count');
@@ -153,78 +171,89 @@ test('only a linked successful run with matching nonzero counts supplies a downs
 });
 
 test('catalog input preserves the leading zeros, and CSV URLs use the configured key', () => {
-  const expression = nodes.get('Start Dedupe Run').parameters.jsonBody;
-  const sample = JSON.parse(evaluate(expression, { publicCsvUrl: '', dedupeColumn: 'sku' }));
+  const sample = prepareBody({ publicCsvUrl: '', dedupeColumn: 'sku' });
   assert.deepEqual(sample.records.map(record => record.sku), ['00105', '00105']);
   assert.deepEqual(sample.dedupeKeys, ['sku']);
   assert.equal(sample.exportFormat, 'xlsx');
-  const csv = JSON.parse(evaluate(expression, { publicCsvUrl: 'https://example.test/catalog.csv', dedupeColumn: 'Item Code' }));
+  const csv = prepareBody({ publicCsvUrl: 'https://example.test/catalog.csv', dedupeColumn: 'Item Code' });
   assert.deepEqual(csv.sourceUrls, ['https://example.test/catalog.csv']);
   assert.deepEqual(csv.dedupeKeys, ['Item Code']);
   assert.equal(csv.records, undefined);
-  assert.throws(() => evaluate(expression, { publicCsvUrl: 'file:///etc/passwd', dedupeColumn: 'sku' }), /public HTTP or HTTPS/);
+  assert.throws(() => prepareBody({ publicCsvUrl: 'file:///etc/passwd', dedupeColumn: 'sku' }), /public HTTP or HTTPS/);
 });
 
 test('inline CSV passes unchanged and rejects a second source before launch', () => {
-  const expression = nodes.get('Start Dedupe Run').parameters.jsonBody;
   const csvText = '\uFEFFItem Code,Title\r\n00105,"Tee, Blue"\r\n00105,"  Tee, Blue  "\r\n';
   const fields = { csvText, publicCsvUrl: '', dedupeColumn: ' Item Code ' };
-  const inline = JSON.parse(evaluate(expression, fields));
+  const inline = prepareBody(fields);
   assert.deepEqual(inline, { mode: 'generic', dedupeKeys: ['Item Code'], survivorship: 'most-complete', exportFormat: 'xlsx', csvText });
-  assert.throws(() => evaluate(expression, { ...fields, publicCsvUrl: 'https://example.test/catalog.csv' }), /Choose one CSV source/);
-  const sample = JSON.parse(evaluate(expression, { ...fields, csvText: ' \r\n', dedupeColumn: 'sku' }));
+  assert.throws(() => prepareBody({ ...fields, publicCsvUrl: 'https://example.test/catalog.csv' }), /Choose one CSV source/);
+  const sample = prepareBody({ ...fields, csvText: ' \r\n', dedupeColumn: 'sku' });
   assert.equal(sample.records.length, 2);
 });
 
+test('both pasted CSV paths reject malformed later records before the launch body is available', () => {
+  const config = Object.fromEntries(nodes.get('Workbook Config').parameters.assignments.assignments.map(field => [field.name, field.value]));
+  const validCsv = 'sku,name,weight_g\r\n00105,"Cotton, Blue\ndouble hem",120\r\n00106,Plain Tee,\r\n';
+  const prepared = JSON.parse(catalogWorkbookJson(inspectCatalogCsv(validCsv), 'sku'));
+  for (const configure of [
+    csvText => ({ ...config, csvText }),
+    csvText => ({ ...config, workbookInputJson: JSON.stringify({ ...prepared, csvText }) }),
+  ]) {
+    assert.throws(() => prepareBody(configure(validCsv + '00107,Tee, Blue,220')), /CSV record 4.*header/);
+    assert.throws(() => prepareBody(configure(validCsv + '00107,"Tee,220')), /ends inside a quoted field/);
+    assert.equal(prepareBody(configure(validCsv)).csvText, validCsv);
+  }
+  assert.ok(nodes.get('Prepare Catalog Input').parameters.jsCode.includes(readCsvRows.toString().split('\n').join('\n  ')),
+    'The self-contained workflow must embed the exact parser used by the Catalog preview.');
+});
+
 test('accepts multiple exact headers for pasted or URL catalogs and keeps the original sample', () => {
-  const expression = nodes.get('Start Dedupe Run').parameters.jsonBody;
   const config = Object.fromEntries(nodes.get('Workbook Config').parameters.assignments.assignments.map(field => [field.name, field.value]));
   const csvText = 'sku,Image Src,"Style, Code"\n00105,https://example.test/front.jpg,A';
   const additionalDedupeColumns = ' Image Src \r\n\r\nStyle, Code\r\nsku';
-  const inline = JSON.parse(evaluate(expression, { ...config, csvText, additionalDedupeColumns }));
+  const inline = prepareBody({ ...config, csvText, additionalDedupeColumns });
   assert.deepEqual(inline, { mode: 'generic', dedupeKeys: ['sku', 'Image Src', 'Style, Code'], exportFormat: 'xlsx', survivorship: 'most-complete', caseSensitive: true, normalizeUrls: false, csvText });
 
   const publicCsvUrl = 'https://example.test/catalog.csv';
-  const fetched = JSON.parse(evaluate(expression, { ...config, publicCsvUrl, additionalDedupeColumns }));
+  const fetched = prepareBody({ ...config, publicCsvUrl, additionalDedupeColumns });
   assert.deepEqual(fetched.dedupeKeys, inline.dedupeKeys);
   assert.deepEqual(fetched.sourceUrls, [publicCsvUrl]);
   assert.equal(fetched.records, undefined);
-  assert.throws(() => evaluate(expression, { ...config, additionalDedupeColumns }), /Provide a catalog CSV/);
+  assert.throws(() => prepareBody({ ...config, additionalDedupeColumns }), /Provide a catalog CSV/);
   const extraHeaders = Array.from({ length: 20 }, (_, index) => `field ${index}`).join('\n');
-  assert.throws(() => evaluate(expression, { ...config, csvText, additionalDedupeColumns: extraHeaders }), /up to 20/);
-  assert.deepEqual(JSON.parse(evaluate(expression, config)).dedupeKeys, ['sku']);
+  assert.throws(() => prepareBody({ ...config, csvText, additionalDedupeColumns: extraHeaders }), /up to 20/);
+  assert.deepEqual(prepareBody(config).dedupeKeys, ['sku']);
 });
 
 test('matches the CSV preview by default and allows explicit case folding and URL normalization', () => {
-  const expression = nodes.get('Start Dedupe Run').parameters.jsonBody;
   const config = Object.fromEntries(nodes.get('Workbook Config').parameters.assignments.assignments.map(field => [field.name, field.value]));
   const csvText = 'sku,Name\nAb01,Shirt\nab01,Tee';
-  const exact = JSON.parse(evaluate(expression, { ...config, csvText }));
+  const exact = prepareBody({ ...config, csvText });
   assert.equal(exact.caseSensitive, true);
   assert.equal(exact.normalizeUrls, false);
-  const normalized = JSON.parse(evaluate(expression, { ...config, csvText, caseSensitive: false, normalizeUrls: true }));
+  const normalized = prepareBody({ ...config, csvText, caseSensitive: false, normalizeUrls: true });
   assert.equal(normalized.caseSensitive, false);
   assert.equal(normalized.normalizeUrls, true);
-  assert.throws(() => evaluate(expression, { ...config, csvText, caseSensitive: 'true' }), /Set caseSensitive to true or false/);
-  assert.throws(() => evaluate(expression, { ...config, csvText, normalizeUrls: 'false' }), /Set normalizeUrls to true or false/);
+  assert.throws(() => prepareBody({ ...config, csvText, caseSensitive: 'true' }), /Set caseSensitive to true or false/);
+  assert.throws(() => prepareBody({ ...config, csvText, normalizeUrls: 'false' }), /Set normalizeUrls to true or false/);
 });
 
 test('requests the same duplicate-row priority as the catalog preview', () => {
   const config = Object.fromEntries(nodes.get('Workbook Config').parameters.assignments.assignments.map(field => [field.name, field.value]));
-  const expression = nodes.get('Start Dedupe Run').parameters.jsonBody;
   const csvText = 'Supplier,sku,Price\nNorth,00105,19.99\nNorth,00105,24.99\nSouth,00105,20.99';
   const additionalDedupeColumns = 'Supplier';
 
   for (const survivorship of ['first-seen', 'last-seen', 'most-complete']) {
-    const inline = JSON.parse(evaluate(expression, { ...config, csvText, additionalDedupeColumns, survivorship }));
+    const inline = prepareBody({ ...config, csvText, additionalDedupeColumns, survivorship });
     assert.deepEqual(inline.dedupeKeys, ['sku', 'Supplier']);
     assert.equal(inline.survivorship, survivorship);
-    const linked = JSON.parse(evaluate(expression, { ...config, publicCsvUrl: 'https://example.test/supplier.csv', survivorship }));
+    const linked = prepareBody({ ...config, publicCsvUrl: 'https://example.test/supplier.csv', survivorship });
     assert.equal(linked.survivorship, survivorship);
   }
-  assert.equal(JSON.parse(evaluate(expression, { ...config, survivorship: undefined })).survivorship, 'most-complete');
-  assert.throws(() => evaluate(expression, { ...config, csvText, survivorship: 'newest' }), /Set survivorship/);
-  assert.throws(() => evaluate(expression, { ...config, dedupeColumn: 'Supplier' }), /Provide a catalog CSV/);
+  assert.equal(prepareBody({ ...config, survivorship: undefined }).survivorship, 'most-complete');
+  assert.throws(() => prepareBody({ ...config, csvText, survivorship: 'newest' }), /Set survivorship/);
+  assert.throws(() => prepareBody({ ...config, dedupeColumn: 'Supplier' }), /Provide a catalog CSV/);
 });
 
 test('passes workbook JSON prepared in the browser with both match columns and the selected priority', () => {
@@ -234,18 +263,17 @@ test('passes workbook JSON prepared in the browser with both match columns and t
   const workbookInputJson = catalogWorkbookJson(inspectCatalogCsv(csv), ['Supplier, Name', 'sku'], 'last-seen');
   const launch = nodes.get('Start Dedupe Run');
   const chosen = { ...config, workbookInputJson, maxTotalChargeUsd: 0.04 };
-  const input = JSON.parse(evaluate(launch.parameters.jsonBody, chosen));
+  const input = prepareBody(chosen);
   assert.deepEqual(input, JSON.parse(workbookInputJson));
   assert.equal(input.csvText, csv);
   assert.equal(new URL(evaluate(launch.parameters.url, chosen)).searchParams.get('maxTotalChargeUsd'), '0.04');
   for (const anotherSource of [{ csvText: csv }, { publicCsvUrl: 'https://example.test/catalog.csv' }]) {
-    assert.throws(() => evaluate(launch.parameters.jsonBody, { ...chosen, ...anotherSource }), /Clear csvText and publicCsvUrl/);
+    assert.throws(() => prepareBody({ ...chosen, ...anotherSource }), /Clear csvText and publicCsvUrl/);
   }
 });
 
 test('rejects malformed workbook JSON and input outside the browser export shape', () => {
   const config = Object.fromEntries(nodes.get('Workbook Config').parameters.assignments.assignments.map(field => [field.name, field.value]));
-  const expression = nodes.get('Start Dedupe Run').parameters.jsonBody;
   const valid = JSON.parse(catalogWorkbookJson(inspectCatalogCsv('sku,Price\n00105,19.99'), 'sku'));
   for (const workbookInputJson of [
     '{"csvText":',
@@ -259,7 +287,7 @@ test('rejects malformed workbook JSON and input outside the browser export shape
     JSON.stringify({ ...valid, caseSensitive: 'true' }),
     JSON.stringify({ ...valid, survivorship: 'newest' }),
   ]) {
-    assert.throws(() => evaluate(expression, { ...config, workbookInputJson }), /workbook JSON/i);
+    assert.throws(() => prepareBody({ ...config, workbookInputJson }), /workbook JSON/i);
   }
 });
 
