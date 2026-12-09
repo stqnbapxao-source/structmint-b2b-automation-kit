@@ -44,15 +44,38 @@ test("the podcast launcher makes one capped asynchronous request and exposes the
   assert.equal(input.maxEpisodesPerFeed, 1);
   assert.equal(input.onlyNew, true);
   assert.equal(input.watchMode, true);
-  assert.equal(input.watchNamespace, JSON.parse(shortClip.flow[0].mapper.data).watchStateKey);
+  assert.equal(input.watchNamespace, "make-podcast-watch");
 });
 
-test("the short-clip template only forwards transcribed rows", () => {
+test("the short-clip template runs one capped clip independently of podcast watch history", () => {
+  const [request] = shortClip.flow;
+  const endpoint = new URL(request.mapper.url);
+  const input = JSON.parse(request.mapper.data);
+
+  assert.equal(endpoint.searchParams.get("maxTotalChargeUsd"), "0.01");
+  assert.equal(endpoint.searchParams.get("memory"), "2048");
+  assert.deepEqual(input.mediaUrls, [
+    "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-clip.mp3",
+  ]);
+  assert.equal(input.maxDurationMinutes, 1);
+  assert.equal(input.includeRagChunks, false);
+  assert.equal(input.watchMode, false);
+  assert.equal(input.watchNamespace, undefined);
+  assert.equal(input.watchStateKey, undefined);
+  assert.equal(input.rssFeedUrls, undefined);
+  assert.deepEqual(request.onerror.map(module => module.module), ["util:SetVariables", "builtin:Ignore"]);
+  assert.equal(request.onerror[0].mapper.variables.find(variable => variable.name === "actorRunsUrl").value,
+    "https://console.apify.com/actors/Dc3moxoOnHkdwRRAI/runs");
+});
+
+test("the short-clip template only forwards transcribed rows and their timestamps", () => {
   const [request, iterator, result] = shortClip.flow;
   assert.match(request.mapper.url, /\/run-sync-get-dataset-items\?/);
   assert.equal(iterator.mapper.array, "{{1.data}}");
   assert.deepEqual(result.filter.conditions, [[{ a: "{{2.status}}", b: "transcribed", o: "text:equal" }]]);
   assert.equal(result.mapper.variables.find(variable => variable.name === "srt").value, "{{2.srt}}");
+  assert.equal(result.mapper.variables.find(variable => variable.name === "text").value, "{{2.text}}");
+  assert.equal(result.mapper.variables.find(variable => variable.name === "segments").value, "{{2.segments}}");
 });
 
 test("the Audio reader makes only GET requests and verifies the exact Audio run", () => {

@@ -32,6 +32,8 @@ For unattended results, replace the input step in the reader with [Apify → Wat
 
 ## Long podcast transcription
 
+For a one-file trial, import the [short-clip blueprint](./audio-podcast-transcriber-make-blueprint.json) as an unscheduled scenario. Add your Apify authorization using the [HTTP credential setup](#launch-and-keep-the-receipt). Run the bundled clip once. The scenario uses Whisper Base at 2 GB with a $0.01 charge cap and returns `text`, `segments` with timestamps, and SRT captions. The clip trial runs outside podcast Watch history. On a timeout, find the attempt in the [Audio run history](https://console.apify.com/actors/Dc3moxoOnHkdwRRAI/runs) and use the existing-run reader before starting again.
+
 Import the [asynchronous podcast launcher](./audio-podcast-transcriber-async-make-blueprint.json) for full episodes. The launcher returns an Apify run ID immediately. Import the [existing-run reader](./audio-podcast-transcriber-results-make-blueprint.json) as a separate, unscheduled scenario to retrieve that episode later. The [short-clip blueprint](./audio-podcast-transcriber-make-blueprint.json) waits for results in the same scenario and is suitable for clips that finish within both platforms' synchronous time limits. Apify's synchronous API times out after 300 seconds.
 
 ### Start the run

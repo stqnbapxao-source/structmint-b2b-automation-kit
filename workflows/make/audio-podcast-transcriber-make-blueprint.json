@@ -1,5 +1,5 @@
 {
-  "name": "StructMint Podcast RSS & Audio Whisper Transcriber (Short Clips)",
+  "name": "StructMint Audio Whisper Transcriber (Short Clip Trial)",
   "flow": [
     {
       "id": 1,
@@ -7,7 +7,7 @@
       "version": 3,
       "parameters": {},
       "mapper": {
-        "url": "https://api.apify.com/v2/actors/structmint~audio-podcast-transcriber/run-sync-get-dataset-items?maxTotalChargeUsd=0.50",
+        "url": "https://api.apify.com/v2/actors/structmint~audio-podcast-transcriber/run-sync-get-dataset-items?memory=2048&maxTotalChargeUsd=0.01",
         "method": "post",
         "headers": [
           {
@@ -22,11 +22,40 @@
         "bodyType": "raw",
         "parseResponse": true,
         "contentType": "application/json",
-        "data": "{\"rssFeedUrls\":[\"https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-feed.xml\"],\"maxEpisodesPerFeed\":3,\"modelSize\":\"base\",\"includeSrt\":true,\"includeVtt\":true,\"includeMarkdown\":true,\"includeRagChunks\":true,\"saveFilesToKvs\":true,\"watchMode\":true,\"onlyNew\":true,\"watchStateKey\":\"make-podcast-watch\"}"
+        "data": "{\"mediaUrls\":[\"https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-clip.mp3\"],\"maxDurationMinutes\":1,\"modelSize\":\"base\",\"includeSrt\":true,\"includeVtt\":true,\"includeMarkdown\":true,\"includeRagChunks\":false,\"saveFilesToKvs\":true,\"watchMode\":false}"
       },
       "metadata": {
         "designer": { "x": 0, "y": 0 }
-      }
+      },
+      "onerror": [
+        {
+          "id": 4,
+          "module": "util:SetVariables",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+            "variables": [
+              { "name": "launchState", "value": "UNKNOWN" },
+              { "name": "actorRunsUrl", "value": "https://console.apify.com/actors/Dc3moxoOnHkdwRRAI/runs" },
+              { "name": "recovery", "value": "Check the Actor run history for this launch before submitting another request." }
+            ],
+            "scope": "roundtrip"
+          },
+          "metadata": {
+            "designer": { "x": 300, "y": 240, "name": "Record ambiguous launch" }
+          }
+        },
+        {
+          "id": 5,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": { "x": 600, "y": 240, "name": "Skip resubmitting the launch" }
+          }
+        }
+      ]
     },
     {
       "id": 2,
@@ -75,6 +104,8 @@
           { "name": "detectedLanguage", "value": "{{2.detectedLanguage}}" },
           { "name": "durationSec", "value": "{{2.durationSec}}" },
           { "name": "wordCount", "value": "{{2.wordCount}}" },
+          { "name": "text", "value": "{{2.text}}" },
+          { "name": "segments", "value": "{{2.segments}}" },
           { "name": "markdown", "value": "{{2.markdown}}" },
           { "name": "srt", "value": "{{2.srt}}" }
         ],
