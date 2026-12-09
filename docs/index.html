@@ -1132,6 +1132,13 @@
           </div>
           <label for="shopify-csv-event-cap">Maximum Actor charge (USD)</label>
           <input id="shopify-csv-event-cap" name="eventCapUsd" type="number" value="0.25" min="0.01" max="1000" step="0.01" required>
+          <label for="shopify-csv-pricing-tier">Apify plan for the estimate</label>
+          <select id="shopify-csv-pricing-tier" name="pricingTier">
+            <option value="free">Free</option>
+            <option value="bronze">Starter</option>
+            <option value="silver">Scale</option>
+            <option value="gold">Business</option>
+          </select>
           <details>
             <summary>Estimate larger batches from a completed sample</summary>
             <p>Use a successful sample with similar images and the same archive format. Download the <code>OUTPUT</code> summary from <strong>Storage → Key-value store</strong>. The batch estimate and smaller-batch button use its billed storage bytes. The file stays in your browser.</p>
@@ -1208,7 +1215,7 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=24';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=25';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script" type="module">

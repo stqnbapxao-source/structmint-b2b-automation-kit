@@ -387,11 +387,13 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageCo
  * @param {boolean} webp Whether each selected file is expected to be converted to WebP.
  * @param {number} capUsd Chosen event cap in USD.
  * @param {object|null} sample Representative successful ZIP run summary when supplied.
+ * @param {keyof typeof bulkMediaPrices} tier Charge tier for the selected Apify plan.
+ * @param {string} planName Display name for the selected plan.
  * @returns {{minimumUsd: string, warning: string, smallerBatch: number, storedMiB: number|null, storageLabel: string}} Estimated charge, matching storage and suggested file count.
  * @throws {Error} If the sample is not from a matching ZIP run.
  */
-function estimateShopifyBudget(files, webp, capUsd, sample) {
-  const { start, download, optimize, store } = bulkMediaPrices.free;
+function estimateShopifyBudget(files, webp, capUsd, sample, tier, planName) {
+  const { start, download, optimize, store } = bulkMediaPrices[tier];
   const perFile = download + (webp ? optimize : 0);
   const capUnits = Math.round(capUsd * 1_000_000);
   if (sample !== null && (typeof sample?.zipArchiveKey !== 'string' || !sample.zipArchiveKey ||
@@ -424,8 +426,8 @@ function estimateShopifyBudget(files, webp, capUsd, sample) {
   }
   const workload = webp ? 'downloading and converting' : 'downloading';
   const warning = sample === null
-    ? `At Free rates and 1 GB, ${workload} all ${files.toLocaleString('en-US')} selected files would cost at least $${minimumUsd} with one storage block. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. The smaller batch assumes up to 10 MiB of billed storage. For more, estimate storage and reduce the batch further.`
-    : `At Free rates and 1 GB, ${workload} the selected files is estimated at $${minimumUsd} with ${storageLabel} projected from the sample. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. The smaller batch uses the same sample; larger files can increase storage costs.`;
+    ? `At ${planName} rates and 1 GB, ${workload} all ${files.toLocaleString('en-US')} selected files would cost at least $${minimumUsd} with one storage block. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. The smaller batch assumes up to 10 MiB of billed storage. For more, estimate storage and reduce the batch further.`
+    : `At ${planName} rates and 1 GB, ${workload} the selected files is estimated at $${minimumUsd} with ${storageLabel} projected from the sample. Your $${capUsd.toFixed(2)} cap can stop the ZIP early. The smaller batch uses the same sample; larger files can increase storage costs.`;
   return { minimumUsd, warning, smallerBatch: low, storedMiB, storageLabel };
 }
 
@@ -450,7 +452,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
   const sample = page.querySelector('#shopify-csv-sample');
   const prepareButton = form.querySelector('button[type="submit"]');
   const sampleFile = page.querySelector('#shopify-csv-sample-file');
-  const { batchSize, customBatchSize, eventCapUsd, retryMissingUrls, imageColumn } = form.elements;
+  const { batchSize, customBatchSize, eventCapUsd, pricingTier, retryMissingUrls, imageColumn } = form.elements;
   const customLimit = page.querySelector('#shopify-csv-custom-limit');
   const mappingForm = page.querySelector('#shopify-archive-map-form');
   const mappingStatus = page.querySelector('#shopify-map-status');
@@ -460,6 +462,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
   let optimized = 0;
   let smallerBatch = 0;
   let projectedStoredMiB = null;
+  let quotedTier = 'free';
 
   /** Read the Shopify export selected above. @returns {Promise<string>} CSV text. */
   async function readSource() {
@@ -504,6 +507,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
     optimized = 0;
     smallerBatch = 0;
     projectedStoredMiB = null;
+    quotedTier = 'free';
     output.value = '';
     mcpOutput.value = '';
     result.hidden = true;
@@ -585,7 +589,12 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
           : `The selected ZIP exports cover all ${prepared.completed.toLocaleString('en-US')} unique images in this catalog.`) + zipNote;
         return;
       }
-      const budget = estimateShopifyBudget(prepared.count, prepared.input.optimizeImages, prepared.input.maxTotalChargeUsd, costSample);
+      const tier = isSample ? 'free' : pricingTier.value;
+      const planName = isSample ? 'Free' : pricingTier.selectedOptions[0].textContent;
+      const budget = estimateShopifyBudget(
+        prepared.count, prepared.input.optimizeImages, prepared.input.maxTotalChargeUsd, costSample, tier, planName,
+      );
+      quotedTier = tier;
       count = prepared.count;
       optimized = prepared.input.optimizeImages ? count : 0;
       output.value = JSON.stringify(prepared.input, null, 2);
@@ -611,7 +620,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
         : `${budget.storageLabel} projected from the sample (${budget.storedMiB.toFixed(2)} MiB). Larger files can increase storage costs.`;
       budgetEstimate.hidden = Boolean(budget.warning);
       budgetEstimate.textContent = budget.warning ? '' :
-        `Estimated Actor charge: $${budget.minimumUsd} if all selected files complete at Free rates with 1 GB RAM and ${storageNote}`;
+        `Estimated Actor charge: $${budget.minimumUsd} if all selected files complete at ${planName} rates with 1 GB RAM and ${storageNote}`;
       budgetWarning.textContent = budget.warning;
       budgetWarning.hidden = !budget.warning;
       smallerBatchButton.hidden = !smallerBatch;
@@ -648,11 +657,13 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
   /** Apply the Shopify batch counts and any matching storage projection. @returns {void} */
   function applyCounts() {
     const calculator = page.querySelector('#bulk-media-cost-form');
-    const { downloaded, optimized: converted, storedMiB, uploadedMiB } = calculator.elements;
+    const { downloaded, optimized: converted, storedMiB, uploadedMiB, tier, memoryGb } = calculator.elements;
     downloaded.value = String(count);
     converted.value = String(optimized);
     storedMiB.value = projectedStoredMiB === null ? '' : String(projectedStoredMiB);
     uploadedMiB.value = '0';
+    tier.value = quotedTier;
+    memoryGb.value = '1';
     storedMiB.dispatchEvent(new Event('input', { bubbles: true }));
     status.textContent = projectedStoredMiB === null
       ? 'File counts added. Enter the estimated Apify storage size or apply a sample run with matching ZIP settings.'

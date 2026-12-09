@@ -27,6 +27,7 @@ function setupShopifyForm(clipboard) {
     batchSize: page.querySelector('batchSize'),
     customBatchSize: { value: '', disabled: true },
     eventCapUsd: { value: '0.40' },
+    pricingTier: { value: 'free', selectedOptions: [{ textContent: 'Free' }] },
     archiveMode: { value: 'original' },
     imageColumn: { value: '' },
     productCsv: { files: [] },
@@ -209,6 +210,53 @@ test('warns about the selected ZIP workload without raising the cap or slicing t
   assert.match(warning.textContent, /downloading all 100 selected files would cost at least \$0\.18255/);
   assert.equal(estimate.hidden, true);
   assert.equal(estimate.textContent, '');
+});
+
+test('uses the selected Apify plan to quote the whole batch and carry the quote to the calculator', async () => {
+  const { dispatch, elements, nodes } = setupShopifyForm();
+  elements.pastedCsv.value = 'Image Src\n' + Array.from({ length: 100 },
+    (_, index) => `https://example.test/photo-${index}.jpg`).join('\n');
+  elements.batchSize.value = '';
+  elements.archiveMode.value = 'webp';
+  elements.eventCapUsd.value = '0.30';
+  const output = nodes.get('#shopify-csv-json');
+  const warning = nodes.get('#shopify-csv-budget-warning');
+  const estimate = nodes.get('#shopify-csv-budget-estimate');
+  const smaller = nodes.get('#shopify-csv-smaller-batch');
+
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(warning.textContent, /At Free rates.*\$0\.33255/);
+  assert.equal(smaller.textContent, 'Prepare first 90 images');
+
+  elements.pricingTier.value = 'gold';
+  elements.pricingTier.selectedOptions = [{ textContent: 'Business' }];
+  dispatch('#shopify-csv-form', 'input');
+  assert.equal(output.value, '');
+  assert.equal(smaller.hidden, true);
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.match(estimate.textContent, /\$0\.26225.*at Business rates/);
+  assert.equal(warning.hidden, true);
+  assert.equal(smaller.hidden, true);
+  assert.equal(JSON.parse(output.value).maxFiles, 100);
+  assert.equal(JSON.parse(output.value).maxTotalChargeUsd, 0.30);
+  assert.equal(JSON.parse(nodes.get('#shopify-csv-mcp-json').value).callOptions.maxTotalChargeUsd, 0.30);
+
+  const calculator = {
+    elements: {
+      tier: { value: 'free' },
+      memoryGb: { value: '4' },
+      downloaded: {},
+      optimized: {},
+      storedMiB: { dispatchEvent(event) { assert.equal(event.type, 'input'); } },
+      uploadedMiB: {},
+    },
+  };
+  nodes.set('#bulk-media-cost-form', calculator);
+  nodes.set('#bulk-media-cost-title', { scrollIntoView() {} });
+  dispatch('#shopify-csv-estimate', 'click');
+  assert.equal(calculator.elements.tier.value, 'gold');
+  assert.equal(calculator.elements.memoryGb.value, '1');
+  assert.equal(calculator.elements.downloaded.value, '100');
 });
 
 test('uses measured storage to reduce a resumed ZIP batch while keeping its cap', async () => {
