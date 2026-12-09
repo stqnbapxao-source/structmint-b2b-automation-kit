@@ -97,3 +97,22 @@ test('the public page places the lookup beside the storage instructions and reta
     assert.ok(html.includes(`class="table-scroll" role="region" aria-labelledby="${title}" tabindex="0"`));
   }
 });
+
+test('the shared pricing link exposes the capped Catalog and WebP trials and their sample files', () => {
+  const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+  const pricing = html.split('id="pricing-comparison-title"')[1].split('</section>')[0];
+  const trials = [
+    ['deduplicate-ecommerce-product-catalog-csv-xlsx', '512 MB', '0.00035', 'catalog-sku-merged.xlsx'],
+    ['catalog-product-images-resize-webp-strip-exif', '1 GB', '0.00585', 'bulk-store-one-webp.zip'],
+  ];
+  assert.match(pricing, /saved <strong>\$0\.01<\/strong> cap/);
+  for (const [slug, memory, cost, filename] of trials) {
+    const row = pricing.split('<tr>').find(part => part.includes('/examples/' + slug));
+    assert.ok(row, 'No direct trial link for ' + slug);
+    assert.ok(row.includes(memory));
+    assert.ok(row.includes('<strong>$' + cost + '</strong>'));
+    assert.ok(row.includes('href="./sample-outputs/' + filename + '" download'));
+    const artifact = readFileSync(new URL('../docs/sample-outputs/' + filename, import.meta.url));
+    assert.equal(artifact.subarray(0, 2).toString('ascii'), 'PK');
+  }
+});

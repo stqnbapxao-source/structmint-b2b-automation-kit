@@ -1856,7 +1856,7 @@
 
     <section style="margin-bottom: 34px;">
       <h2 id="pricing-comparison-title">Estimate Actor event charges</h2>
-      <p>These examples use Apify Free rates at 2 GB. Each run includes a $0.00010 start charge at that memory. In <strong>Run options</strong>, confirm the memory and set <strong>Maximum cost per run</strong> for your batch. <a href="https://apify.com/pricing">Check plan allowances and usage billing</a>.</p>
+      <p>Estimates use Apify Free-tier Actor event prices and include the start charge. Examples use 2 GB unless indicated. Keep the saved <strong>$0.01</strong> cap for the Catalog and WebP samples. In <strong>Run options</strong>, check the memory and set <strong>Maximum cost per run</strong> before using your own data. <a href="https://apify.com/pricing">Check plan allowances and usage billing</a>.</p>
       <div class="table-scroll" role="region" aria-labelledby="pricing-comparison-title" tabindex="0">
         <table>
           <thead>
@@ -1867,6 +1867,16 @@
             </tr>
           </thead>
           <tbody>
+            <tr>
+              <th scope="row"><a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows on Apify</a></th>
+              <td>$0.00030 per output row</td>
+              <td>One merged SKU at 512 MB <strong>$0.00035</strong> &middot; <a href="./sample-outputs/catalog-sku-merged.xlsx" download>Download sample Excel</a></td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Convert one image to WebP on Apify</a></th>
+              <td>$0.0018 per download, $0.0015 per conversion, and $0.0025 per started 10 MiB stored</td>
+              <td>One WebP ZIP at 1 GB <strong>$0.00585</strong> &middot; <a href="./sample-outputs/bulk-store-one-webp.zip" download>Download sample ZIP</a></td>
+            </tr>
             <tr>
               <th scope="row"><a href="https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr">Scanned PDF OCR</a></th>
               <td>$0.0025 per scanned page or $0.0005 per text-layer page</td>
