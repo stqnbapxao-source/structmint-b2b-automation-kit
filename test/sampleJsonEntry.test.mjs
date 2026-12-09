@@ -7,6 +7,16 @@ const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'
 const section = html.match(/<details class="sample-json">([\s\S]*?)<\/details>/)[1];
 const script = html.match(/<script id="sample-json-script">([\s\S]*?)<\/script>/)[1];
 
+test('opens the three supplier catalog tools from the Shopify landing page', () => {
+  const catalogNav = html.match(/<nav[^>]+id="supplier-catalog"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+  const links = [...catalogNav.matchAll(/href="#([^"]+)"/g)].map(([, target]) => target);
+  assert.deepEqual(links, ['apify-samples', 'shopify-csv', 'catalog-csv', 'pdf-edition-compare']);
+  for (const target of links) {
+    assert.equal(html.split(`id="${target}"`).length, 2, `Expected one destination for #${target}`);
+  }
+  assert.ok(html.indexOf(catalogNav) < html.indexOf('HF MCP Playground'));
+});
+
 test('each valid sample input points to its Actor form and retains the intended sample options', () => {
   const inputs = [...section.matchAll(/<textarea id="([^"]+)" rows="\d+" readonly>([\s\S]+?)<\/textarea>/g)];
   const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));

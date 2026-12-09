@@ -71,6 +71,7 @@
     h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.18; margin: 0 0 14px; letter-spacing: -0.02em; }
     .lead { font-size: 17px; color: var(--muted); max-width: 760px; margin: 0 0 22px; }
     .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+    header nav + nav { margin-top: 12px; }
     .btn {
       display: inline-flex;
       align-items: center;
@@ -191,9 +192,13 @@
       <p class="lead">
         Clean and export datasets, resize and package media, and transcribe audio. Start with a sample on Apify before connecting your own data.
       </p>
-      <div class="cta-row">
+      <nav class="cta-row" id="supplier-catalog" aria-label="Start with a sample or supplier files">
         <a class="btn primary" href="#apify-samples">Try a sample &rarr;</a>
-        <a class="btn" href="#shopify-csv">Use a Shopify product CSV</a>
+        <a class="btn" href="#shopify-csv">Download images from a Shopify CSV</a>
+        <a class="btn" href="#catalog-csv">Merge supplier CSVs into Excel</a>
+        <a class="btn" href="#pdf-edition-compare">Compare supplier PDF price lists</a>
+      </nav>
+      <nav class="cta-row" aria-label="More StructMint tools and integrations">
         <a class="btn" href="https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr">Try a scanned PDF &rarr;</a>
         <a class="btn" href="https://huggingface.co/spaces/Structmint/b2b-automation-mcp-playground">HF MCP Playground</a>
         <a class="btn" href="https://apify.com/structmint/pdf-structured-tables-watch">PDF Table Diff Watch</a>
@@ -203,7 +208,7 @@
         <a class="btn" href="https://clawhub.ai/stqnbapxao-source/skills/structmint-automation">ClawHub (4 Skills)</a>
         <a class="btn" href="https://agentskill.sh/@stqnbapxao-source">agentskill.sh (4 Skills)</a>
         <a class="btn" href="https://apify.com/structmint">All 20 Actors</a>
-      </div>
+      </nav>
     </header>
 
     <section id="apify-samples" aria-labelledby="apify-samples-title">
