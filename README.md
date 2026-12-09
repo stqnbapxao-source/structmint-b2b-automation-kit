@@ -452,6 +452,8 @@ Open **Dedupe & Normalize Leads** for the merged rows, **Verify Email MX/SPF/DMA
 
 ### Transcribe a podcast episode from an RSS Dataset
 
+Start with the [12-second Podcast RSS sample](https://apify.com/structmint/audio-podcast-transcriber/examples/podcast-rss-to-transcript-and-rag-chunks) to check SRT, VTT, Markdown, and a RAG chunk from one episode. At 2 GB, the estimated Free-tier Actor event charge is $0.01560. Before you start, confirm the $0.02 charge limit in your copy. For your own feed, estimate the first episode separately.
+
 Already have output from [RSS, Atom, Podcast & App Store Feed Normalizer](https://apify.com/structmint/rss-podcast-appstore-feed-json)? Open its Dataset and check that the first row contains the episode you want in `enclosureAudioUrl`. If it appears later, use the episode's `enclosureAudioUrl` directly in the Transcriber's **Audio / Video URLs** field. To quote several selected episodes from a saved export, open **Use a saved RSS Normalizer export** in the [Audio calculator](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-run-config) and paste the Dataset JSON. Review which enclosure URLs and durations were loaded before starting.
 
 To try the first Dataset row, open [Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber), switch to JSON input, and replace `YOUR_RSS_DATASET_ID` with the Dataset ID from the completed RSS run. Paste the whole input. The supplied Dataset takes precedence over the built-in audio sample. If Console prompts for Dataset access, select it in **Source Apify Dataset** to grant that run read access.
