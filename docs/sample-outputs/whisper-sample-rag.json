@@ -1,0 +1,13 @@
+{
+  "ragChunks": [
+    {
+      "chunkIndex": 0,
+      "startSec": 0.0,
+      "endSec": 11.88,
+      "estimatedTokens": 48,
+      "text": "Welcome to the Struckment Weekly Automation Briefing. In episode 1, we benchmark structured audio transcription, clean subtitle exports, and vector ready chunks for production data pipelines.",
+      "sourceUrl": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-clip.mp3",
+      "title": "sample-podcast-clip.mp3"
+    }
+  ]
+}
