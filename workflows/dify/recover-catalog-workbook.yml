@@ -1,0 +1,505 @@
+app:
+  name: Find a Catalog workbook from an existing Apify run
+  description: Verify the Catalog run and locate OUTPUT.xlsx without starting another
+    Actor run.
+  mode: workflow
+  icon: 📄
+  icon_background: '#E0EAFF'
+  use_icon_as_answer_icon: false
+kind: app
+version: 0.5.0
+dependencies: []
+workflow:
+  conversation_variables: []
+  environment_variables:
+  - id: 630bb544-8670-4e90-87d6-8dd6b26b27d8
+    name: APIFY_TOKEN
+    value: ''
+    value_type: secret
+    description: Apify credential authorized to read the original run.
+  features:
+    file_upload:
+      enabled: false
+    opening_statement: ''
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+  graph:
+    edges:
+    - id: start-source-validate-target
+      source: start
+      sourceHandle: source
+      target: validate
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: code
+    - id: validate-source-read-run-target
+      source: validate
+      sourceHandle: source
+      target: read-run
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: http-request
+    - id: read-run-source-verify-target
+      source: read-run
+      sourceHandle: source
+      target: verify
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: code
+    - id: verify-source-succeeded-target
+      source: verify
+      sourceHandle: source
+      target: succeeded
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: if-else
+    - id: succeeded-true-read-workbook-key-target
+      source: succeeded
+      sourceHandle: 'true'
+      target: read-workbook-key
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+    - id: succeeded-false-status-output-target
+      source: succeeded
+      sourceHandle: 'false'
+      target: status-output
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: end
+    - id: read-workbook-key-source-verify-workbook-target
+      source: read-workbook-key
+      sourceHandle: source
+      target: verify-workbook
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: code
+    - id: verify-workbook-source-workbook-output-target
+      source: verify-workbook
+      sourceHandle: source
+      target: workbook-output
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: end
+    nodes:
+    - id: start
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 30
+        y: 160
+      positionAbsolute:
+        x: 30
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Existing Apify run
+        desc: ''
+        selected: false
+        type: start
+        variables:
+        - variable: run_id
+          label: Apify run ID
+          type: text-input
+          required: true
+          max_length: 64
+          options: []
+    - id: validate
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 334
+        y: 160
+      positionAbsolute:
+        x: 334
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Validate the run ID
+        desc: ''
+        selected: false
+        type: code
+        code_language: python3
+        code: |
+          import re
+
+
+          def main(run_id: str) -> dict:
+              """Return the normalized Apify run ID and Console URL.
+
+              Args:
+                  run_id: The ID copied from the Apify run, without the URL.
+
+              Returns:
+                  The validated ID and its Console URL.
+
+              Raises:
+                  ValueError: If the ID contains characters that cannot appear in a run ID.
+              """
+              run_id = run_id.strip()
+              if not re.fullmatch(r"[A-Za-z0-9]{10,64}", run_id):
+                  raise ValueError("Paste the Apify run ID from the end of its Console URL.")
+              return {
+                  "run_id": run_id,
+                  "run_url": f"https://console.apify.com/view/runs/{run_id}",
+              }
+        variables:
+        - variable: run_id
+          value_selector:
+          - start
+          - run_id
+        outputs:
+          run_id:
+            type: string
+            children: null
+          run_url:
+            type: string
+            children: null
+    - id: read-run
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 638
+        y: 160
+      positionAbsolute:
+        x: 638
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Read the same Apify run
+        desc: ''
+        selected: false
+        type: http-request
+        method: get
+        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}
+        headers: Authorization:Bearer {{#env.APIFY_TOKEN#}}
+        params: ''
+        authorization:
+          type: no-auth
+          config: null
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 10
+          read: 25
+          write: 10
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 0
+    - id: verify
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 942
+        y: 160
+      positionAbsolute:
+        x: 942
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Verify Actor and run status
+        desc: ''
+        selected: false
+        type: code
+        code_language: python3
+        code: |
+          import json
+
+
+          def main(body: str, run_id: str) -> dict:
+              """Return the status of the expected StructMint Catalog run.
+
+              Args:
+                  body: JSON response body from the authenticated Apify run endpoint.
+                  run_id: The validated ID requested by the workflow.
+
+              Returns:
+                  The Actor run status for branching in Dify.
+
+              Raises:
+                  ValueError: If Apify returns invalid JSON, another run, or another Actor.
+              """
+              response = json.loads(body)
+              run = response.get("data") if isinstance(response, dict) else None
+              if not isinstance(run, dict) or not isinstance(run.get("status"), str):
+                  raise ValueError("The Apify response did not include a run status.")
+              if run.get("id") != run_id or run.get("actId") != "iWnUQnzjymvDBjVAV":
+                  raise ValueError("Use a run ID from StructMint Dataset Merge & Dedupe.")
+              return {"run_status": run["status"]}
+        variables:
+        - variable: body
+          value_selector:
+          - read-run
+          - body
+        - variable: run_id
+          value_selector:
+          - validate
+          - run_id
+        outputs:
+          run_status:
+            type: string
+            children: null
+    - id: succeeded
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 1246
+        y: 160
+      positionAbsolute:
+        x: 1246
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Run succeeded?
+        desc: ''
+        selected: false
+        type: if-else
+        cases:
+        - case_id: 'true'
+          logical_operator: and
+          conditions:
+          - id: run-status-succeeded
+            variable_selector:
+            - verify
+            - run_status
+            comparison_operator: is
+            value: SUCCEEDED
+            varType: string
+    - id: read-workbook-key
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 1550
+        y: 160
+      positionAbsolute:
+        x: 1550
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Find OUTPUT.xlsx in the existing run
+        desc: ''
+        selected: false
+        type: http-request
+        method: get
+        url: https://api.apify.com/v2/actor-runs/{{#validate.run_id#}}/key-value-store/keys?prefix=OUTPUT.xlsx&limit=2
+        headers: Authorization:Bearer {{#env.APIFY_TOKEN#}}
+        params: ''
+        authorization:
+          type: no-auth
+          config: null
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 10
+          read: 25
+          write: 10
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 0
+    - id: verify-workbook
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 1854
+        y: 160
+      positionAbsolute:
+        x: 1854
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Read workbook metadata
+        desc: ''
+        selected: false
+        type: code
+        code_language: python3
+        code: |
+          import json
+
+
+          def main(body: str, run_id: str) -> dict:
+              """Return workbook metadata and an authenticated URL for this verified run.
+
+              Args:
+                  body: Apify's response for the OUTPUT.xlsx key search.
+                  run_id: Validated Catalog run ID.
+
+              Returns:
+                  Workbook state, byte count and record URL when the workbook exists.
+              """
+              try:
+                  response = json.loads(body)
+              except (TypeError, json.JSONDecodeError):
+                  response = None
+              data = response.get("data") if isinstance(response, dict) else None
+              items = data.get("items") if isinstance(data, dict) else None
+              if not isinstance(items, list):
+                  return {"workbook_state": "UNVERIFIED", "workbook_bytes": 0, "workbook_api_url": ""}
+              for item in items:
+                  if not isinstance(item, dict) or item.get("key") != "OUTPUT.xlsx":
+                      continue
+                  size = item.get("size")
+                  if type(size) is int and size > 0:
+                      return {
+                          "workbook_state": "AVAILABLE",
+                          "workbook_bytes": size,
+                          "workbook_api_url": f"https://api.apify.com/v2/actor-runs/{run_id}/key-value-store/records/OUTPUT.xlsx",
+                      }
+                  return {"workbook_state": "UNVERIFIED", "workbook_bytes": 0, "workbook_api_url": ""}
+              state = "NOT_FOUND" if data.get("isTruncated") is False else "UNVERIFIED"
+              return {"workbook_state": state, "workbook_bytes": 0, "workbook_api_url": ""}
+        variables:
+        - variable: body
+          value_selector:
+          - read-workbook-key
+          - body
+        - variable: run_id
+          value_selector:
+          - validate
+          - run_id
+        outputs:
+          workbook_state:
+            type: string
+            children: null
+          workbook_bytes:
+            type: number
+            children: null
+          workbook_api_url:
+            type: string
+            children: null
+    - id: workbook-output
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 2158
+        y: 160
+      positionAbsolute:
+        x: 2158
+        y: 160
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Workbook and original run link
+        desc: ''
+        selected: false
+        type: end
+        outputs:
+        - variable: run_url
+          value_selector:
+          - validate
+          - run_url
+        - variable: run_status
+          value_selector:
+          - verify
+          - run_status
+        - variable: workbook_state
+          value_selector:
+          - verify-workbook
+          - workbook_state
+        - variable: workbook_bytes
+          value_selector:
+          - verify-workbook
+          - workbook_bytes
+        - variable: workbook_api_url
+          value_selector:
+          - verify-workbook
+          - workbook_api_url
+    - id: status-output
+      type: custom
+      height: 100
+      width: 244
+      position:
+        x: 1550
+        y: 400
+      positionAbsolute:
+        x: 1550
+        y: 400
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Run status and link
+        desc: ''
+        selected: false
+        type: end
+        outputs:
+        - variable: run_url
+          value_selector:
+          - validate
+          - run_url
+        - variable: run_status
+          value_selector:
+          - verify
+          - run_status
+    viewport:
+      x: 0
+      y: 0
+      zoom: 1

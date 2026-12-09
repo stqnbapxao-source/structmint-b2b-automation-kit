@@ -32,6 +32,8 @@ If two suppliers can use the same SKU, enter `Supplier,sku` in **Matching column
 
 ## Download the workbook from the same run
 
+If you already have the run ID, import the [read-only recovery app](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/recover-catalog-workbook.ifpkg) or its [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/recover-catalog-workbook.yml). Set the `APIFY_TOKEN` secret in the private Workflow and paste the ID from the end of the original Apify run URL. The Workflow checks the run and the `OUTPUT.xlsx` record before showing `workbook_bytes` and its authenticated API URL. **AVAILABLE** means you can download the workbook from the original run in Console. **NOT_FOUND** means the run has no `OUTPUT.xlsx` record. **UNVERIFIED** means the lookup could not establish whether the file exists. For a run still processing, check the same run ID again.
+
 1. Open [Dataset Merge & Dedupe in Apify Console](https://console.apify.com/actors/iWnUQnzjymvDBjVAV) using the account connected to the Dify tool. In **Runs**, match the run start to the Workflow execution and check its **Input** tab. Save the run URL before making any retry decision.
 2. When the run reaches **Succeeded**, open **Storage → Key-value store** and download `OUTPUT.xlsx` from that run. Check the header and confirm that SKU `00105` is text.
 3. If Dify timed out, check the same Apify run. When the run is still processing, wait and open that URL again. If Apify shows a failure, inspect the run status, log and existing files before submitting anything again. [Apify key-value stores](https://docs.apify.com/storage/key-value-store).
