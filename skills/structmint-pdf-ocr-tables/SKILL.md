@@ -1,6 +1,6 @@
 ---
 name: structmint-pdf-ocr-tables
-version: 1.0.2
+version: 1.0.3
 description: "Extract clean Markdown, line-item JSON tables, bounding boxes, and edition-to-edition price diffs from scanned invoices, receipts, EXIF-rotated photos, and multi-page digital PDFs via RapidOCR ONNX + deterministic PDF table parsing on Apify ($5/mo free credit, $0 failed files)."
 ---
 
@@ -38,7 +38,7 @@ Add the following remote HTTP MCP URL to a client that supports OAuth and sign i
 https://mcp.apify.com?tools=fetch-actor-details,call-actor
 ```
 
-Use `structmint/pdf-image-ocr-text-extractor` for scans or `structmint/pdf-structured-tables-watch` for digital tables. [Open the Apify samples and workflow kit](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#apify-samples).
+Use `structmint/pdf-image-ocr-text-extractor` for scans or `structmint/pdf-structured-tables-watch` for digital tables. [Try a two-page OCR PDF](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#ocr-hybrid-sample) or [compare two digital PDF editions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-edition-compare).
 
 Use `fetch-actor-details` to inspect pricing and input fields. For a run, use `call-actor` with the selected Actor ID in `actor`, the Actor fields in `input`, and the confirmed USD limit in `callOptions.maxTotalChargeUsd`. Keep the same run ID for status and output retrieval. [Apify MCP connection and tool reference](https://docs.apify.com/mcp).
 
@@ -61,14 +61,14 @@ The StructMint tools below use their own input fields and take `maxTotalChargeUs
 }
 ```
 
-Or local pinned stdio (`#mcp-v1.2.0` / commit `fee3f3bee25e9adcf8182fd23495ac1013904580`):
+Use this pinned GitHub archive to install the local stdio CLI with run recovery.
 
 ```json
 {
   "mcpServers": {
     "structmint": {
       "command": "npx",
-      "args": ["-y", "github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0"],
+      "args": ["-y", "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/79d3cbb429b11b6d0d826191e2212998a30e8914.tar.gz"],
       "env": {
         "APIFY_TOKEN": "<APIFY_TOKEN>"
       }
@@ -76,6 +76,10 @@ Or local pinned stdio (`#mcp-v1.2.0` / commit `fee3f3bee25e9adcf8182fd23495ac101
   }
 }
 ```
+
+## Retrieve an existing run
+
+Use the receipt's original run ID to retrieve its result. With Apify OAuth, call `get-actor-run` with `runId` and read its storage with the Apify MCP tools. With the pinned stdio CLI, call `structmint_read_run` with `actor` (the exact Store slug) and `runId`. It reads the existing run, including storage links and up to 10 dataset rows after success. With the hosted StructMint gateway, open the receipt's `runUrl` in Apify Console. If the launch response omitted the run ID, check the Actor's recent runs before launching again.
 
 ## Check row order on one digital PDF
 

@@ -142,16 +142,19 @@ test('the main StructMint skill launches the same capped sample and keeps its ru
   assert.match(sample, /output\.archive/);
 });
 
-test('the Audio skill caps its built-in clip and explains how to retrieve captions', () => {
+test('the Audio skill caps the 12-second clip and explains how to retrieve captions', () => {
   const skill = readFileSync(new URL('../skills/structmint-audio-whisper-rag/SKILL.md', import.meta.url), 'utf8');
   const sample = skill.split('## Try the 12-second clip and retrieve the captions\n')[1];
   const example = JSON.parse(sample.match(/```json\r?\n([\s\S]*?)```/)[1]);
 
   assert.equal(example.actor, 'structmint/audio-podcast-transcriber');
   assert.equal(example.waitSecs, 0);
-  assert.deepEqual(example.callOptions, { memory: 1024, maxTotalChargeUsd: 0.05 });
-  assert.deepEqual(example.input, {
-    useSampleClip: true,
+  assert.deepEqual(example.callOptions, { memory: 2048, maxTotalChargeUsd: 0.01 });
+  const { mediaUrls, ...input } = example.input;
+  assert.equal(mediaUrls.length, 1);
+  assert.match(mediaUrls[0], /\/[a-f0-9]{40}\/samples\/sample-podcast-clip\.mp3$/);
+  assert.deepEqual(input, {
+    maxEpisodesPerFeed: 1,
     modelSize: 'base',
     byokProvider: 'none',
     maxDurationMinutes: 1,
@@ -183,4 +186,21 @@ test('the PDF skill uses one capped document and checks page-level rows', () => 
   assert.match(sample, /get-actor-run.*runId/);
   assert.match(sample, /get-dataset-items.*pageNumber/);
   assert.ok(sample.includes(document.replace('rotated-table-reordered-text.pdf', 'rotated-table-expected-rows.csv')));
+});
+
+test('each skill pins the same read-capable stdio archive and routes recovery by connection', () => {
+  const skills = ['automation', 'audio-whisper-rag', 'bulk-media-upscaler', 'pdf-ocr-tables'];
+  const archive = 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/79d3cbb429b11b6d0d826191e2212998a30e8914.tar.gz';
+
+  for (const slug of skills) {
+    const skill = readFileSync(new URL(`../skills/structmint-${slug}/SKILL.md`, import.meta.url), 'utf8');
+    const configurations = [...skill.matchAll(/```json\r?\n([\s\S]*?)```/g)].map(([, json]) => JSON.parse(json));
+    const stdio = configurations.find(config => config.mcpServers?.structmint.command === 'npx');
+    const recovery = skill.split('## Retrieve an existing run\n')[1]?.split('\n## ')[0];
+
+    assert.deepEqual(stdio?.mcpServers.structmint.args, ['-y', archive], slug);
+    assert.match(recovery, /Apify OAuth, call `get-actor-run` with `runId`/, slug);
+    assert.match(recovery, /stdio CLI, call `structmint_read_run` with `actor`.*and `runId`/, slug);
+    assert.match(recovery, /hosted StructMint gateway, open the receipt's `runUrl`/, slug);
+  }
 });

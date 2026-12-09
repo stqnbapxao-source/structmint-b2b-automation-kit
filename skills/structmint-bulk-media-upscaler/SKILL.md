@@ -1,6 +1,6 @@
 ---
 name: structmint-bulk-media-upscaler
-version: 1.0.2
+version: 1.0.3
 description: "Bulk download images and files from URLs/HTML/datasets into WebP/AVIF + SHA-256 deduped ZIP or Cloudflare R2/AWS S3/B2 buckets, plus batch 2x/4x Real-ESRGAN ONNX AI image upscaling preserving RGBA alpha ($0.0018/file download, $0.008/upscale, $5/mo free Apify credit)."
 ---
 
@@ -32,7 +32,7 @@ Add the following remote HTTP MCP URL to a client that supports OAuth and sign i
 https://mcp.apify.com?tools=fetch-actor-details,call-actor
 ```
 
-Use `structmint/bulk-file-media-downloader` or `structmint/ai-image-upscaler-2x-4x-batch`. [Try one WebP conversion](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#apify-samples), or [prepare a Shopify catalog](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv).
+Use `structmint/bulk-file-media-downloader` or `structmint/ai-image-upscaler-2x-4x-batch`. [Try one WebP conversion](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-webp-mcp-sample), or [prepare a Shopify catalog](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv).
 
 Use `fetch-actor-details` to inspect pricing and input fields. For a run, use `call-actor` with the selected Actor ID in `actor`, the Actor fields in `input`, and the confirmed USD limit in `callOptions.maxTotalChargeUsd`. Keep the same run ID for status and output retrieval. [Apify MCP connection and tool reference](https://docs.apify.com/mcp).
 
@@ -55,14 +55,14 @@ The StructMint tools below use their own input fields and take `maxTotalChargeUs
 }
 ```
 
-Or pinned stdio CLI (`#mcp-v1.2.0` / commit `fee3f3bee25e9adcf8182fd23495ac1013904580`):
+Use this pinned GitHub archive to install the local stdio CLI with run recovery.
 
 ```json
 {
   "mcpServers": {
     "structmint": {
       "command": "npx",
-      "args": ["-y", "github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0"],
+      "args": ["-y", "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/79d3cbb429b11b6d0d826191e2212998a30e8914.tar.gz"],
       "env": {
         "APIFY_TOKEN": "<APIFY_TOKEN>"
       }
@@ -71,11 +71,15 @@ Or pinned stdio CLI (`#mcp-v1.2.0` / commit `fee3f3bee25e9adcf8182fd23495ac10139
 }
 ```
 
+## Retrieve an existing run
+
+Use the receipt's original run ID to retrieve its result. With Apify OAuth, call `get-actor-run` with `runId` and read its storage with the Apify MCP tools. With the pinned stdio CLI, call `structmint_read_run` with `actor` (the exact Store slug) and `runId`. It reads the existing run, including storage links and up to 10 dataset rows after success. With the hosted StructMint gateway, open the receipt's `runUrl` in Apify Console. If the launch response omitted the run ID, check the Actor's recent runs before launching again.
+
 ## Minimal Example Inputs
 
 ### 1. Convert product images to WebP and download the ZIP
 
-For one image, use the [capped WebP example](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/8f71f242cd65cc13253c289075072c2d91699dfb/skills/structmint-automation/SKILL.md#try-one-image-and-retrieve-the-zip). For a Shopify or supplier CSV, use the [CSV input preparer](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv) and start with **Try the sample CSV**. It prepares two unique images as WebP with a `$0.01` cap. You can [preview the sample ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#zip-example-output) before starting.
+For one image, use the [capped WebP example](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-webp-mcp-sample). For a Shopify or supplier CSV, use the [CSV input preparer](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv) and start with **Try the sample CSV**. It prepares two unique images as WebP with a `$0.01` cap. You can [preview the sample ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#zip-example-output) before starting.
 
 Open **Use this batch with Apify MCP** and copy the generated `call-actor` arguments after reviewing the input and charge limit. Keep the returned run ID. If the client stops waiting, use `get-actor-run` with that ID and read the existing `output.archive` or the `ARCHIVE.zip` record in that run's Key-value store.
 

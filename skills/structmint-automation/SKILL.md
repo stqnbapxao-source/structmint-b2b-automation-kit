@@ -1,6 +1,6 @@
 ---
 name: structmint-automation
-version: 1.2.3
+version: 1.2.4
 description: "Automate document OCR, deterministic PDF table extraction and diffing, Whisper podcast/video transcription, bulk media WebP/R2/S3 downloads, AI image upscaling, CSV/Excel deduplication, Google Sheets upserts, and bulk PageSpeed Core Web Vitals audits via StructMint's zero-dependency MCP server or Remote Streamable HTTP gateway."
 ---
 
@@ -33,7 +33,7 @@ Use `fetch-actor-details` to inspect pricing and input fields. For a run, use `c
 
 #### Try one image and retrieve the ZIP
 
-You can [preview sample files](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#sample-outputs) before signing in. After the user approves the sample URL and the **$0.01 Actor charge cap**, submit these arguments once to `call-actor`.
+You can [preview the WebP sample](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-webp-mcp-sample) before signing in. After the user approves the sample URL and the **$0.01 Actor charge cap**, submit these arguments once to `call-actor`.
 
 ```json
 {
@@ -87,14 +87,14 @@ Discovery (`initialize` and `tools/list`) works with **zero credentials** (`HTTP
 
 #### Pinned stdio CLI (`npx`)
 
-Pin the exact tagged release (`#mcp-v1.2.0`, commit `fee3f3bee25e9adcf8182fd23495ac1013904580`):
+Use this pinned GitHub archive to install the local stdio CLI with run recovery.
 
 ```json
 {
   "mcpServers": {
     "structmint": {
       "command": "npx",
-      "args": ["-y", "github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0"],
+      "args": ["-y", "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/79d3cbb429b11b6d0d826191e2212998a30e8914.tar.gz"],
       "env": {
         "APIFY_TOKEN": "<APIFY_TOKEN>"
       }
@@ -106,8 +106,12 @@ Pin the exact tagged release (`#mcp-v1.2.0`, commit `fee3f3bee25e9adcf8182fd2349
 Inspect all tools locally before configuring tokens:
 
 ```bash
-npx -y github:stqnbapxao-source/structmint-b2b-automation-kit#mcp-v1.2.0 --list
+npx -y https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/79d3cbb429b11b6d0d826191e2212998a30e8914.tar.gz --list
 ```
+
+## Retrieve an existing run
+
+Use the receipt's original run ID to retrieve its result. With Apify OAuth, call `get-actor-run` with `runId` and read its storage with the Apify MCP tools. With the pinned stdio CLI, call `structmint_read_run` with `actor` (the exact Store slug) and `runId`. It reads the existing run, including storage links and up to 10 dataset rows after success. With the hosted StructMint gateway, open the receipt's `runUrl` in Apify Console. If the launch response omitted the run ID, check the Actor's recent runs before launching again.
 
 ## Available Tools & When to Use Them
 
