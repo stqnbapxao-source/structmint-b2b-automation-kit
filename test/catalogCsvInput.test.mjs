@@ -18,12 +18,20 @@ test('previews different photos under one SKU and tracks incomplete keys', () =>
   const csv = 'sku,Image Src,title\n00105,photo-a,first\n00105,photo-b,second\n00105, photo-a ,repeat\n00105,,caption\n00105,,repeat caption\n,,unkeyed first\n,,unkeyed second';
   const catalog = inspectCatalogCsv(csv);
   const selection = ['sku', 'Image Src'];
-  assert.deepEqual(previewCatalogMatches(catalog, selection), { outputRows: 5, partialKeyRows: 2, blankKeyRows: 2 });
-  assert.deepEqual(previewCatalogMatches(catalog, 'sku'), { outputRows: 3, partialKeyRows: 0, blankKeyRows: 2 });
+  assert.deepEqual(previewCatalogMatches(catalog, selection), { outputRows: 5, partialKeyRows: 2, blankKeyRows: 2, scientificKeyRows: 0 });
+  assert.deepEqual(previewCatalogMatches(catalog, 'sku'), { outputRows: 3, partialKeyRows: 0, blankKeyRows: 2, scientificKeyRows: 0 });
   assert.deepEqual(JSON.parse(catalogWorkbookJson(catalog, selection)).dedupeKeys, selection);
   assert.throws(() => catalogWorkbookJson(catalog, []), /matching columns/);
   const headers = Array.from({ length: 21 }, (_, index) => `c${index}`);
   assert.throws(() => catalogWorkbookJson({ columns: headers, csv: '' }, headers), /up to 20/);
+});
+
+test('flags rounded-looking matching keys and preserves their original text', () => {
+  const csv = 'order_id;sku;unit_price\n100000000000000001;00105;1.2E+3\n100000000000000002;00105;2.1E+3\n1,000E+17;00105;5.0E+3\n1,000E+17;00105;5.0E+3';
+  const catalog = inspectCatalogCsv(csv, ';');
+  assert.deepEqual(previewCatalogMatches(catalog, 'order_id'), { outputRows: 3, partialKeyRows: 0, blankKeyRows: 0, scientificKeyRows: 2 });
+  assert.equal(previewCatalogMatches(catalog, 'sku').scientificKeyRows, 0);
+  assert.deepEqual(inspectCatalogCsv(JSON.parse(catalogWorkbookJson(catalog, 'order_id')).csvText).rows, catalog.rows);
 });
 
 test('converts a semicolon-separated Excel export to Actor CSV without changing values', () => {
@@ -34,7 +42,7 @@ test('converts a semicolon-separated Excel export to Actor CSV without changing 
     ['00105', 'Tee; Blue', '12,50'],
     ['00105', 'New "title"', '12,50'],
   ]);
-  assert.deepEqual(previewCatalogMatches(catalog, 'SKU'), { outputRows: 1, partialKeyRows: 0, blankKeyRows: 0 });
+  assert.deepEqual(previewCatalogMatches(catalog, 'SKU'), { outputRows: 1, partialKeyRows: 0, blankKeyRows: 0, scientificKeyRows: 0 });
   const input = JSON.parse(catalogWorkbookJson(catalog, 'SKU'));
   assert.equal(input.csvText, 'SKU,Title,Price\r\n00105,Tee; Blue,"12,50"\r\n00105,"New ""title""","12,50"');
   assert.deepEqual(inspectCatalogCsv(input.csvText).rows, catalog.rows);
@@ -203,6 +211,17 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
   assert.equal(controls.get('#catalog-csv-json').value, '');
   assert.equal(makeUrl.value, '');
   assert.equal(mcpJson.value, '');
+
+  const rounded = 'order_id,sku\n1.000E+17,00105\n100000000000000002,00105';
+  form.elements.csvText.value = rounded;
+  form.elements.csvSeparator.value = 'comma';
+  form.elements.csvText.listeners.input();
+  await form.listeners.submit(submit);
+  const keys = controls.get('#catalog-csv-key-options');
+  keys.querySelectorAll = () => [{ value: 'order_id' }];
+  keys.listeners.change();
+  assert.match(controls.get('#catalog-csv-status').textContent, /scientific notation in 1 row\./);
+  assert.equal(JSON.parse(controls.get('#catalog-csv-json').value).csvText, rounded);
 });
 
 test('reports malformed and ambiguous CSV before an Actor input can be copied', () => {

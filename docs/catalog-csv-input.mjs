@@ -4,6 +4,7 @@ const MAX_INPUT_ROWS = 50_000;
 const MAX_INPUT_BYTES = 9 * 1024 * 1024;
 const MAX_MATCH_COLUMNS = 20;
 const DIFY_CATALOG_MAX_LENGTH = 20_000;
+const SCIENTIFIC_NOTATION = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)[eE][+-]\d+$/;
 const encoder = new TextEncoder();
 const separators = { comma: ',', semicolon: ';', tab: '\t' };
 const sampleSupplierFiles = [
@@ -98,7 +99,7 @@ function matchColumns(columns, selection) {
  * Preview exact matches on the chosen CSV values before starting a run.
  * @param {{columns: string[], rows: string[][]}} catalog Previously checked CSV.
  * @param {string|string[]} selection Column or columns that must match together.
- * @returns {{outputRows: number, partialKeyRows: number, blankKeyRows: number}} Estimated result count and blank-key flags.
+ * @returns {{outputRows: number, partialKeyRows: number, blankKeyRows: number, scientificKeyRows: number}} Estimated result count and rows with matching keys that look like scientific notation.
  * @throws {Error} If the key selection is unsupported.
  */
 export function previewCatalogMatches(catalog, selection) {
@@ -106,6 +107,7 @@ export function previewCatalogMatches(catalog, selection) {
   const distinct = new Set();
   let partialKeyRows = 0;
   let blankKeyRows = 0;
+  let scientificKeyRows = 0;
   for (const row of catalog.rows) {
     const parts = indexes.map(index => row[index]?.trim() ?? '');
     if (parts.every(part => part === '')) {
@@ -113,9 +115,10 @@ export function previewCatalogMatches(catalog, selection) {
       continue;
     }
     if (parts.includes('')) partialKeyRows++;
+    if (parts.some(part => SCIENTIFIC_NOTATION.test(part))) scientificKeyRows++;
     distinct.add(JSON.stringify(parts));
   }
-  return { outputRows: distinct.size + blankKeyRows, partialKeyRows, blankKeyRows };
+  return { outputRows: distinct.size + blankKeyRows, partialKeyRows, blankKeyRows, scientificKeyRows };
 }
 
 /**
@@ -305,13 +308,14 @@ export function mountCatalogCsvInput(page) {
     }
     try {
       json.value = catalogWorkbookJson(catalog, selection);
-      const { outputRows, partialKeyRows, blankKeyRows } = previewCatalogMatches(catalog, selection);
+      const { outputRows, partialKeyRows, blankKeyRows, scientificKeyRows } = previewCatalogMatches(catalog, selection);
       updateEstimate(outputRows);
       actions.hidden = false;
       updateRunCap();
       const notes = [`The preview keeps ${outputRows.toLocaleString('en-US')} of ${catalog.rowCount.toLocaleString('en-US')} rows.`];
       if (partialKeyRows) notes.push(`Rows with a partly blank key can still merge (${partialKeyRows.toLocaleString('en-US')}).`);
       if (blankKeyRows) notes.push(`Rows with an entirely blank key stay separate (${blankKeyRows.toLocaleString('en-US')}).`);
+      if (scientificKeyRows) notes.push(`Check the original identifiers before running. A matching key looks like scientific notation in ${scientificKeyRows.toLocaleString('en-US')} ${scientificKeyRows === 1 ? 'row' : 'rows'}. If a spreadsheet rounded the IDs, export the matching columns as text from the original data.`);
       status.textContent = notes.join(' ');
     } catch (error) {
       status.textContent = error.message;
