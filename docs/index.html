@@ -529,7 +529,7 @@
           <a href="./sample-outputs/catalog-webp-preview.zip" download>Download ZIP</a> or <a href="#shopify-csv">prepare the same ZIP</a> with <strong>Try the sample CSV</strong>.
         </li>
         <li id="audio-example-output"><strong>Audio captions</strong> &middot; Three cues from the 12-second clip.
-          <a href="./sample-outputs/whisper-sample.vtt" download>Download WebVTT</a> &middot; <a href="#audio-clip-example">Try in Apify</a> &middot; <a href="#audio-n8n-trial">Try in n8n</a>
+          <a href="./sample-outputs/whisper-sample.vtt" download>Download WebVTT</a> &middot; <a href="#audio-clip-example">Try in Apify</a> &middot; <a href="#audio-n8n-trial">Try in n8n</a> &middot; <a href="#audio-rss-example">Try one episode from RSS</a>
         </li>
         <li id="pdf-example-output"><strong>PDF table</strong> &middot; Four rows from page 1 of the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf">sample fee schedule</a>.
           <a href="./sample-outputs/pdf-fee-schedule-table.csv" download>Download table CSV</a> or <a href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">extract this table on Apify</a>.
@@ -686,7 +686,7 @@
             <a href="https://apify.com/structmint/pdf-structured-tables-watch/pricing">PDF pricing</a>
           </li>
           <li id="request-ocr-sample">
-            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/1#scanned-pdfs-and-receipts">Scanned PDF or receipt OCR</a> &middot; Share one public, redacted scan and the page or output you need.
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/1#user-content-scanned-pdfs-and-receipts">Scanned PDF or receipt OCR</a> &middot; Share one public, redacted scan and the page or output you need.
             <button type="button" class="btn" data-sample-request="ocr" data-request-channel="GitHub" aria-label="Copy scanned PDF OCR request template" hidden>Copy request</button>
             <a data-apify-request href="https://apify.com/structmint/pdf-image-ocr-text-extractor/issues" aria-label="Scanned PDF or receipt OCR on Apify Issues">Apify Issues</a>
           </li>
@@ -1412,6 +1412,7 @@
           <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Open the prefilled clip in Apify</a>
         </div>
         <p id="audio-clip-budget">For the prefilled Apify clip, use built-in Whisper Base at 2 GB with RAG off. In <strong>Run options</strong>, set <strong>Maximum cost per run</strong> to <strong>$0.01</strong>. The estimated Actor charge is <strong>$0.00560</strong> on Free or Bronze for two start events and one audio minute.</p>
+        <p id="audio-rss-example"><a href="https://apify.com/structmint/audio-podcast-transcriber/examples/podcast-rss-to-transcript-and-rag-chunks">Try one episode from the sample RSS feed</a>. At 2 GB, the included 12-second episode with captions and RAG costs an estimated <strong>$0.01560</strong> on Free, with a saved <strong>$0.02</strong> cap. Before switching to your feed, estimate the charge below and check the timeout and cap in Apify.</p>
         <div id="audio-n8n-trial">
           <h3>Try the 12-second clip in n8n</h3>
           <p>Save the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json">n8n workflow JSON</a>, then choose <strong>Import from File</strong> in n8n. Select the same Apify Header Auth credential in all four HTTP nodes.</p>

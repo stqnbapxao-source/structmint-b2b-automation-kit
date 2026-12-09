@@ -104,6 +104,15 @@ test('matches the no-key clip and the D-04 4 GB RAG quote at each tier', () => {
   }
 });
 
+test('links the captions preview to the capped single-episode RSS example', () => {
+  const preview = page.split('id="audio-example-output"')[1].split('</li>')[0];
+  assert.match(preview, /href="#audio-rss-example"/);
+  const rss = page.split('id="audio-rss-example"')[1].split('</p>')[0];
+  assert.match(rss, /audio-podcast-transcriber\/examples\/podcast-rss-to-transcript-and-rag-chunks/);
+  assert.match(rss, /\$0\.02/);
+  assert.ok(rss.includes(estimate({ durations: '0:12', includeRag: true }).total));
+});
+
 test('loads the verified 59-minute run at the selected pricing tier', () => {
   assert.match(page, /href="#audio-cost" id="audio-verified-example"/);
   const result = estimate({

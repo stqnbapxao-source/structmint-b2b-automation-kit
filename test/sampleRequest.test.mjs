@@ -177,5 +177,5 @@ test('keeps the OCR request on its own Actor and existing scan discussion after 
   assert.equal(output.selected, true);
   assert.match(output.value, /Public or synthetic OCR sample/);
   assert.match(continuation.href, /pdf-image-ocr-text-extractor\/issues$/);
-  assert.match(discussionLink.href, /issues\/1#scanned-pdfs-and-receipts$/);
+  assert.match(discussionLink.href, /issues\/1#user-content-scanned-pdfs-and-receipts$/);
 });
