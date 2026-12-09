@@ -44,8 +44,10 @@ export function setupSampleRequestChoices(section, clipboard = navigator.clipboa
   const destinations = section.querySelector('#sample-request-destinations');
   const continuation = section.querySelector('#sample-request-continue');
   const discussionLink = section.querySelector('#sample-request-discussion');
+  const buttons = section.querySelectorAll('[data-sample-request]');
+  let copying = false;
 
-  for (const button of section.querySelectorAll('[data-sample-request]')) {
+  for (const button of buttons) {
     const fields = requests[button.dataset.sampleRequest];
     const row = button.closest('li');
     const discussion = row?.querySelector('a[href]');
@@ -53,15 +55,21 @@ export function setupSampleRequestChoices(section, clipboard = navigator.clipboa
     if (!Array.isArray(fields) || !discussion || !actorIssues) continue;
     button.hidden = false;
     button.addEventListener('click', async () => {
+      if (copying) return;
+      copying = true;
+      destinations.hidden = true;
+      fallback.hidden = true;
+      status.textContent = 'Copying request template…';
       const template = fields.join('\n');
       try {
         await clipboard.writeText(template);
-        fallback.hidden = true;
         status.textContent = 'Template copied. Paste it into one new Apify issue or one comment in the linked discussion.';
       } catch {
         output.value = template;
         fallback.hidden = false;
         status.textContent = 'Template selected. Copy it, then paste it into one new Apify issue or one comment in the linked discussion.';
+      } finally {
+        copying = false;
       }
       continuation.href = actorIssues.href;
       const product = discussion.textContent.trim();

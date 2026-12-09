@@ -110,6 +110,33 @@ test('selects the same request template when clipboard access fails', async () =
   assert.equal(discussionLink.textContent, 'Open GitHub discussion');
 });
 
+test('keeps the copied text and support links together while a clipboard write is pending', async () => {
+  const pending = [];
+  const { buttons, destinations, continuation, discussionLink, discussions } = mount({
+    writeText: text => new Promise(resolve => pending.push({ text, resolve })),
+  });
+  const copyBulk = buttons.bulk.click();
+  const copyWhilePending = buttons.audio.click();
+  const writesWhilePending = pending.length;
+  const linksHiddenWhilePending = destinations.hidden;
+  for (const write of pending) write.resolve();
+  await Promise.all([copyBulk, copyWhilePending]);
+
+  assert.equal(writesWhilePending, 1);
+  assert.equal(linksHiddenWhilePending, true);
+  assert.match(pending[0].text, /image links/);
+  assert.equal(continuation.href, actorIssues.bulk.href);
+  assert.equal(discussionLink.href, discussions.bulk.href);
+
+  const copyAudio = buttons.audio.click();
+  assert.equal(destinations.hidden, true);
+  assert.match(pending[1].text, /audio or RSS URL/);
+  pending[1].resolve();
+  await copyAudio;
+  assert.equal(continuation.href, actorIssues.audio.href);
+  assert.equal(discussionLink.href, discussions.audio.href);
+});
+
 test('routes a synthetic Sheets sync case to Apify and keeps the existing Hashnode discussion', async () => {
   const { buttons, status, fallback, output, destinations, continuation, discussionLink, discussions } = mount({
     writeText: async () => { throw new Error('clipboard denied'); },
