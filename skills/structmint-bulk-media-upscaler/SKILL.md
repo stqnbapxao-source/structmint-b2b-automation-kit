@@ -1,6 +1,6 @@
 ---
 name: structmint-bulk-media-upscaler
-version: 1.0.3
+version: 1.0.4
 description: "Bulk download images and files from URLs/HTML/datasets into WebP/AVIF + SHA-256 deduped ZIP or Cloudflare R2/AWS S3/B2 buckets, plus batch 2x/4x Real-ESRGAN ONNX AI image upscaling preserving RGBA alpha ($0.0018/file download, $0.008/upscale, $5/mo free Apify credit)."
 ---
 
@@ -81,7 +81,7 @@ Use the receipt's original run ID to retrieve its result. With Apify OAuth, call
 
 For one image, use the [capped WebP example](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-webp-mcp-sample). For a Shopify or supplier CSV, use the [CSV input preparer](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv) and start with **Try the sample CSV**. It prepares two unique images as WebP with a `$0.01` cap. You can [preview the sample ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#zip-example-output) before starting.
 
-Open **Use this batch with Apify MCP** and copy the generated `call-actor` arguments after reviewing the input and charge limit. Keep the returned run ID. Use `get-actor-run` with that ID. When the run is `SUCCEEDED`, call `get-key-value-store-record` with `{"runId":"YOUR_RUN_ID","recordKey":"OUTPUT"}` and open `zipArchiveUrl` from the returned JSON. You can also download the ZIP from **Storage → Key-value store** in the same Apify run.
+Open **Use this batch with Apify MCP** and copy the generated `call-actor` arguments after reviewing the input and charge limit. Keep the returned run ID. Use `get-actor-run` with that ID. When the run is `SUCCEEDED`, copy `storages.keyValueStores.default.id` from the run response. Use that ID to call `get-key-value-store-record` with `{"keyValueStoreId":"YOUR_STORE_ID","recordKey":"OUTPUT"}` and open `zipArchiveUrl` from the returned JSON. You can also download the ZIP from **Storage → Key-value store** in the same Apify run.
 
 On the gateway or pinned stdio, call `structmint_bulk_media_download` using the chosen image URLs and a top-level `maxTotalChargeUsd`. For a WebP ZIP, set `optimizeImages: true`, `imageFormat: "webp"`, `createZipArchive: true`, and `maxFiles` to the chosen image count.
 

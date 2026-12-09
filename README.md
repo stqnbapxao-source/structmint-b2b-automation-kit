@@ -218,12 +218,27 @@ Visit the StructMint MCP listing on Glama ([`glama.ai/mcp/servers/@stqnbapxao-so
 - browse the server's tools and check its quality score (`100%` Connector Profile · `3.9/5` Grade A TDQS across all 8 tools)
 - test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
 
-**Install Agent Skill (`SKILL.md` for Claude Code, Cursor, Codex & Antigravity) or Claude Code Plugin Marketplace:**
+### Install in Claude Code
+
+Run these commands inside Claude Code, then select an install scope in the plugin panel.
+
+```text
+/plugin marketplace add stqnbapxao-source/structmint-b2b-automation-kit
+/plugin install structmint-automation@structmint-b2b-automation-kit
+```
+
+To run Actors from Claude Code, add the Apify connection from a terminal in your project directory.
+
+```bash
+claude mcp add --transport http apify-structmint 'https://mcp.apify.com?tools=fetch-actor-details,call-actor'
+```
+
+In Claude Code, open `/mcp`, select `apify-structmint`, and sign in to Apify. Start with the [one-image WebP recipe and its $0.01 cap](#apify-oauth-with-a-run-budget). You can [download the recorded ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/sample-outputs/one-webp-mcp-sample.zip) before connecting. [Claude Code plugin installation](https://code.claude.com/docs/en/plugins/install) · [Claude Code MCP setup](https://code.claude.com/docs/en/mcp)
+
+For Claude Code, Cursor, Codex, and Antigravity, you can also install the agent skills directly.
 
 ```bash
 npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit
-# Or inside Claude Code:
-/plugin marketplace add stqnbapxao-source/structmint-b2b-automation-kit
 ```
 
 ### Option A — Hosted Streamable HTTP Endpoint (Zero Install · Free Discovery)
@@ -297,7 +312,7 @@ Use these `call-actor` arguments to convert one PNG. The `input` limits the work
 }
 ```
 
-Save the returned run ID and check its status with `get-actor-run`. When it is `SUCCEEDED`, call `get-key-value-store-record` with `{"runId":"YOUR_RUN_ID","recordKey":"OUTPUT"}`. Open `zipArchiveUrl` from the returned JSON. You can also download `ARCHIVE.zip` from **Storage → Key-value store** in the [same Apify run](https://console.apify.com/actors/runs). Keep signed download URLs private. If the launch response times out before returning an ID, check the Actor's recent runs by time and input before submitting the same request.
+Save the returned run ID and check its status with `get-actor-run`. When the run is `SUCCEEDED`, copy `storages.keyValueStores.default.id` from the run response. Use that ID to call `get-key-value-store-record` with `{"keyValueStoreId":"YOUR_STORE_ID","recordKey":"OUTPUT"}`. Open `zipArchiveUrl` from the returned JSON. You can also download `ARCHIVE.zip` from **Storage → Key-value store** in the [same Apify run](https://console.apify.com/actors/runs). Keep signed download URLs private. If the launch response times out before returning an ID, check the Actor's recent runs by time and input before submitting the same request.
 
 #### Use a prepaid Apify token
 

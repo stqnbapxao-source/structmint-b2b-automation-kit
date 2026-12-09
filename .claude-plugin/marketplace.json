@@ -27,7 +27,7 @@
         "r2-s3"
       ],
       "category": "data-extraction",
-      "version": "1.2.0"
+      "version": "1.2.5"
     },
     {
       "name": "structmint-pdf-ocr-tables",
@@ -63,7 +63,7 @@
         "mcp"
       ],
       "category": "media-processing",
-      "version": "1.0.0"
+      "version": "1.0.4"
     },
     {
       "name": "structmint-audio-whisper-rag",

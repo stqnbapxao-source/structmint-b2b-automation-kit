@@ -137,7 +137,8 @@ test('the main StructMint skill launches the same capped sample and keeps its ru
   assert.equal(skillExample.waitSecs, 0);
   assert.deepEqual(skillExample, guideExample);
   assert.match(sample, /get-actor-run/);
-  assert.match(sample, /get-key-value-store-record[^\n]*\{"runId":"YOUR_RUN_ID","recordKey":"OUTPUT"\}[^\n]*zipArchiveUrl/);
+  assert.match(sample, /storages\.keyValueStores\.default\.id/);
+  assert.match(sample, /get-key-value-store-record[^\n]*\{"keyValueStoreId":"YOUR_STORE_ID","recordKey":"OUTPUT"\}[^\n]*zipArchiveUrl/);
 });
 
 test('the Audio skill caps the 12-second clip and explains how to retrieve captions', () => {

@@ -1,6 +1,6 @@
 ---
 name: structmint-automation
-version: 1.2.4
+version: 1.2.5
 description: "Automate document OCR, deterministic PDF table extraction and diffing, Whisper podcast/video transcription, bulk media WebP/R2/S3 downloads, AI image upscaling, CSV/Excel deduplication, Google Sheets upserts, and bulk PageSpeed Core Web Vitals audits via StructMint's zero-dependency MCP server or Remote Streamable HTTP gateway."
 ---
 
@@ -56,7 +56,7 @@ You can [preview the WebP sample](https://stqnbapxao-source.github.io/structmint
 }
 ```
 
-Save the returned run ID. Use `get-actor-run` with that ID in `runId`. When the run is `SUCCEEDED`, call `get-key-value-store-record` with `{"runId":"YOUR_RUN_ID","recordKey":"OUTPUT"}` and open `zipArchiveUrl` from the returned JSON. You can also download `ARCHIVE.zip` from **Storage → Key-value store** in the [same Apify run](https://console.apify.com/actors/runs). Keep signed download URLs private. If the launch response times out before returning an ID, check the Actor's recent runs by time and input before submitting the same request.
+Save the returned run ID. Use `get-actor-run` with that ID in `runId`. When the run is `SUCCEEDED`, copy `storages.keyValueStores.default.id` from the run response. Use that ID to call `get-key-value-store-record` with `{"keyValueStoreId":"YOUR_STORE_ID","recordKey":"OUTPUT"}` and open `zipArchiveUrl` from the returned JSON. You can also download `ARCHIVE.zip` from **Storage → Key-value store** in the [same Apify run](https://console.apify.com/actors/runs). Keep signed download URLs private. If the launch response times out before returning an ID, check the Actor's recent runs by time and input before submitting the same request.
 
 #### Compare two editions of a public PDF
 
