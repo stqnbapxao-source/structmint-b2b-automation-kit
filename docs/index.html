@@ -882,6 +882,14 @@
             <div class="cta-row">
               <button class="btn" id="catalog-csv-dify-copy" type="button">Copy CSV for Dify</button>
             </div>
+            <div id="catalog-csv-dify-keys-panel" hidden>
+              <p class="estimate-notes">Dify ignores letter case and normalizes URL keys. Use the workbook JSON below to keep exact matches.</p>
+              <label for="catalog-csv-dify-keys">Matching columns in Dify</label>
+              <input id="catalog-csv-dify-keys" type="text" readonly spellcheck="false">
+              <button class="btn" id="catalog-csv-dify-keys-copy" type="button">Copy Dify matching columns</button>
+              <p id="catalog-csv-dify-keys-status" role="status"></p>
+            </div>
+            <p class="estimate-notes" id="catalog-csv-dify-match" aria-live="polite"></p>
             <div id="catalog-csv-dify-fallback" hidden>
               <label for="catalog-csv-dify-text">Comma-separated CSV for Dify</label>
               <textarea id="catalog-csv-dify-text" rows="5" readonly spellcheck="false"></textarea>
@@ -961,7 +969,7 @@
         renderDedupeCost();
       </script>
       <script type="module">
-        import { mountCatalogCsvInput } from './catalog-csv-input.mjs?v=10';
+        import { mountCatalogCsvInput } from './catalog-csv-input.mjs?v=11';
         mountCatalogCsvInput(document);
       </script>
     </section>

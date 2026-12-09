@@ -147,6 +147,7 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
   form.elements.csvText.listeners.input();
   await form.listeners.submit(submit);
   assert.equal(copy.disabled, true);
+  assert.match(controls.get('#catalog-csv-status').textContent, /whole catalog in Apify/);
   await copy.listeners.click();
   assert.equal(fallback.hidden, true);
   assert.equal(csv.value, '');
@@ -171,6 +172,11 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
   controls.get('#catalog-csv-sample').listeners.click();
   const input = JSON.parse(controls.get('#catalog-csv-json').value);
   assert.deepEqual(input.dedupeKeys, ['Supplier', 'sku']);
+  const difyKeys = controls.get('#catalog-csv-dify-keys');
+  assert.equal(difyKeys.value, 'Supplier,sku');
+  assert.equal(controls.get('#catalog-csv-dify-keys-panel').hidden, false);
+  await controls.get('#catalog-csv-dify-keys-copy').listeners.click();
+  assert.equal(difyKeys.selected, true);
   assert.match(controls.get('#catalog-csv-status').textContent, /Sample from two suppliers\. The preview keeps 2 of 3 rows/);
   assert.equal(controls.get('#dedupe-cost-form input[name="rows"]').value, 2);
   assert.equal(form.elements.csvText.value, 'sku;Price\n00201;12,50');
@@ -236,6 +242,24 @@ test('copies normalized Dify CSV and prepares the same capped workbook for Make 
   keys.listeners.change();
   assert.match(controls.get('#catalog-csv-status').textContent, /scientific notation in 1 row\./);
   assert.equal(JSON.parse(controls.get('#catalog-csv-json').value).csvText, rounded);
+
+  form.elements.csvText.value = 'sku,Title\nAB-12,red\nab-12,blue';
+  form.elements.csvText.listeners.input();
+  await form.listeners.submit(submit);
+  keys.querySelectorAll = () => [{ value: 'sku' }];
+  keys.listeners.change();
+  assert.match(controls.get('#catalog-csv-dify-match').textContent, /keep 1 row.*keeps 2/);
+  assert.equal(JSON.parse(controls.get('#catalog-csv-json').value).caseSensitive, true);
+  assert.equal(difyKeys.value, 'sku');
+
+  form.elements.csvText.value = '"supplier,code",sku\nACME,00105';
+  form.elements.csvText.listeners.input();
+  await form.listeners.submit(submit);
+  keys.querySelectorAll = () => [{ value: 'supplier,code' }];
+  keys.listeners.change();
+  assert.equal(controls.get('#catalog-csv-dify-keys-panel').hidden, true);
+  assert.match(controls.get('#catalog-csv-dify-match').textContent, /cannot accept/);
+  assert.deepEqual(JSON.parse(controls.get('#catalog-csv-json').value).dedupeKeys, ['supplier,code']);
 });
 
 test('reports malformed and ambiguous CSV before an Actor input can be copied', () => {

@@ -4,6 +4,7 @@ const MAX_INPUT_ROWS = 50_000;
 const MAX_INPUT_BYTES = 9 * 1024 * 1024;
 const MAX_MATCH_COLUMNS = 20;
 const DIFY_CATALOG_MAX_LENGTH = 20_000;
+const DIFY_MATCH_COLUMNS_MAX_LENGTH = 500;
 const SCIENTIFIC_NOTATION = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)[eE][+-]\d+$/;
 const encoder = new TextEncoder();
 const separators = { comma: ',', semicolon: ';', tab: '\t' };
@@ -97,13 +98,14 @@ function matchColumns(columns, selection) {
 }
 
 /**
- * Preview exact matches on the chosen CSV values before starting a run.
+ * Preview row counts for the chosen CSV match columns.
  * @param {{columns: string[], rows: string[][]}} catalog Previously checked CSV.
  * @param {string|string[]} selection Column or columns that must match together.
+ * @param {boolean} [caseSensitive=true] Whether to keep values that differ in letter case separate.
  * @returns {{outputRows: number, partialKeyRows: number, blankKeyRows: number, scientificKeyRows: number}} Estimated result count and rows with matching keys that look like scientific notation.
  * @throws {Error} If the key selection is unsupported.
  */
-export function previewCatalogMatches(catalog, selection) {
+export function previewCatalogMatches(catalog, selection, caseSensitive = true) {
   const indexes = matchColumns(catalog.columns, selection).map(key => catalog.columns.indexOf(key));
   const distinct = new Set();
   let partialKeyRows = 0;
@@ -117,7 +119,7 @@ export function previewCatalogMatches(catalog, selection) {
     }
     if (parts.includes('')) partialKeyRows++;
     if (parts.some(part => SCIENTIFIC_NOTATION.test(part))) scientificKeyRows++;
-    distinct.add(JSON.stringify(parts));
+    distinct.add(JSON.stringify(caseSensitive ? parts : parts.map(part => part.toLowerCase())));
   }
   return { outputRows: distinct.size + blankKeyRows, partialKeyRows, blankKeyRows, scientificKeyRows };
 }
@@ -181,6 +183,11 @@ export function mountCatalogCsvInput(page) {
   const difyCopy = page.querySelector('#catalog-csv-dify-copy');
   const difyFallback = page.querySelector('#catalog-csv-dify-fallback');
   const difyCsv = page.querySelector('#catalog-csv-dify-text');
+  const difyKeysPanel = page.querySelector('#catalog-csv-dify-keys-panel');
+  const difyKeys = page.querySelector('#catalog-csv-dify-keys');
+  const difyKeysCopy = page.querySelector('#catalog-csv-dify-keys-copy');
+  const difyKeysStatus = page.querySelector('#catalog-csv-dify-keys-status');
+  const difyMatchNote = page.querySelector('#catalog-csv-dify-match');
   const estimateRows = page.querySelector('#dedupe-cost-form input[name="rows"]');
   const estimateCap = page.querySelector('#dedupe-cost-form input[name="capUsd"]');
   const capNote = page.querySelector('#catalog-csv-cap-note');
@@ -193,7 +200,8 @@ export function mountCatalogCsvInput(page) {
   const mcpCopy = page.querySelector('#catalog-csv-mcp-copy');
   const mcpStatus = page.querySelector('#catalog-csv-mcp-status');
   if (!form || !fields || !keys || !priority || !sourceOrder || !json || !actions || !status || !copy || !sample
-    || !difyCopy || !difyFallback || !difyCsv || !estimateRows || !estimateCap || !capNote
+    || !difyCopy || !difyFallback || !difyCsv || !difyKeysPanel || !difyKeys || !difyKeysCopy
+    || !difyKeysStatus || !difyMatchNote || !estimateRows || !estimateCap || !capNote
     || !makeOptions || !makeUrl || !makeCopy || !makeStatus
     || !mcpOptions || !mcpJson || !mcpCopy || !mcpStatus) return;
 
@@ -229,6 +237,10 @@ export function mountCatalogCsvInput(page) {
     difyCopy.disabled = true;
     difyFallback.hidden = true;
     difyCsv.value = '';
+    difyKeysPanel.hidden = true;
+    difyKeys.value = '';
+    difyKeysStatus.textContent = '';
+    difyMatchNote.textContent = '';
     status.textContent = '';
     updateRunCap();
   }
@@ -275,7 +287,7 @@ export function mountCatalogCsvInput(page) {
     fields.hidden = false;
     difyCopy.disabled = catalog.csv.length > DIFY_CATALOG_MAX_LENGTH;
     status.textContent = `${rows} ${rowLabel}${scope}. The table estimates the charge if all rows are kept.`;
-    if (difyCopy.disabled) status.textContent += ' Split the CSV to fit the Dify sample limit of 20,000 characters.';
+    if (difyCopy.disabled) status.textContent += ' This CSV exceeds the Dify sample limit of 20,000 characters. Choose matching columns and use the workbook JSON to process the whole catalog in Apify.';
     keys.querySelector('input').focus();
   }
 
@@ -311,6 +323,10 @@ export function mountCatalogCsvInput(page) {
   function showMatchingPreview(selection) {
     json.value = '';
     actions.hidden = true;
+    difyKeysPanel.hidden = true;
+    difyKeys.value = '';
+    difyKeysStatus.textContent = '';
+    difyMatchNote.textContent = '';
     updateRunCap();
     if (!catalog) return;
     updateEstimate(catalog.rowCount);
@@ -325,6 +341,20 @@ export function mountCatalogCsvInput(page) {
       actions.hidden = false;
       updateRunCap();
       const notes = [`The preview keeps ${outputRows.toLocaleString('en-US')} of ${catalog.rowCount.toLocaleString('en-US')} rows.`];
+      const difySelection = selection.join(',');
+      if (difyCopy.disabled) {
+        difyMatchNote.textContent = 'Keep the catalog together. Use the workbook JSON to run it in Apify with the selected columns.';
+      } else if (selection.some(key => /[,\r\n]/.test(key)) || difySelection.length > DIFY_MATCH_COLUMNS_MAX_LENGTH) {
+        difyMatchNote.textContent = 'Dify cannot accept this set of column names in Matching columns. Use the workbook JSON to keep these exact columns.';
+      } else {
+        difyKeys.value = difySelection;
+        difyKeysPanel.hidden = false;
+        const { outputRows: foldedRows } = previewCatalogMatches(catalog, selection, false);
+        if (foldedRows < outputRows) {
+          const rowLabel = foldedRows === 1 ? 'row' : 'rows';
+          difyMatchNote.textContent = `Ignoring letter case would keep ${foldedRows.toLocaleString('en-US')} ${rowLabel}. The exact-match workbook preview keeps ${outputRows.toLocaleString('en-US')}.`;
+        }
+      }
       if (partialKeyRows) notes.push(`Rows with a partly blank key can still merge (${partialKeyRows.toLocaleString('en-US')}).`);
       if (blankKeyRows) notes.push(`Rows with an entirely blank key stay separate (${blankKeyRows.toLocaleString('en-US')}).`);
       if (scientificKeyRows) notes.push(`Check the original identifiers before running. A matching key looks like scientific notation in ${scientificKeyRows.toLocaleString('en-US')} ${scientificKeyRows === 1 ? 'row' : 'rows'}. If a spreadsheet rounded the IDs, export the matching columns as text from the original data.`);
@@ -393,6 +423,7 @@ export function mountCatalogCsvInput(page) {
 
   bindLaunchCopy(makeCopy, makeUrl, makeStatus, 'Make URL');
   bindLaunchCopy(mcpCopy, mcpJson, mcpStatus, 'Apify MCP arguments');
+  bindLaunchCopy(difyKeysCopy, difyKeys, difyKeysStatus, 'Dify matching columns');
 
   difyCopy.addEventListener('click', async () => {
     if (!catalog || difyCopy.disabled) return;
