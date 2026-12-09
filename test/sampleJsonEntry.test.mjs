@@ -330,6 +330,9 @@ test('each sample result links to the input that produces it', () => {
 test('the downloaded audio preview leads to the same capped n8n clip and recovery instructions', () => {
   const sample = html.match(/<li id="audio-example-output">([\s\S]*?)<\/li>/)?.[1];
   assert.match(sample, /href="#audio-n8n-trial">Try in n8n/);
+  const apifyTrial = html.match(/<div class="cta-row" id="audio-clip-example">([\s\S]*?)<div id="audio-n8n-trial">/)?.[1];
+  assert.match(apifyTrial, /Open the prefilled clip in Apify/);
+  assert.match(apifyTrial, /Maximum cost per run[\s\S]*?\$0\.01[\s\S]*?\$0\.00560/);
   const trial = html.match(/<div id="audio-n8n-trial">([\s\S]*?)<\/div>/)?.[1];
   assert.match(trial, /blob\/main\/workflows\/n8n\/11-podcast-rss-whisper-to-rag-markdown\.json/);
   assert.match(trial, /Import from File/);

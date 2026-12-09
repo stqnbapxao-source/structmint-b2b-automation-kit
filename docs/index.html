@@ -1360,10 +1360,11 @@
           <button class="btn" type="button" id="audio-clip-load" hidden>Load the 12-second clip</button>
           <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/byok-groq-whisper-ultra-low-cost-audio-transcriber">Open the prefilled clip in Apify</a>
         </div>
+        <p id="audio-clip-budget">For the prefilled Apify clip, use built-in Whisper Base at 2 GB with RAG off. In <strong>Run options</strong>, set <strong>Maximum cost per run</strong> to <strong>$0.01</strong>. The estimated Actor charge is <strong>$0.00560</strong> on Free or Bronze for two start events and one audio minute.</p>
         <div id="audio-n8n-trial">
           <h3>Try the 12-second clip in n8n</h3>
           <p>Open the <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json">n8n workflow JSON</a>, use <strong>Download raw file</strong>, then choose <strong>Import from File</strong> in n8n. Select the same Apify Header Auth credential in all four HTTP nodes.</p>
-          <p>In <strong>Manual Recovery Config</strong>, turn on <code>tryShortClip</code> and leave the run ID and episode URLs blank. Run <strong>Try Sample Feed Manually</strong> once. At 2 GB, the Actor event cap is <strong>$0.01</strong> and estimated events cost <strong>$0.00560</strong> on Free or Bronze. Open <strong>Keep Audio Caption Receipt</strong> for SRT, WebVTT and Markdown.</p>
+          <p>In <strong>Manual Recovery Config</strong>, turn on <code>tryShortClip</code> and leave the run ID and episode URLs blank. Run <strong>Try Sample Feed Manually</strong> once with the preset <strong>$0.01</strong> cap. Open <strong>Keep Audio Caption Receipt</strong> for SRT, WebVTT and Markdown.</p>
           <p>For your own RSS feed, turn off <code>tryShortClip</code> and use the calculator below to set the charge cap in <strong>Podcast Feed Config</strong>. The imported schedule starts inactive. If a run has already started, enter its ID in <strong>Manual Recovery Config</strong> to read its files.</p>
         </div>
         <form id="audio-cost-form" aria-describedby="audio-cost-notes" hidden>
