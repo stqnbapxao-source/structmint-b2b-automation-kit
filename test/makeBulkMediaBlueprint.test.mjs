@@ -77,13 +77,21 @@ function batchSummary(run, output) {
     runUrl: `https://console.apify.com/view/runs/${run.id}`,
   };
   const modules = { 8: status, 3: { data: output } };
-  return Object.fromEntries(reader.flow.find(node => node.id === 4).mapper.variables.map(({ name, value }) => [
-    name,
-    name === "zipRecordUrl"
-      ? value.replace("{{8.runId}}", run.id)
-        .replace("{{encodeURL(3.data.zipArchiveKey)}}", encodeURIComponent(output.zipArchiveKey ?? ""))
-      : valueAt(value, modules),
-  ]));
+  const fields = reader.flow.find(node => node.id === 4).mapper.variables;
+  return Object.fromEntries(fields.map(({ name, value }) => {
+    if (name === "zipRecordUrl") {
+      assert.equal(value, '{{if(equal(ifempty(3.data.zipArchiveKey; emptystring); emptystring); emptystring; join(add(emptyarray; "https://api.apify.com/v2/actor-runs/"; 8.runId; "/key-value-store/records/"; encodeURL(ifempty(3.data.zipArchiveKey; emptystring))); emptystring))}}');
+      const key = output.zipArchiveKey;
+      return [name, key ? 'https://api.apify.com/v2/actor-runs/' + run.id +
+        '/key-value-store/records/' + encodeURIComponent(key) : ''];
+    }
+    if (name === "batchStatus") {
+      assert.equal(value, '{{if(equal(3.data.status; "FAILED"); "FAILED"; if(equal(3.data.budgetLimitReached; true); "BUDGET_LIMIT"; if(ifempty(3.data.budgetSkippedCount; 0) > 0; "BUDGET_LIMIT"; 3.data.status)))}}');
+      const limited = output.budgetLimitReached === true || output.budgetSkippedCount > 0;
+      return [name, output.status !== "FAILED" && limited ? "BUDGET_LIMIT" : output.status];
+    }
+    return [name, valueAt(value, modules)];
+  }));
 }
 
 test("launcher sends one capped request and reports an ambiguous response without a retry branch", () => {
@@ -139,6 +147,7 @@ test("the summary retains partial ZIP output and maps a private archive to an au
   assert.equal(summary.runId, run.id);
   assert.equal(summary.runUrl, "https://console.apify.com/view/runs/existingRun");
   assert.equal(summary.outputStatus, "PARTIAL");
+  assert.equal(summary.batchStatus, "BUDGET_LIMIT");
   assert.equal(summary.budgetSkippedCount, 1);
   assert.equal(summary.zipArchiveKey, "catalog images.zip");
   assert.equal(summary.zipArchiveUrl, null);
@@ -169,6 +178,9 @@ test("the reader withholds empty, truncated, and failed per-file feeds while kee
   const manifest = reader.flow.find(node => node.id === 7);
   assert.equal(iterator.mapper.array, "{{5.data}}");
   assert.equal(manifest.mapper.variables.find(({ name }) => name === "zipArchiveUrl").value, "{{4.zipArchiveUrl}}");
+  for (const name of ["zipRecordUrl", "runUrl", "batchStatus", "budgetSkippedCount"]) {
+    assert.equal(manifest.mapper.variables.find(field => field.name === name).value, "{{4." + name + "}}");
+  }
   assert.equal(manifest.mapper.variables.find(({ name }) => name === "targetUrl").value, "{{ifempty(6.cloudUrl; 6.kvsUrl)}}");
 });
 
@@ -182,4 +194,32 @@ test("private bucket references are mapped directly from the existing run datase
   for (const [field, expected] of Object.entries(datasetRow)) {
     assert.equal(valueAt(variables[field], { 6: datasetRow }), expected);
   }
+});
+
+test("no archive link is emitted when download was skipped or the cap stopped the batch", () => {
+  const run = { id: "existingRun", status: "SUCCEEDED" };
+  const watch = batchSummary(run, {
+    status: "SUCCEEDED", downloadedCount: 0, watchSkippedCount: 2, zipArchiveKey: null,
+  });
+  assert.equal(watch.zipRecordUrl, "");
+  assert.equal(watch.watchSkippedCount, 2);
+  assert.equal(watch.batchStatus, "SUCCEEDED");
+
+  const budget = batchSummary(run, {
+    status: "SUCCEEDED", downloadedCount: 0, budgetSkippedCount: 2,
+    budgetLimitReached: true, zipArchiveKey: null,
+  });
+  assert.equal(budget.zipRecordUrl, "");
+  assert.equal(budget.batchStatus, "BUDGET_LIMIT");
+  assert.equal(budget.budgetSkippedCount, 2);
+  assert.equal(passes(5, { 8: { runStatus: "SUCCEEDED" }, 4: budget }), false);
+});
+
+test("the cap evidence can come from either field and an Actor failure takes priority", () => {
+  const run = { id: "existingRun", status: "SUCCEEDED" };
+  const base = { status: "SUCCEEDED", downloadedCount: 1, zipArchiveKey: "ARCHIVE.zip" };
+  assert.equal(batchSummary(run, base).batchStatus, "SUCCEEDED");
+  assert.equal(batchSummary(run, { ...base, budgetSkippedCount: 1 }).batchStatus, "BUDGET_LIMIT");
+  assert.equal(batchSummary(run, { ...base, budgetLimitReached: true }).batchStatus, "BUDGET_LIMIT");
+  assert.equal(batchSummary(run, { ...base, status: "FAILED", budgetLimitReached: true }).batchStatus, "FAILED");
 });

@@ -212,11 +212,19 @@
           },
           {
             "name": "zipRecordUrl",
-            "value": "https://api.apify.com/v2/actor-runs/{{8.runId}}/key-value-store/records/{{encodeURL(3.data.zipArchiveKey)}}"
+            "value": "{{if(equal(ifempty(3.data.zipArchiveKey; emptystring); emptystring); emptystring; join(add(emptyarray; \"https://api.apify.com/v2/actor-runs/\"; 8.runId; \"/key-value-store/records/\"; encodeURL(ifempty(3.data.zipArchiveKey; emptystring))); emptystring))}}"
           },
           {
             "name": "rejectedCount",
             "value": "{{3.data.rejectedCount}}"
+          },
+          {
+            "name": "batchStatus",
+            "value": "{{if(equal(3.data.status; \"FAILED\"); \"FAILED\"; if(equal(3.data.budgetLimitReached; true); \"BUDGET_LIMIT\"; if(ifempty(3.data.budgetSkippedCount; 0) > 0; \"BUDGET_LIMIT\"; 3.data.status)))}}"
+          },
+          {
+            "name": "watchSkippedCount",
+            "value": "{{3.data.watchSkippedCount}}"
           }
         ],
         "scope": "roundtrip"
@@ -358,6 +366,22 @@
           {
             "name": "zipArchiveUrl",
             "value": "{{4.zipArchiveUrl}}"
+          },
+          {
+            "name": "runUrl",
+            "value": "{{4.runUrl}}"
+          },
+          {
+            "name": "zipRecordUrl",
+            "value": "{{4.zipRecordUrl}}"
+          },
+          {
+            "name": "batchStatus",
+            "value": "{{4.batchStatus}}"
+          },
+          {
+            "name": "budgetSkippedCount",
+            "value": "{{4.budgetSkippedCount}}"
           }
         ],
         "scope": "roundtrip"
