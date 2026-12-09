@@ -41,7 +41,7 @@ const listing = {
 function format(summary, records, options = {}) {
   const linked = {
     'Check Apify Run Status': { runId, runUrl, apifyStatus: options.apifyStatus ?? 'SUCCEEDED' },
-    'Read Remote Jobs OUTPUT': { statusCode: options.summaryStatus ?? 200, body: JSON.stringify(summary) },
+    'Read Remote Jobs OUTPUT': options.summaryResponse ?? { statusCode: 200, body: JSON.stringify(summary) },
   };
   const script = '(() => {\n' + formatter.parameters.jsCode + '\n})()';
   const result = runInNewContext(script, {
@@ -49,7 +49,7 @@ function format(summary, records, options = {}) {
       itemMatching: () => ({ json: linked[name] }),
       first: () => ({ json: linked[name] }),
     }),
-    $input: { first: () => ({ json: { statusCode: options.datasetStatus ?? 200, body: records } }) },
+    $input: { first: () => ({ json: options.datasetResponse ?? { statusCode: 200, body: records } }) },
   });
   return JSON.parse(JSON.stringify(result[0].json));
 }
@@ -60,6 +60,9 @@ test('keeps one capped launch for the schedule and lets manual recovery bypass l
   assert.equal(requests.length, 4);
   assert.equal(launches.length, 1);
   assert.ok(requests.every(node => node.parameters.genericAuthType === 'httpHeaderAuth' && !node.credentials && !node.retryOnFail));
+  assert.deepEqual(requests.filter(node => node.onError === 'continueRegularOutput').map(node => node.name), [
+    'Read Remote Jobs OUTPUT', 'Read Remote Jobs Dataset',
+  ]);
   const launch = new URL(launches[0].parameters.url);
   assert.match(launch.pathname, /\/runs$/);
   assert.equal(launch.searchParams.get('maxTotalChargeUsd'), '0.05');
@@ -128,9 +131,41 @@ test('keeps healthy empty feeds quiet and skips inconsistent optional counts', (
   assert.doesNotMatch(result.digestMarkdown, /Remote OK: .* dropped before delivery/);
 });
 
-test('raises errors on unavailable data and warns when delivery cannot be verified', () => {
-  assert.throws(() => format(healthy, [], { summaryStatus: 404 }), /OUTPUT.*HTTP 404.*RemoteWatchExample/);
-  assert.throws(() => format(healthy, [], { datasetStatus: 500 }), /existing Remote Jobs Dataset.*RemoteWatchExample/);
+test('notifies on a timed-out run with missing OUTPUT and keeps any partial jobs out', () => {
+  const result = format(healthy, [listing], { summaryResponse: { statusCode: 404 }, apifyStatus: 'TIMED-OUT' });
+  assert.equal(result.status, 'REVIEW_RUN');
+  assert.equal(result.shouldNotify, true);
+  assert.equal(result.deliveredCount, null);
+  assert.equal(result.deliveredBySource, null);
+  assert.deepEqual(result.jobs, []);
+  assert.equal(result.digestId, `${runId}:read-review`);
+  assert.match(result.digestMarkdown, /OUTPUT.*HTTP 404.*TIMED-OUT.*RemoteWatchExample/s);
+  assert.doesNotMatch(result.digestMarkdown, /Backend Developer/);
+});
+
+test('notifies on a failed read even after successful execution, then allows the verified digest', () => {
+  const summary = { ...healthy, deliveredCount: 1 };
+  const unreadable = format(summary, [listing], { datasetResponse: { statusCode: 500 } });
+  assert.match(unreadable.digestMarkdown, /existing Remote Jobs Dataset.*HTTP 500.*RemoteWatchExample/s);
+  assert.equal(unreadable.shouldNotify, true);
+  assert.equal(unreadable.digestId, `${runId}:read-review`);
+  assert.deepEqual(unreadable.jobs, []);
+  const recovered = format(summary, [listing]);
+  assert.equal(recovered.status, 'NEW_JOBS');
+  assert.equal(recovered.digestId, runId);
+  assert.equal(recovered.jobs[0].jobId, listing.jobId);
+
+  const requestError = { error: 'Socket interrupted' };
+  const unavailable = format(summary, [listing], { summaryResponse: requestError, datasetResponse: requestError });
+  assert.equal(unavailable.shouldNotify, true);
+  assert.equal(unavailable.warnings.length, 2);
+  assert.doesNotMatch(unavailable.digestMarkdown, /Socket interrupted/);
+  const malformed = format(summary, [listing], { summaryResponse: { statusCode: 200, body: 'not JSON' } });
+  assert.match(malformed.digestMarkdown, /OUTPUT was not valid JSON/);
+  assert.equal(malformed.newJobsCount, 0);
+});
+
+test('warns when the checkpoint or delivery counts cannot be verified', () => {
   const failed = format({
     ...healthy, status: 'RUNTIME_ERROR', checkpointStatus: 'pending', deliveredCount: 1,
     errorMessage: 'Watch delivery failed.',
