@@ -14,7 +14,7 @@ assert.ok(script, 'The published Audio estimator imports its formatter');
  * @returns {object} Displayed charges and the prepared Audio input if requested.
  * @throws {Error} If the estimator cannot render with the supplied controls.
  */
-function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', largestFileMiB = '', urls, provider = 'groq', nextDurations, audioSource = 'files', watchNamespace = '' }) {
+function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', largestFileMiB = '', urls, provider = 'groq', nextDurations, audioSource = 'files', watchNamespace = '', useVerifiedExample = false }) {
   const rows = ['start', 'minute', 'rag'].map(event => ({ dataset: { event }, cells: [null, {}, {}, {}] }));
   const listeners = {};
   const form = {
@@ -28,6 +28,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
       watchNamespace: { value: watchNamespace }, makeUrl: { value: '' },
     },
     addEventListener: (type, handler) => { listeners[type] = handler; },
+    requestSubmit() { listeners.submit({ preventDefault() {} }); },
   };
   const total = {};
   const error = {};
@@ -38,6 +39,8 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
   const openAiRetirement = {};
   const runUrlsLabel = {};
   const runSourceNotes = {};
+  const runConfig = { open: false };
+  const verifiedExample = { addEventListener: (type, handler) => { listeners.verifiedExample = handler; } };
   const runCopy = { addEventListener: () => {} };
   const selectors = new Map([
     ['#audio-cost-form', form], ['#audio-cost-total', total], ['#audio-cost-error', error],
@@ -46,6 +49,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     ['#audio-openai-retirement', openAiRetirement],
     ['#audio-make-copy', runCopy],
     ['#audio-run-urls-label', runUrlsLabel], ['#audio-run-source-notes', runSourceNotes],
+    ['#audio-run-config', runConfig], ['#audio-verified-example', verifiedExample],
   ]);
   runInNewContext(script, {
     formatActorCharge,
@@ -53,7 +57,8 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     URL,
   });
   assert.equal(form.hidden, false);
-  if (urls !== undefined) listeners.submit({ preventDefault() {} });
+  if (useVerifiedExample) listeners.verifiedExample();
+  else if (urls !== undefined) form.requestSubmit();
   if (nextDurations !== undefined) {
     form.elements.durations.value = nextDurations;
     listeners.input();
@@ -65,6 +70,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
     input: form.elements.runInput.value ? JSON.parse(form.elements.runInput.value) : null,
     makeUrl: form.elements.makeUrl.value,
     runHidden: runResult.hidden,
+    runConfigOpen: runConfig.open,
     providerHidden: runProvider.hidden,
     openAiRetirementHidden: openAiRetirement.hidden,
     runStatus: runStatus.textContent,
@@ -79,6 +85,33 @@ test('matches the no-key clip and the D-04 4 GB RAG quote at each tier', () => {
   for (const [tier, total] of [['free', '$0.34020'], ['bronze', '$0.33920'], ['silver', '$0.30870'], ['gold', '$0.27820']]) {
     assert.equal(estimate({ durations: '59:07', tier, memoryGb: '4', includeRag: true }).total, total);
   }
+});
+
+test('loads the verified 59-minute run at the selected pricing tier', () => {
+  assert.match(page, /href="#audio-cost" id="audio-verified-example"/);
+  const result = estimate({
+    durations: '12:00', engine: 'byok', tier: 'silver', memoryGb: '1', largestFileMiB: '300',
+    audioSource: 'feed', watchNamespace: 'other-podcast', useVerifiedExample: true,
+  });
+  assert.equal(result.runConfigOpen, true);
+  assert.equal(result.runHidden, false);
+  assert.deepEqual(result.input.mediaUrls, [
+    'https://archive.org/download/iliad_of_homer_1011_librivox/theiliadofhomer_02_homer.mp3',
+  ]);
+  assert.equal(result.input.modelSize, 'base');
+  assert.equal(result.input.byokProvider, 'none');
+  assert.equal(result.input.maxDurationMinutes, 70);
+  assert.equal(result.input.maxFileSizeMb, undefined);
+  assert.equal(result.input.includeSrt && result.input.includeVtt && result.input.includeRagChunks, true);
+  assert.equal(result.input.watchMode, false);
+  assert.equal(result.input.watchNamespace, undefined);
+  assert.equal(result.total, '$0.30870');
+  const launcher = new URL(result.makeUrl);
+  assert.equal(launcher.searchParams.get('memory'), '4096');
+  assert.equal(launcher.searchParams.get('maxTotalChargeUsd'), '0.31');
+  const free = estimate({ durations: '60:00', useVerifiedExample: true });
+  assert.equal(free.total, '$0.34020');
+  assert.equal(new URL(free.makeUrl).searchParams.get('maxTotalChargeUsd'), '0.35');
 });
 
 test('shows the OpenAI retirement note only for OpenAI BYOK without changing the quote', () => {

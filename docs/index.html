@@ -425,7 +425,7 @@
           <a href="./sample-outputs/pdf-fee-schedule-cell-changes.csv" download>Download before-and-after cells</a> or <a href="#pdf-compare-sample">run the same comparison on Apify</a>. For recurring comparisons on public reports, enable cell-value storage in the <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/09-pdf-structured-tables-change-watch.json">n8n template</a> and seed a fresh baseline.
         </li>
       </ul>
-      <p>For larger examples, download the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/bulk-media-50-webp-archive.zip">50-image WebP ZIP</a>, the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/dedupe-10k-output.xlsx">7,200-row Excel workbook</a>, or the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/audio-59m-transcript.vtt">59-minute LibriVox captions (WebVTT)</a>.</p>
+      <p>For larger examples, download the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/bulk-media-50-webp-archive.zip">50-image WebP ZIP</a>, the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/dedupe-10k-output.xlsx">7,200-row Excel workbook</a>, or the <a href="https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples/resolve/9311f079428c1f668acbc61792ccd1f115bf5f7b/scale-proof-2026-12-08/audio-59m-transcript.vtt">59-minute LibriVox captions (WebVTT)</a>. <a href="#audio-cost" id="audio-verified-example">Load the 59-minute Audio estimate and input</a>.</p>
       <div class="csv-panel" id="pdf-edition-compare">
         <h3>Compare your own PDF editions</h3>
         <p>Use public, text-based reports. The Actor compares the later edition against the earlier one in a single run. On Apify Free, use up to 25 pages and 10 MB per PDF for a complete comparison.</p>
@@ -1186,7 +1186,7 @@
           </div>
           <p id="audio-file-size-note" class="estimate-notes">Enter the largest download size if you know it. The Actor defaults to 150 MiB per file and supports up to 500 MiB. Each MiB is 1,048,576 bytes.</p>
           <p><label><input type="checkbox" name="includeRag"> Include RAG chunks</label></p>
-          <details class="sample-json">
+          <details class="sample-json" id="audio-run-config">
             <summary>Prepare Actor input for this batch</summary>
             <label for="audio-run-source">Audio source</label>
             <select id="audio-run-source" name="audioSource">
@@ -1263,6 +1263,8 @@
         const audioMakeCopy = document.querySelector('#audio-make-copy');
         const audioRunUrlsLabel = document.querySelector('#audio-run-urls-label');
         const audioRunSourceNotes = document.querySelector('#audio-run-source-notes');
+        const audioRunConfig = document.querySelector('#audio-run-config');
+        const audioVerifiedExample = document.querySelector('#audio-verified-example');
 
         /**
          * Parses a single m:ss duration, rounding up any started minute.
@@ -1437,6 +1439,26 @@
           }
         }
 
+        /**
+         * Loads the public LibriVox benchmark and generates its input using the selected pricing tier.
+         * @returns {void}
+         */
+        function loadVerifiedAudioExample() {
+          const { durations, engine, maxDurationMinutes, largestFileMiB, memoryGb, includeRag, audioSource, mediaUrls, watchNamespace } = audioCostForm.elements;
+          durations.value = '59:07';
+          engine.value = 'local';
+          maxDurationMinutes.value = '70';
+          largestFileMiB.value = '';
+          memoryGb.value = '4';
+          includeRag.checked = true;
+          audioSource.value = 'files';
+          mediaUrls.value = 'https://archive.org/download/iliad_of_homer_1011_librivox/theiliadofhomer_02_homer.mp3';
+          watchNamespace.value = '';
+          audioRunConfig.open = true;
+          audioCostForm.requestSubmit();
+        }
+
+        audioVerifiedExample.addEventListener('click', loadVerifiedAudioExample);
         audioCostForm.addEventListener('input', renderAudioCost);
         audioCostForm.addEventListener('submit', prepareAudioRunInput);
         audioRunCopy.addEventListener('click', copyAudioRunValue);
