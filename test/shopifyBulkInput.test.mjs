@@ -30,6 +30,7 @@ function setupShopifyForm() {
     productCsv: { files: [] },
     pastedCsv: { value: 'Image Src\nhttps://example.test/customer.png\n' },
     previousDataset: { files: [] },
+    retryMissingUrls: { checked: false },
   };
   elements.batchSize.value = '1';
   const form = page.querySelector('#shopify-csv-form');
@@ -310,6 +311,54 @@ test('prepares a custom-sized batch after excluding files already archived', () 
   assert.deepEqual(prepared.input.urlsText.split('\n'), urls.slice(15, 38));
   assert.throws(() => prepareShopifyBulkInput(csv, 23.5), /batch size/);
   assert.throws(() => prepareShopifyBulkInput(csv, 50001), /batch size/);
+});
+
+test('resumes the catalog after missing links while preserving transient failures and explicit retries', async () => {
+  const [absent, gone, temporary, untried] = ['missing', 'gone', 'busy', 'new'].map(name => `https://example.test/${name}.jpg`);
+  const { dispatch, elements, nodes } = setupShopifyForm();
+  elements.pastedCsv.value = `Image Src\n${[absent, gone, temporary, untried].join('\n')}`;
+  elements.batchSize.value = '2';
+  elements.archiveMode.value = 'webp';
+  elements.previousDataset.files = [{ name: 'earlier.json', async text() {
+    return JSON.stringify([
+      { sourceUrl: absent, status: 'failed', httpStatus: 404 },
+      { sourceUrl: gone, status: 'failed', httpStatus: 410 },
+      { sourceUrl: temporary, status: 'failed', httpStatus: 503 },
+    ]);
+  } }];
+  const output = nodes.get('#shopify-csv-json');
+  const status = nodes.get('#shopify-csv-status');
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.deepEqual(JSON.parse(output.value).urlsText.split('\n'), [temporary, untried]);
+  assert.match(status.textContent, /2 URLs returned 404 or 410/);
+
+  elements.retryMissingUrls.checked = true;
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.deepEqual(JSON.parse(output.value).urlsText.split('\n'), [absent, gone]);
+  assert.equal(JSON.parse(output.value).maxTotalChargeUsd, 0.40);
+
+  elements.pastedCsv.value = `Image Src\n${absent}\n${gone}`;
+  elements.retryMissingUrls.checked = false;
+  await dispatch('#shopify-csv-form', 'submit');
+  assert.equal(output.value, '');
+  assert.match(status.textContent, /2 URLs returned 404 or 410/);
+  assert.doesNotMatch(status.textContent, /cover all/);
+});
+
+test('uses the latest origin response across exports and ignores later budget-only rows', () => {
+  const url = 'https://example.test/repaired.png';
+  const csv = `Image Src\n${url}`;
+  const previous = { archives: [
+    { name: 'repaired.json', rows: [{ sourceUrl: url, status: 'downloaded', httpStatus: 200, processedAt: '2026-12-09T02:00:00Z' }] },
+    { name: 'earlier.json', rows: [{ sourceUrl: url, status: 'failed', httpStatus: 404, processedAt: '2026-12-09T01:00:00Z' }] },
+    { name: 'capacity.json', rows: [{ sourceUrl: url, status: 'budget_skipped', httpStatus: null, processedAt: '2026-12-09T03:00:00Z' }] },
+  ] };
+  assert.equal(prepareShopifyBulkInput(csv, null, previous).input.urlsText, url);
+  previous.archives.shift();
+  const blocked = prepareShopifyBulkInput(csv, null, previous);
+  assert.equal(blocked.input, null);
+  assert.equal(blocked.unavailable, 1);
+  assert.equal(blocked.completed, 0);
 });
 
 test('passes the chosen Actor event cap for both archive modes and rejects invalid amounts', () => {

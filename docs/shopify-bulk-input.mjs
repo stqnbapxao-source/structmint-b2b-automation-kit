@@ -67,16 +67,23 @@ function matchesArchiveMode(file, archiveMode) {
  * Index one legacy dataset or multiple named exports, resolving duplicates within each ZIP.
  * @param {unknown} source A dataset array, or an object containing named archive exports.
  * @param {'webp'|'original'|null} archiveMode Expected archive mode, or null to match any archived file.
- * @returns {{entries: Map<string, {status: string, zipEntry: string, archive: string}>, named: boolean}} Best available entry per URL.
+ * @returns {{entries: Map<string, {status: string, zipEntry: string, archive: string}>, lastResponse: Map<string, {time: number, missing: boolean}>, named: boolean}} ZIP entries and most recent known source responses.
  * @throws {Error} If any included export is malformed.
  */
 function indexArchiveExports(source, archiveMode = null) {
   const named = Array.isArray(source?.archives);
   const archives = named ? source.archives : [{ name: '', rows: source }];
   const entries = new Map();
+  const lastResponse = new Map();
   for (const [index, archive] of archives.entries()) {
     const byUrl = indexArchiveDataset(archive.rows);
     for (const [url, record] of byUrl) {
+      if (Number.isInteger(record.httpStatus)) {
+        const time = Date.parse(record.processedAt) || 0;
+        if (time >= (lastResponse.get(url)?.time ?? 0)) {
+          lastResponse.set(url, { time, missing: record.status === 'failed' && [404, 410].includes(record.httpStatus) });
+        }
+      }
       const file = archiveFileForUrl(byUrl, url);
       const zipEntry = file && matchesArchiveMode(file, archiveMode) ? file.zipEntryPath : '';
       const status = file && !zipEntry ? 'different_archive_mode' : record.status;
@@ -90,7 +97,7 @@ function indexArchiveExports(source, archiveMode = null) {
       }
     }
   }
-  return { entries, named };
+  return { entries, lastResponse, named };
 }
 
 /**
@@ -100,10 +107,11 @@ function indexArchiveExports(source, archiveMode = null) {
  * @param {unknown} [previousDataset=null] One prior dataset or {archives: [{name, rows}]} for ZIPs the user has kept.
  * @param {'webp'|'original'} [archiveMode='webp'] Convert to WebP or archive the downloaded file as served.
  * @param {number|null} [maxTotalChargeUsd=null] Optional Actor event cap in whole cents.
- * @returns {{input: object|null, count: number, deferred: number, completed: number, otherFormat: number, duplicates: number, invalid: number}} Actor input and URL counts. Input is null when all images already have a matching ZIP entry.
+ * @param {boolean} [retryMissingUrls=false] Include URLs whose last recorded source response was HTTP 404 or 410.
+ * @returns {{input: object|null, count: number, deferred: number, completed: number, otherFormat: number, unavailable: number, duplicates: number, invalid: number}} Actor input and URL counts. Input is null if there are no eligible files.
  * @throws {Error} If the CSV, prior dataset, batch size, archive mode, or optional Actor event cap is invalid.
  */
-export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset = null, archiveMode = 'webp', maxTotalChargeUsd = null) {
+export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset = null, archiveMode = 'webp', maxTotalChargeUsd = null, retryMissingUrls = false) {
   if (batchLimit !== null && (!Number.isInteger(batchLimit) || batchLimit < 1 || batchLimit > MAX_FILES)) {
     throw new Error('Choose a batch size from 1 to 50,000 image URLs.');
   }
@@ -137,12 +145,13 @@ export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset 
     }
   }
   if (!urls.size) throw new Error('No HTTP or HTTPS image URLs found in the supported columns.');
-  const previous = previousDataset === null ? new Map() : indexArchiveExports(previousDataset, archiveMode).entries;
+  const previous = previousDataset === null ? null : indexArchiveExports(previousDataset, archiveMode);
   const catalog = [...urls];
-  if (previousDataset !== null && !catalog.some(url => previous.has(url))) {
+  if (previous && !catalog.some(url => previous.entries.has(url))) {
     throw new Error('The previous run exports have no image URLs from this catalog. Choose the Output JSON for this catalog.');
   }
-  const remaining = catalog.filter(url => !previous.get(url)?.zipEntry);
+  const pending = catalog.filter(url => !previous?.entries.get(url)?.zipEntry);
+  const remaining = retryMissingUrls ? pending : pending.filter(url => !previous?.lastResponse.get(url)?.missing);
   if (batchLimit === null && remaining.length > MAX_FILES) {
     throw new Error('Bulk Media accepts up to 50,000 files per run. Choose a smaller batch or split the CSV.');
   }
@@ -168,8 +177,9 @@ export function prepareShopifyBulkInput(csv, batchLimit = null, previousDataset 
     } : null,
     count: selected.length,
     deferred: remaining.length - selected.length,
-    completed: catalog.length - remaining.length,
-    otherFormat: remaining.filter(url => previous.get(url)?.status === 'different_archive_mode').length,
+    completed: catalog.length - pending.length,
+    otherFormat: pending.filter(url => previous?.entries.get(url)?.status === 'different_archive_mode').length,
+    unavailable: pending.length - remaining.length,
     duplicates,
     invalid,
   };
@@ -264,7 +274,7 @@ export function setupShopifyBulkInput(page) {
   const sample = page.querySelector('#shopify-csv-sample');
   const prepareButton = form.querySelector('button[type="submit"]');
   const sampleFile = page.querySelector('#shopify-csv-sample-file');
-  const { batchSize, customBatchSize, eventCapUsd } = form.elements;
+  const { batchSize, customBatchSize, eventCapUsd, retryMissingUrls } = form.elements;
   const customLimit = page.querySelector('#shopify-csv-custom-limit');
   const mappingForm = page.querySelector('#shopify-archive-map-form');
   const mappingStatus = page.querySelector('#shopify-map-status');
@@ -356,9 +366,14 @@ export function setupShopifyBulkInput(page) {
       const mode = form.elements.archiveMode.value;
       const prepared = isSample
         ? prepareShopifyBulkInput(csv, 2, null, 'webp', 0.01)
-        : prepareShopifyBulkInput(csv, selectedLimit === '' ? null : Number(limit), previousDataset, mode, Number(eventCapUsd.value));
+        : prepareShopifyBulkInput(csv, selectedLimit === '' ? null : Number(limit), previousDataset, mode, Number(eventCapUsd.value), retryMissingUrls.checked);
+      const missing = prepared.unavailable
+        ? ` ${prepared.unavailable.toLocaleString('en-US')} ${prepared.unavailable === 1 ? 'URL returned' : 'URLs returned'} 404 or 410 in an earlier run. Review the links before choosing to retry them.`
+        : '';
       if (!prepared.input) {
-        status.textContent = `The selected ZIP exports cover all ${prepared.completed.toLocaleString('en-US')} unique images in this catalog.`;
+        status.textContent = missing
+          ? `No eligible URLs for this batch. ${prepared.completed.toLocaleString('en-US')} already have a matching ZIP entry.${missing}`
+          : `The selected ZIP exports cover all ${prepared.completed.toLocaleString('en-US')} unique images in this catalog.`;
         return;
       }
       count = prepared.count;
@@ -371,7 +386,7 @@ export function setupShopifyBulkInput(page) {
         : '';
       const sampleCap = isSample ? ' The sample uses a $0.01 Actor cap.' : '';
       const imageLabel = count === 1 ? 'unique image URL' : 'unique image URLs';
-      status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred}${otherFormat} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.${sampleCap}`;
+      status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred}${missing}${otherFormat} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.${sampleCap}`;
       const budget = estimateShopifyBudget(count, prepared.input.optimizeImages, prepared.input.maxTotalChargeUsd);
       smallerBatch = budget.smallerBatch;
       budgetWarning.textContent = budget.warning;
