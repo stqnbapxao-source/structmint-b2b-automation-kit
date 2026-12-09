@@ -42,7 +42,7 @@ test('each valid sample input points to its Actor form and retains the intended 
   const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));
   assert.deepEqual(Object.keys(json), [
     'catalog-sample-input', 'webp-sample-input', 'bulk-mixed-input', 'audio-sample-input',
-    'pdf-sample-input', 'pdf-compare-input', 'pdf-wrapped-fee-input', 'pdf-section-key-input',
+    'ocr-hybrid-input', 'pdf-sample-input', 'pdf-compare-input', 'pdf-wrapped-fee-input', 'pdf-section-key-input',
   ]);
   assert.deepEqual(json['catalog-sample-input'].records.map(record => record.sku), ['00105', '00105']);
   assert.deepEqual(json['catalog-sample-input'].dedupeKeys, ['sku']);
@@ -69,6 +69,18 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(json['audio-sample-input'].byokProvider, 'none');
   assert.equal(json['audio-sample-input'].includeVtt, true);
   assert.equal(json['audio-sample-input'].includeRagChunks, false);
+  assert.deepEqual(json['ocr-hybrid-input'], {
+    urls: ['https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark/resolve/f1313a16698c792aa7674cf4461c385777b25d30/02_hybrid_digital_and_scanned_schedule.pdf'],
+    ocrMode: 'auto',
+    maxFiles: 1,
+    maxPagesPerPdf: 2,
+    includeMarkdown: true,
+    saveFilesToKvs: true,
+  });
+  const hybrid = section.split('id="ocr-hybrid-sample"')[1].split('id="pdf-sample-input"')[0];
+  assert.match(hybrid, /\$0\.00310.*2 GB.*\$0\.01/);
+  assert.match(hybrid, /data-copy-input="ocr-hybrid-input"/);
+  assert.match(hybrid, /console\.apify\.com\/actors\/lpNKRMJGdNxaqLLgP\?/);
   assert.equal(json['pdf-sample-input'].watchMode, false);
   assert.equal(json['pdf-sample-input'].pdfUrls.length, 1);
   assert.match(json['pdf-sample-input'].pdfUrls[0], /\/samples\/public-cloud-fee-schedule-q4-2026\.pdf$/);
@@ -126,6 +138,7 @@ test('each valid sample input points to its Actor form and retains the intended 
   const forms = [...section.matchAll(/href="(https:\/\/console\.apify\.com\/actors\/[^"]+)"/g)].map(([, link]) => new URL(link));
   assert.deepEqual(forms.map(url => url.pathname), [
     '/actors/iWnUQnzjymvDBjVAV', '/actors/szxBZWVjoOwVr1MXL', '/actors/szxBZWVjoOwVr1MXL', '/actors/Dc3moxoOnHkdwRRAI',
+    '/actors/lpNKRMJGdNxaqLLgP',
     '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC', '/actors/DCkQiVeERzDAvz1VC',
   ]);
   assert.ok(forms.every(url => url.pathname.endsWith(`/${url.searchParams.get('addFromActorId')}`)));

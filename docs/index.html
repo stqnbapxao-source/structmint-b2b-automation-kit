@@ -305,6 +305,24 @@
               <a class="btn" href="https://console.apify.com/actors/Dc3moxoOnHkdwRRAI?addFromActorId=Dc3moxoOnHkdwRRAI" target="_blank" rel="noopener" aria-label="Open audio transcriber input">Open Actor input</a>
             </div>
           </div>
+          <div id="ocr-hybrid-sample">
+            <label for="ocr-hybrid-input">Two-page PDF with digital text and a scanned page</label>
+            <p>Open the <a href="https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark/resolve/f1313a16698c792aa7674cf4461c385777b25d30/02_hybrid_digital_and_scanned_schedule.pdf">same synthetic PDF used in the benchmark</a>. The recorded result has one text-layer page and one OCR page. Estimated Actor charge is <strong>$0.00310</strong> on Free at 2 GB. Set <strong>Maximum cost per run</strong> to <strong>$0.01</strong> in Apify.</p>
+            <textarea id="ocr-hybrid-input" rows="8" readonly>{
+  "urls": ["https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark/resolve/f1313a16698c792aa7674cf4461c385777b25d30/02_hybrid_digital_and_scanned_schedule.pdf"],
+  "ocrMode": "auto",
+  "maxFiles": 1,
+  "maxPagesPerPdf": 2,
+  "includeMarkdown": true,
+  "saveFilesToKvs": true
+}</textarea>
+            <p>After the run, check <code>textLayerPagesCount</code> and <code>ocrPagesCount</code> in the Dataset result. Download <code>OUTPUT.md</code> from the key-value store and check both page headings.</p>
+            <div class="sample-json-actions">
+              <button type="button" class="btn" data-copy-input="ocr-hybrid-input" data-copy-status="ocr-hybrid-copy-status" aria-label="Copy two-page hybrid OCR JSON" hidden>Copy JSON</button>
+              <a class="btn" href="https://console.apify.com/actors/lpNKRMJGdNxaqLLgP?addFromActorId=lpNKRMJGdNxaqLLgP" target="_blank" rel="noopener" aria-label="Open PDF OCR input">Open Actor input</a>
+            </div>
+            <p id="ocr-hybrid-copy-status" role="status"></p>
+          </div>
           <div>
             <label for="pdf-sample-input">PDF table extraction</label>
             <textarea id="pdf-sample-input" rows="6" readonly>{
@@ -1603,6 +1621,7 @@
           </div>
           <div class="card-links">
             <a href="https://apify.com/structmint/pdf-image-ocr-text-extractor/examples/scanned-pdf-to-markdown-ocr">Try the three-page OCR sample &rarr;</a>
+            <a href="#ocr-hybrid-sample">Try a two-page hybrid PDF &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/14-scanned-pdf-ocr-markdown-extract.json">Use the n8n OCR workflow &rarr;</a>
             <a href="https://apify.com/structmint/pdf-image-ocr-text-extractor">Run OCR on your own file &rarr;</a>
             <a href="https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark">Open OCR Benchmark</a>
