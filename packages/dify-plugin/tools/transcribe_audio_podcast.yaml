@@ -6,8 +6,17 @@ identity:
 description:
   human:
     en_US: Transcribe public audio/video URLs, Podcast RSS 2.0/Atom feeds, or Apify Dataset media URLs to plain text, SRT/VTT captions, timestamped Markdown, and token-bounded RAG chunks using local Whisper INT8 CPU or BYOK (Groq, OpenAI, Deepgram).
-  llm: Transcribe audio files, video files, voice notes, or Podcast RSS feeds into text, SRT/VTT subtitles, Markdown transcripts, and RAG chunks using StructMint's audio-podcast-transcriber Apify Actor. Supply media_urls, rss_feed_urls, and/or source_dataset_id.
+  llm: Transcribe audio, video, voice notes, or Podcast RSS with StructMint on Apify. Start with media_urls, rss_feed_urls, and/or source_dataset_id. If a prior call returned a run_id with a pending or unavailable result, pass it as existing_run_id with no new media inputs to read the same run.
 parameters:
+  - name: existing_run_id
+    type: string
+    required: false
+    label:
+      en_US: Existing Apify Audio Run ID
+    human_description:
+      en_US: Read a previous Audio run using its Apify run ID. Clear any new media, RSS, or dataset inputs when using a run ID.
+    llm_description: Set this to the run_id from an earlier call to retrieve the existing result. Leave all new source fields empty. No new Actor is started.
+    form: llm
   - name: media_urls
     type: string
     required: false
@@ -182,7 +191,19 @@ output_schema:
       description: Canonical StructMint Apify Actor identifier executed.
     max_spend_usd:
       type: number
-      description: USD spend cap enforced on the Apify run.
+      description: USD spend cap when reported for the Apify run. May be unavailable for older runs.
+    run_id:
+      type: string
+      description: Confirmed Apify run ID to pass as existing_run_id in a later read.
+    run_status:
+      type: string
+      description: Last known Apify run status.
+    run_url:
+      type: string
+      description: Apify Console link for the existing run.
+    result_state:
+      type: string
+      description: COMPLETE, PENDING, FAILED, or RESULT_UNAVAILABLE. Use items only when COMPLETE.
 extra:
   python:
     source: tools/transcribe_audio_podcast.py

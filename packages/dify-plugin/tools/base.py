@@ -82,22 +82,27 @@ class StructMintBaseTool(Tool):
         Yields:
             Variable messages, JSON payload message, and text summary message.
         """
-        actor_input, spend_cap, scrub_values = self.build_actor_input(tool_parameters)
-        client = self._create_client()
-        result = client.run_actor_sync(
-            self.actor_slug,
-            actor_input,
-            max_spend_usd=spend_cap,
-            extra_scrub_values=scrub_values,
-        )
+        result = self.execute_actor(tool_parameters)
 
         yield self.create_variable_message("items", result.items)
         yield self.create_variable_message("item_count", len(result.items))
         yield self.create_variable_message("actor_slug", result.actor_slug)
-        yield self.create_variable_message("max_spend_usd", result.max_spend_usd)
+        if result.max_spend_usd is not None:
+            yield self.create_variable_message("max_spend_usd", result.max_spend_usd)
 
         for var_name, var_value in self.build_extra_variables(result).items():
             yield self.create_variable_message(var_name, var_value)
+
+        receipt = {}
+        if result.run_id:
+            receipt = {
+                "run_id": result.run_id,
+                "run_status": result.run_status,
+                "run_url": f"https://console.apify.com/view/runs/{result.run_id}",
+                "result_state": result.result_state,
+            }
+            for name, value in receipt.items():
+                yield self.create_variable_message(name, value)
 
         yield self.create_json_message(
             {
@@ -105,6 +110,25 @@ class StructMintBaseTool(Tool):
                 "item_count": len(result.items),
                 "max_spend_usd": result.max_spend_usd,
                 "items": result.items,
+                **receipt,
             }
         )
         yield self.create_text_message(self.format_summary(result))
+
+    def execute_actor(self, params: dict[str, Any]) -> ActorRunResult:
+        """Execute the configured Actor synchronously by default.
+
+        Args:
+            params: Tool inputs supplied by Dify.
+
+        Returns:
+            Completed Actor items.
+
+        Raises:
+            StructMintError: If validation, authentication, or execution fails.
+        """
+        actor_input, spend_cap, scrub_values = self.build_actor_input(params)
+        client = self._create_client()
+        return client.run_actor_sync(
+            self.actor_slug, actor_input, max_spend_usd=spend_cap, extra_scrub_values=scrub_values,
+        )

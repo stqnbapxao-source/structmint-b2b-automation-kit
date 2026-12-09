@@ -36,6 +36,7 @@ from structmint_client import (  # noqa: E402
     StructMintInputError,
     redact_sensitive_text,
     validate_http_urls,
+    validate_spend_cap,
 )
 from tools.ai_image_upscaler import AiImageUpscalerTool  # noqa: E402
 from tools.bulk_media_downloader import BulkMediaDownloaderTool  # noqa: E402
@@ -359,9 +360,15 @@ def test_transcribe_audio_podcast_builds_payload_and_invokes(monkeypatch: pytest
     recorded: dict[str, Any] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        recorded["url"] = str(request.url)
-        recorded["body"] = json.loads(request.content.decode("utf-8"))
-        recorded["query"] = parse_qs(request.url.query.decode("utf-8"))
+        if request.method == "POST":
+            recorded["url"] = str(request.url)
+            recorded["body"] = json.loads(request.content.decode("utf-8"))
+            recorded["query"] = parse_qs(request.url.query.decode("utf-8"))
+            return httpx.Response(201, json={"data": {"id": "audioRun001", "status": "READY"}})
+        if request.url.path == "/v2/actor-runs/audioRun001":
+            assert request.url.params["waitForFinish"] == "60"
+            return httpx.Response(200, json={"data": {"id": "audioRun001", "status": "SUCCEEDED"}})
+        assert request.url.path == "/v2/actor-runs/audioRun001/dataset/items"
         return httpx.Response(
             200,
             json=[
@@ -398,9 +405,10 @@ def test_transcribe_audio_podcast_builds_payload_and_invokes(monkeypatch: pytest
         )
     )
     assert recorded["url"].startswith(
-        f"{API_BASE_URL}/v2/acts/structmint~audio-podcast-transcriber/run-sync-get-dataset-items"
+        f"{API_BASE_URL}/v2/actors/structmint~audio-podcast-transcriber/runs"
     )
     assert recorded["query"]["maxTotalChargeUsd"] == ["0.3"]
+    assert recorded["query"]["waitForFinish"] == ["0"]
     assert recorded["body"]["rssFeedUrls"] == ["https://example.com/feed.xml"]
     assert recorded["body"]["byokProvider"] == "groq"
     assert recorded["body"]["byokApiKey"] == "gsk_testvalue_123456789"
@@ -408,6 +416,8 @@ def test_transcribe_audio_podcast_builds_payload_and_invokes(monkeypatch: pytest
 
     var_map = {m[1]: m[2] for m in messages if m[0] == "var"}
     assert var_map["item_count"] == 1
+    assert var_map["run_id"] == "audioRun001"
+    assert var_map["result_state"] == "COMPLETE"
     assert "Hello from StructMint." in var_map["transcript_markdown"]
 
 
@@ -419,6 +429,130 @@ def test_transcribe_audio_podcast_validation_errors() -> None:
         tool.build_actor_input({"media_urls": "https://example.com/a.mp3", "byok_provider": "openai"})
     with pytest.raises(StructMintInputError, match="ISO-639-1"):
         tool.build_actor_input({"media_urls": "https://example.com/a.mp3", "language": "english"})
+
+
+def test_pending_audio_receipt_can_be_read_without_a_second_launch(monkeypatch: pytest.MonkeyPatch) -> None:
+    requests = []
+    run_id = "audioLong001"
+    actor_id = "audioActor"
+    state = "RUNNING"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append((request.method, request.url.path))
+        if request.method == "POST":
+            assert request.url.params["maxTotalChargeUsd"] == "0.25"
+            return httpx.Response(201, json={"data": {"id": run_id, "status": "READY"}})
+        if request.url.path.endswith("/dataset/items"):
+            return httpx.Response(200, json=[{"text": "Finished transcript"}])
+        if request.url.path.startswith("/v2/actors/"):
+            return httpx.Response(200, json={"data": {"id": actor_id}})
+        assert request.url.path == f"/v2/actor-runs/{run_id}"
+        return httpx.Response(200, json={"data": {
+            "id": run_id, "status": state, "actId": actor_id, "options": {"maxTotalChargeUsd": 0.25},
+        }})
+
+    tool = _make_tool(TranscribeAudioPodcastTool)
+    client = StructMintApifyClient("test-token", transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(tool, "_create_client", lambda: client)
+
+    pending = list(tool._invoke({"media_urls": "https://example.com/episode.mp3"}))
+    values = {message[1]: message[2] for message in pending if message[0] == "var"}
+    assert values["run_id"] == run_id
+    assert values["result_state"] == "PENDING"
+    assert values["items"] == []
+    assert "existing_run_id" in pending[-1][1]
+
+    state = "SUCCEEDED"
+    completed = list(tool._invoke({"existing_run_id": run_id}))
+    values = {message[1]: message[2] for message in completed if message[0] == "var"}
+    assert values["run_id"] == run_id
+    assert values["result_state"] == "COMPLETE"
+    assert values["transcript_markdown"] == "Finished transcript"
+    assert [method for method, _ in requests] == ["POST", "GET", "GET", "GET", "GET"]
+
+
+def test_audio_recovery_rejects_other_actors_and_mixed_inputs(monkeypatch: pytest.MonkeyPatch) -> None:
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append((request.method, request.url.path))
+        if request.url.path.startswith("/v2/actors/"):
+            return httpx.Response(200, json={"data": {"id": "audioActor"}})
+        return httpx.Response(200, json={"data": {"id": "otherRun123", "actId": "differentActor"}})
+
+    tool = _make_tool(TranscribeAudioPodcastTool)
+    client = StructMintApifyClient("test-token", transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(tool, "_create_client", lambda: client)
+    with pytest.raises(StructMintInputError, match="Clear the media"):
+        list(tool._invoke({"existing_run_id": "otherRun123", "media_urls": "https://example.com/file.mp3"}))
+    with pytest.raises(StructMintInputError, match="valid Apify run ID"):
+        client.read_audio_run("../different")
+    assert not requests
+    with pytest.raises(StructMintInputError, match="must belong to StructMint Audio"):
+        client.read_audio_run("otherRun123")
+    assert [method for method, _ in requests] == ["GET", "GET"]
+
+
+@pytest.mark.parametrize("reported_cap", [None, 120.0])
+def test_audio_recovery_reads_existing_runs_with_no_cap_or_a_higher_historical_cap(
+    monkeypatch: pytest.MonkeyPatch, reported_cap: float | None,
+) -> None:
+    """Recover through GETs and report only the cap recorded against the original run."""
+    run_id = "existingAudioRun"
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        """Serve metadata, status, or the completed transcript from Apify fixtures."""
+        calls.append(request.method)
+        if request.url.path.startswith("/v2/actors/"):
+            return httpx.Response(200, json={"data": {"id": "audioActor"}})
+        if request.url.path.endswith("/dataset/items"):
+            return httpx.Response(200, json=[{"text": "Earlier transcript"}])
+        return httpx.Response(200, json={"data": {
+            "id": run_id, "actId": "audioActor", "status": "SUCCEEDED",
+            "options": {"maxTotalChargeUsd": reported_cap},
+        }})
+
+    client = StructMintApifyClient("test-token", transport=httpx.MockTransport(handler))
+    tool = _make_tool(TranscribeAudioPodcastTool)
+    monkeypatch.setattr(tool, "_create_client", lambda: client)
+    messages = list(tool._invoke({"existing_run_id": run_id}))
+    values = {message[1]: message[2] for message in messages if message[0] == "var"}
+    payload = next(message[1] for message in messages if message[0] == "json")
+    assert values["result_state"] == "COMPLETE"
+    assert values["transcript_markdown"] == "Earlier transcript"
+    assert ("max_spend_usd" in values) == (reported_cap is not None)
+    assert payload["max_spend_usd"] == reported_cap
+    assert calls == ["GET", "GET", "GET"]
+
+
+def test_audio_keeps_existing_id_on_read_failure_and_does_not_retry_an_ambiguous_post() -> None:
+    methods = []
+    confirm_launch = True
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        methods.append(request.method)
+        if request.method == "POST" and confirm_launch:
+            return httpx.Response(201, json={"data": {"id": "knownAudioRun", "status": "READY"}})
+        raise httpx.ReadTimeout("test timeout", request=request)
+
+    client = StructMintApifyClient("test-token", transport=httpx.MockTransport(handler))
+    result = client.start_audio_run({}, max_spend_usd=0.25)
+    assert result.run_id == "knownAudioRun"
+    assert result.result_state == "RESULT_UNAVAILABLE"
+    assert methods == ["POST", "GET"]
+    methods.clear()
+    confirm_launch = False
+    with pytest.raises(StructMintError, match="Check the Actor's runs") as exc_info:
+        client.start_audio_run({}, max_spend_usd=0.25)
+    assert not exc_info.value.retryable
+    assert methods == ["POST"]
+
+
+def test_spend_cap_rejects_nonfinite_values() -> None:
+    for value in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(StructMintInputError):
+            validate_spend_cap(value)
 
 
 # ---------- Tool 4: extract_diff_pdf_tables ----------
@@ -945,8 +1079,7 @@ def test_pagespeed_cwv_auditor_validation_errors() -> None:
 
 def test_manifest_provider_and_all_8_tools_integrity() -> None:
     manifest = yaml.safe_load((PLUGIN_ROOT / "manifest.yaml").read_text(encoding="utf-8"))
-    assert manifest["version"] == "0.2.0"
-    assert USER_AGENT == "structmint-automation-dify-plugin/0.2.0"
+    assert USER_AGENT == f"structmint-automation-dify-plugin/{manifest['version']}"
     assert manifest["label"]["en_US"] and manifest["label"]["zh_Hans"]
     assert manifest["description"]["en_US"] and manifest["description"]["zh_Hans"]
     assert manifest["network"]["domains"] == ["api.apify.com"]

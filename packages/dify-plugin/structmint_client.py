@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import math
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -19,10 +20,15 @@ import httpx
 
 API_BASE_URL = "https://api.apify.com"
 ACTOR_NAMESPACE = "structmint"
-USER_AGENT = "structmint-automation-dify-plugin/0.2.0"
+USER_AGENT = "structmint-automation-dify-plugin/0.2.1"
 
 VALIDATE_TIMEOUT = httpx.Timeout(connect=10.0, read=15.0, write=10.0, pool=10.0)
 RUN_TIMEOUT = httpx.Timeout(connect=10.0, read=150.0, write=15.0, pool=10.0)
+RECEIPT_TIMEOUT = httpx.Timeout(15.0)
+STATUS_TIMEOUT = httpx.Timeout(connect=10.0, read=65.0, write=15.0, pool=10.0)
+ACTIVE_RUN_STATUSES = frozenset({"READY", "RUNNING", "ABORTING", "TIMING-OUT"})
+FAILED_RUN_STATUSES = frozenset({"FAILED", "TIMED-OUT", "ABORTED"})
+RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 MIN_SPEND_CAP_USD = 0.01
 MAX_SPEND_CAP_USD = 100.0
@@ -220,7 +226,7 @@ def validate_spend_cap(
         cap = float(raw_value)
     except (TypeError, ValueError):
         raise StructMintInputError("max_spend_usd must be a numeric USD amount") from None
-    if cap < MIN_SPEND_CAP_USD or cap > MAX_SPEND_CAP_USD:
+    if not MIN_SPEND_CAP_USD <= cap <= MAX_SPEND_CAP_USD:
         raise StructMintInputError(
             f"max_spend_usd must be between {MIN_SPEND_CAP_USD:.2f} and {MAX_SPEND_CAP_USD:.2f} USD"
         )
@@ -414,17 +420,23 @@ def format_spend_param(amount: float) -> str:
 
 @dataclass(frozen=True)
 class ActorRunResult:
-    """Structured result of a synchronous StructMint Apify Actor execution.
+    """Structured result or recovery receipt from a StructMint Apify Actor.
 
     Attributes:
         actor_slug: Full ``structmint~<slug>`` Actor identifier.
         items: Dataset items returned by the Actor run.
-        max_spend_usd: Spend cap enforced on the Apify request.
+        max_spend_usd: Spend cap reported for the Apify run, or None if unavailable.
+        run_id: Confirmed Apify run ID for receipt-capable calls.
+        run_status: Last known status from Apify.
+        result_state: Whether the result is ready, in progress, failed, or unavailable.
     """
 
     actor_slug: str
     items: list[dict[str, Any]]
-    max_spend_usd: float
+    max_spend_usd: float | None
+    run_id: str = ""
+    run_status: str = ""
+    result_state: str = "COMPLETE"
 
 
 class StructMintApifyClient:
@@ -655,3 +667,180 @@ class StructMintApifyClient:
             items=items,
             max_spend_usd=validated_cap,
         )
+
+    def _request_json(
+        self,
+        client: httpx.Client,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, str] | None = None,
+        payload: dict[str, Any] | None = None,
+        timeout: httpx.Timeout = RECEIPT_TIMEOUT,
+        extra_scrub: tuple[str, ...] = (),
+    ) -> Any:
+        """Read a JSON API response through an authenticated Apify client.
+
+        Args:
+            client: HTTP client bound to the Apify API origin.
+            method: HTTP method for this request.
+            path: Apify API path on the bound origin.
+            params: Optional query parameters.
+            payload: Optional Actor input for a launch.
+            timeout: Maximum HTTP wait for this operation.
+            extra_scrub: Caller-provided secrets to exclude from errors.
+
+        Returns:
+            Parsed JSON from a successful response.
+
+        Raises:
+            StructMintError: If the request, status, or JSON response is invalid.
+        """
+        try:
+            response = client.request(
+                method, path, headers=self._headers(), params=params, json=payload, timeout=timeout,
+            )
+        except httpx.HTTPError as exc:
+            raise StructMintError(f"Network error calling Apify ({type(exc).__name__}).") from None
+        if response.status_code not in {200, 201}:
+            raise self._build_http_error(response, extra_scrub=extra_scrub)
+        try:
+            return response.json()
+        except ValueError:
+            raise StructMintError("Apify returned unexpected JSON output.") from None
+
+    @staticmethod
+    def _response_data(payload: Any) -> dict[str, Any]:
+        """Extract an Apify data envelope.
+
+        Args:
+            payload: Parsed JSON response.
+
+        Returns:
+            The object under data.
+
+        Raises:
+            StructMintError: If the envelope has no data object.
+        """
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(data, dict):
+            raise StructMintError("Apify returned an unexpected data envelope.")
+        return data
+
+    def _run_result(
+        self,
+        client: httpx.Client,
+        actor: str,
+        run_id: str,
+        status: str,
+        cap: float | None,
+        *,
+        wait_seconds: int = 0,
+    ) -> ActorRunResult:
+        """Collect a receipt or dataset for the same known Apify run.
+
+        Args:
+            client: HTTP client bound to Apify.
+            actor: Canonical StructMint Actor identifier.
+            run_id: Confirmed run ID returned by Apify.
+            status: Last known status of this run.
+            cap: Reported spend cap of this run in USD, if available.
+            wait_seconds: Optional bounded delay when the run is active.
+
+        Returns:
+            Completed items or a receipt that permits recovery by the same ID.
+        """
+        path = f"/v2/actor-runs/{run_id}"
+        try:
+            if wait_seconds and (status in ACTIVE_RUN_STATUSES or status == "UNKNOWN"):
+                data = self._response_data(self._request_json(
+                    client, "GET", path, params={"waitForFinish": str(wait_seconds)}, timeout=STATUS_TIMEOUT,
+                ))
+                if data.get("id") != run_id or not isinstance(data.get("status"), str):
+                    raise StructMintError("Apify returned an unexpected run status.")
+                status = data["status"]
+            if status in ACTIVE_RUN_STATUSES:
+                return ActorRunResult(actor, [], cap, run_id, status, "PENDING")
+            if status in FAILED_RUN_STATUSES:
+                return ActorRunResult(actor, [], cap, run_id, status, "FAILED")
+            if status != "SUCCEEDED":
+                return ActorRunResult(actor, [], cap, run_id, status, "RESULT_UNAVAILABLE")
+            items = self._request_json(client, "GET", f"{path}/dataset/items")
+            if not isinstance(items, list):
+                raise StructMintError("Apify returned an unexpected dataset.")
+            rows = [item if isinstance(item, dict) else {"value": item} for item in items]
+            return ActorRunResult(actor, rows, cap, run_id, status)
+        except StructMintError:
+            return ActorRunResult(actor, [], cap, run_id, status, "RESULT_UNAVAILABLE")
+
+    def start_audio_run(
+        self,
+        actor_input: dict[str, Any],
+        *,
+        max_spend_usd: float,
+        extra_scrub_values: tuple[str, ...] = (),
+    ) -> ActorRunResult:
+        """Start a capped Audio run once and wait at most one status check.
+
+        Args:
+            actor_input: Validated Audio Actor input.
+            max_spend_usd: Maximum charge for this run.
+            extra_scrub_values: Provider keys excluded from launch errors.
+
+        Returns:
+            The transcript or a receipt with the ID of the confirmed run.
+
+        Raises:
+            StructMintError: If Apify rejects or cannot confirm the launch.
+        """
+        actor = f"{ACTOR_NAMESPACE}~audio-podcast-transcriber"
+        cap = validate_spend_cap(max_spend_usd)
+        with httpx.Client(base_url=API_BASE_URL, transport=self._transport) as client:
+            try:
+                data = self._response_data(self._request_json(
+                    client, "POST", f"/v2/actors/{actor}/runs",
+                    params={"waitForFinish": "0", "maxTotalChargeUsd": format_spend_param(cap)},
+                    payload=actor_input, extra_scrub=extra_scrub_values,
+                ))
+                run_id = data.get("id")
+                if not isinstance(run_id, str) or not RUN_ID_PATTERN.fullmatch(run_id):
+                    raise StructMintError("Apify did not return a valid run ID.")
+            except StructMintError as exc:
+                if exc.status_code in {400, 401, 402, 403}:
+                    raise
+                raise StructMintError(
+                    "Apify did not confirm the Audio launch. Check the Actor's runs in Apify Console before submitting it again."
+                ) from None
+            status = data.get("status") if isinstance(data.get("status"), str) else "UNKNOWN"
+            return self._run_result(client, actor, run_id, status, cap, wait_seconds=60)
+
+    def read_audio_run(self, run_id: str) -> ActorRunResult:
+        """Read an existing run of the StructMint Audio Actor using only GET requests.
+
+        Args:
+            run_id: Apify run ID from a prior invocation or the Audio run history.
+
+        Returns:
+            Available transcript or status receipt.
+
+        Raises:
+            StructMintInputError: If the run ID is invalid or belongs to another Actor.
+            StructMintError: If Apify cannot provide or verify the run status.
+        """
+        if not RUN_ID_PATTERN.fullmatch(run_id):
+            raise StructMintInputError("existing_run_id must be a valid Apify run ID.")
+        actor = f"{ACTOR_NAMESPACE}~audio-podcast-transcriber"
+        with httpx.Client(base_url=API_BASE_URL, transport=self._transport) as client:
+            actor_data = self._response_data(self._request_json(client, "GET", f"/v2/actors/{actor}"))
+            data = self._response_data(self._request_json(client, "GET", f"/v2/actor-runs/{run_id}"))
+            if not actor_data.get("id") or data.get("id") != run_id or data.get("actId") != actor_data["id"]:
+                raise StructMintInputError("existing_run_id must belong to StructMint Audio & Podcast Transcriber.")
+            status = data.get("status")
+            if not isinstance(status, str) or not status:
+                raise StructMintError("Apify did not report the existing Audio run's status.")
+            options = data.get("options")
+            raw_cap = options.get("maxTotalChargeUsd") if isinstance(options, dict) else None
+            cap = None
+            if type(raw_cap) in (int, float) and 0 < raw_cap < math.inf:
+                cap = raw_cap
+            return self._run_result(client, actor, run_id, status, cap)

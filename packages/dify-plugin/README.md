@@ -1,6 +1,6 @@
 # StructMint Automation — Dify Plugin
 
-Official MIT-licensed Dify tool plugin (`structmint/structmint_automation`, `v0.2.0`) connecting Dify Workflows, Chatflows, and Agents to **all 8 flagship StructMint** data, media, document, and web performance automation Actors on [Apify](https://apify.com/structmint) with built-in spend caps (`maxTotalChargeUsd`).
+Official MIT-licensed Dify tool plugin (`structmint/structmint_automation`, `v0.2.1`) connecting Dify Workflows, Chatflows, and Agents to **all 8 flagship StructMint** data, media, document, and web performance automation Actors on [Apify](https://apify.com/structmint) with built-in spend caps (`maxTotalChargeUsd`).
 
 - **Source repository**: https://github.com/stqnbapxao-source/structmint-b2b-automation-kit
 - **Issues & support**: https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues
@@ -34,7 +34,7 @@ Optional per-tool credentials (only needed if you enable optional integrations):
 
 ## Setup and Installation
 
-1. Install **StructMint Automation** from the Dify Marketplace (or upload `structmint_automation-0.2.0.difypkg` in your Dify workspace).
+1. Install [StructMint Automation 0.2.1 from the Dify Marketplace](https://marketplace.dify.ai/plugin/structmint/structmint_automation) or upload the [approved `.difypkg` package](https://raw.githubusercontent.com/langgenius/dify-plugins/91fb75031a6dfba6870c1e18197246f6bde5c353/structmint/structmint_automation/structmint_automation-0.2.1.difypkg) in your Dify workspace.
 2. Open **Plugins → StructMint Automation → Authorize**.
 3. Paste your **Apify API Token** into the `Apify API Token` field and save.
 4. Dify validates your credentials automatically via a read-only `GET https://api.apify.com/v2/users/me` request (zero usage cost).
@@ -43,7 +43,7 @@ Optional per-tool credentials (only needed if you enable optional integrations):
 
 - **Fixed outbound host**: `https://api.apify.com` (HTTPS port `443` only; declared in `manifest.yaml` under `network.domains`).
 - The plugin does not allow arbitrary outbound host overrides and connects only to Apify's official API.
-- Explicit HTTP timeouts are enforced on every request (15 seconds for credential validation, 150 seconds for synchronous Actor runs; plugin max request timeout 180 seconds).
+- Audio starts asynchronously and asks Apify to wait up to 60 seconds for the run status. The other tool calls use a 150-second synchronous read timeout.
 - All user-provided HTTP/HTTPS URLs are pre-validated locally against private, loopback, link-local, and cloud metadata hosts before forwarding, and Apify's managed Actor runtimes enforce full DNS and redirect-hop SSRF filtering.
 
 ## Usage Instructions
@@ -63,7 +63,10 @@ Add any of the 8 tools as a node in a **Dify Workflow / Chatflow** or attach the
 ### 3. Audio & Podcast Transcriber (`transcribe_audio_podcast`)
 - Provide `media_urls`, `rss_feed_urls`, and/or `source_dataset_id`.
 - Choose built-in local Whisper (`tiny`, `base`, `small`) or BYOK (`groq`, `openai`, `deepgram`).
-- **Outputs**: `items`, `item_count`, `transcript_markdown`, `actor_slug`, `max_spend_usd`, full JSON, and a text summary.
+- Save `run_id` and `run_url` from the first call. If `result_state` is `PENDING` or `RESULT_UNAVAILABLE`, clear the audio, RSS, and dataset fields and pass the saved ID in **Existing Apify Audio Run ID**. That call reads the same run. Use `items` and `transcript_markdown` when the result is `COMPLETE`. [Follow the Audio recovery guide](../../workflows/dify/recover-audio-transcript.md).
+- For older runs without a recorded spend cap, the transcript is still available. The `max_spend_usd` variable is omitted and its JSON value is `null`.
+- If the first call returns no ID, check the Actor's Apify run history before submitting the input again.
+- **Outputs** include `items`, `item_count`, `transcript_markdown`, `actor_slug`, `max_spend_usd` when available, `run_id`, `run_url`, `run_status`, and `result_state`, as well as JSON and a text summary.
 
 ### 4. PDF Tables & Diff Watch (`extract_diff_pdf_tables`)
 - Pass public text-based PDF URLs in `pdf_urls`, select `table_strategy`, and optionally enable `watch_mode`.

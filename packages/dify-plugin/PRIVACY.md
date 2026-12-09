@@ -1,6 +1,6 @@
 # Privacy Policy — StructMint Automation Dify Plugin
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 This privacy policy describes how the **StructMint Automation** Dify plugin (`structmint/structmint_automation`) handles user data, credentials, and external service requests across all 8 tools.
 
@@ -18,7 +18,8 @@ When you configure and invoke this plugin in Dify, the following data is transmi
 
 1. **Credential validation (`GET /v2/users/me`)**: Your Apify API token is sent in the `Authorization: Bearer` request header to verify account access when saving plugin settings. No other user data is transmitted during validation.
 2. **Tool execution (`POST /v2/acts/structmint~<actor-slug>/run-sync-get-dataset-items`)**: Your Apify API token (in the `Authorization: Bearer` header) and the tool parameters you provide—such as public file, image, PDF, audio, RSS, sitemap, or webpage URLs, Google Spreadsheet URLs/IDs, Apify Dataset IDs, inline JSON/CSV/base64 payloads, and configuration flags—are sent to Apify to execute the selected StructMint Actor under your own Apify account.
-3. **Optional user-configured integrations**:
+3. **Audio run and transcript recovery**: A new Audio run uses `POST /v2/actors/structmint~audio-podcast-transcriber/runs`. During status checks or recovery, the plugin sends the existing run ID with the authorization header to Apify and reads the run status and output. Recovery uses GET requests and returns the results directly to the Dify workflow.
+4. **Optional user-configured integrations**:
    - In `bulk_media_downloader`, if you enable `upload_to_s3` and provide S3-compatible bucket keys (AWS S3, Cloudflare R2, Backblaze B2, or GCS S3-interop), those values are forwarded to your Apify Actor run input so the Actor can upload directly to your configured bucket.
    - In `transcribe_audio_podcast`, if you choose a Bring-Your-Own-Key (`byok_provider`) speech-to-text provider (`groq`, `openai`, or `deepgram`) and provide `byok_api_key`, that value is forwarded to your Apify Actor run input so the Actor can call that provider directly on your behalf.
    - In `google_sheets_sync`, if you supply a Google Service Account JSON key (`service_account_json`) or a Google Apps Script Web App URL with optional `webhook_secret`, those values are forwarded to your Apify Actor run input so the Actor can read or write your specified Google Sheet directly.

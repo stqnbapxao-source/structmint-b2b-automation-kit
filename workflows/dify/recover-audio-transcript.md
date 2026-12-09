@@ -1,14 +1,18 @@
 # Recover a long audio transcription in Dify
 
-Use an existing Apify run ID to get a transcript after a Dify tool call times out. The recovery workflow makes two read-only requests at most. You can run it again with the same ID while the Actor is still processing.
+Use an existing Apify run ID to get a transcript while a run is processing or after a tool call times out.
 
-## Check your plugin version
+## Recover in StructMint Automation 0.2.1
 
-The [Dify Marketplace plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation) version `0.2.0` waits for the transcription in the original tool call. If that call times out before returning a run ID, check the Apify run list before retrying the Dify node. A timed-out tool call can leave the original run processing, and retrying the node can start a second billable run.
+1. In version `0.2.1` of the [Dify Marketplace plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation), save `run_id` and `run_url` from **Audio & Podcast Transcriber**. If `result_state` is `COMPLETE`, use `items` and `transcript_markdown` directly.
+2. For `PENDING` or `RESULT_UNAVAILABLE`, pass the saved ID in **Existing Apify Audio Run ID** (`existing_run_id)) and clear the audio URL, RSS, and Dataset fields. The tool reads that same run over GET. You can repeat the read with the same ID while it is still processing.
+3. For `FAILED`, open `run_url` to inspect the status and log. If the first call returned no ID, check the Actor's run list by start time and audio URL before sending another launch request.
 
-If you have installed version `0.2.1` and your Audio tool exposes `existing_run_id`, save `run_id` from the first call. For a `PENDING` or `RESULT_UNAVAILABLE` response, clear the new audio, RSS and dataset inputs and pass the saved ID in `existing_run_id`. If you have the run ID and can't use that field, follow the HTTP workflow below.
+Version `0.2.0` waits for the transcription in the same call. A timeout can leave the original run processing, and calling the node again can start a second billable run. Find the original ID in Apify and use the workflow below if your tool does not have **Existing Apify Audio Run ID**.
 
 ## Import the read-only workflow
+
+This fallback uses at most two GET requests per check and can read an existing run independently of the installed plugin version.
 
 Import the [Dify app package](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/recover-audio-transcript.ifpkg) or the [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/recover-audio-transcript.yml) into your private workspace. The workflow uses built-in Dify nodes. Set `APIFY_TOKEN` in the workflow's environment variables using an Apify credential authorized to read the run. If the importer omits the empty placeholder, create `APIFY_TOKEN` as a Secret. Enter the original run ID in **Existing Apify run** and select **Test Run**. If the run has finished successfully, the workflow returns a preview of the first transcript and a link to the original run. Otherwise it returns the run status and link so you can check again with that same ID. [Dify app import](https://docs.dify.ai/en/cloud/use-dify/workspace/export-import-apps).
 
