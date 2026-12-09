@@ -311,6 +311,13 @@ def test_catalog_workflow_validates_keys_before_building_a_capped_actor_input() 
     with pytest.raises(ValueError, match="distinct comma-separated"):
         validate(supplier_csv, "sku,sku")
 
+    assert validate('sku,name,weight_g\n00105,"Cotton, Blue",120\n00106,Plain Tee') == {"keys": "sku"}
+    assert validate('sku,name,weight_g\n00105,"Cotton\nTee",120\n00106,Plain Tee') == {"keys": "sku"}
+    with pytest.raises(ValueError, match="line 3 has more columns than the header"):
+        validate("sku,name,weight_g\n00105,Cotton Tee,120\n00106,Tee, Blue,220")
+    with pytest.raises(ValueError, match="CSV quoting near line 3"):
+        validate('sku,name,weight_g\n00105,Cotton Tee,120\n00106,"Unclosed value')
+
 
 def test_dataset_dedupe_export_builds_payload_and_invokes(monkeypatch: pytest.MonkeyPatch) -> None:
     recorded: dict[str, Any] = {}

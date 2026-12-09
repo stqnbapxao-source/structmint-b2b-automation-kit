@@ -94,7 +94,7 @@ workflow:
       targetPosition: left
       data:
         title: Check CSV columns
-        desc: Stop before starting Apify if the selected columns are absent or invalid.
+        desc: Check every CSV row and the selected columns before starting Apify.
         selected: false
         type: code
         code_language: python3
@@ -127,12 +127,24 @@ workflow:
               keys = [name.strip() for name in names.split(",")]
               if not all(keys) or len(keys) != len(set(keys)) or len(keys) > 20:
                   raise ValueError("Enter one to 20 distinct comma-separated column names.")
+              rows = csv.reader(io.StringIO(catalog_csv.lstrip("\ufeff"), newline=""), strict=True)
+              header = []
+              has_data = False
               try:
-                  rows = csv.reader(io.StringIO(catalog_csv.lstrip("\ufeff"), newline=""), strict=True)
-                  header = next((row for row in rows if any(cell.strip() for cell in row)), [])
-                  has_data = any(any(cell.strip() for cell in row) for row in rows)
+                  for row in rows:
+                      if not any(cell.strip() for cell in row):
+                          continue
+                      if not header:
+                          header = row
+                          continue
+                      if len(row) > len(header):
+                          raise ValueError(
+                              f"CSV row ending at line {rows.line_num} has more columns than the header. "
+                              "Put double quotes around values containing commas."
+                          )
+                      has_data = True
               except csv.Error as exc:
-                  raise ValueError("Check the CSV separator and quoting.") from exc
+                  raise ValueError(f"Check CSV quoting near line {rows.line_num}.") from exc
               if not header or not has_data:
                   raise ValueError("Provide a CSV header and at least one data row.")
               missing = [key for key in keys if sum(cell.strip() == key for cell in header) != 1]
