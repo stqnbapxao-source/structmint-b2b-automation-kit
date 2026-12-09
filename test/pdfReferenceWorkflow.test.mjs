@@ -15,6 +15,9 @@ const document = {
   scannedPagesDetected: [],
   tables: [table],
 };
+const completeSummary = {
+  status: 'SUCCEEDED', urlsRequested: 1, urlsProcessed: 1, documentsEmitted: 1, documentsFailed: 0,
+};
 
 /**
  * Executes an embedded n8n Code node with plain JSON and named upstream results.
@@ -36,23 +39,29 @@ function execute(name, input, upstream = {}) {
  * Evaluates the lookup using a wrapped HTTP Dataset response.
  * @param {object[]} documents Apify Dataset items.
  * @param {object} [config] Lookup settings.
+ * @param {object} [summaryResponse] Existing run summary HTTP response.
  * @returns {object} Lookup status and data.
  */
-function lookup(documents, config = settings) {
+function lookup(documents, config = settings, summaryResponse = { statusCode: 200, body: JSON.stringify(completeSummary) }) {
   const validated = execute('Validate Lookup', config);
   const verified = execute('Verify PDF Run', { data: run }, { 'Validate Lookup': validated });
-  return execute('Match PDF Reference', { body: documents }, { 'Verify PDF Run': verified });
+  const verifiedSummary = execute('Verify PDF Summary', summaryResponse, { 'Verify PDF Run': verified });
+  return execute('Match PDF Reference', { body: documents }, { 'Verify PDF Summary': verifiedSummary });
 }
 
 test('the inactive manual template reads only the confirmed run and at most two Dataset items', () => {
   assert.equal(workflow.active, false);
   assert.deepEqual(workflow.nodes.filter(node => node.type.endsWith('Trigger')).map(node => node.type), ['n8n-nodes-base.manualTrigger']);
   const requests = workflow.nodes.filter(node => node.type.endsWith('.httpRequest'));
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 3);
   assert.ok(requests.every(node => !node.credentials && node.parameters.method === 'GET' && node.parameters.genericAuthType === 'httpHeaderAuth'));
   assert.match(requests[0].parameters.url, /actor-runs\/' \+ \$json\.runId/);
-  assert.match(requests[1].parameters.url, /actor-runs\/' \+ \$json\.runId \+ '\/dataset\/items\?format=json&limit=2/);
-  assert.equal(requests[1].parameters.options.response.response.fullResponse, true);
+  assert.match(requests[1].parameters.url, /key-value-store\/records\/OUTPUT/);
+  assert.equal(requests[1].parameters.options.response.response.neverError, true);
+  assert.match(requests[2].parameters.url, /actor-runs\/' \+ \$json\.runId \+ '\/dataset\/items\?format=json&limit=2/);
+  assert.equal(requests[2].parameters.options.response.response.fullResponse, true);
+  assert.deepEqual(workflow.connections['One Complete PDF?'].main.map(branch => branch[0].node),
+    ['Read PDF Dataset', 'Match PDF Reference']);
 });
 
 test('invalid inputs and a different, wrong-ID or unfinished run fail before the Dataset read', () => {
@@ -92,4 +101,22 @@ test('absent and duplicate matches are distinguished from incomplete, scanned or
   }
   assert.equal(lookup([document], { ...settings, referenceColumn: 'Wrong' }).reason, 'REFERENCE_COLUMN_MISSING');
   assert.equal(lookup([document], { ...settings, valueColumn: 'Wrong' }).reason, 'MISSING_VALUE_OR_PAGE');
+});
+
+test('an otherwise matching row cannot pass when the existing PDF run summary is incomplete', () => {
+  const cases = [
+    [200, { ...completeSummary, status: 'PARTIAL_SUCCESS', urlsRequested: 2, urlsProcessed: 2, documentsFailed: 1 }, 'PDF_RUN_INCOMPLETE'],
+    [200, { ...completeSummary, urlsRequested: 2 }, 'EXPECTED_ONE_PROCESSED_DOCUMENT'],
+    [200, { ...completeSummary, documentsEmitted: 0 }, 'NO_DOCUMENT_EMITTED'],
+    [200, { ...completeSummary, documentsFailed: '0' }, 'PDF_SUMMARY_UNAVAILABLE'],
+    [200, '<html>not a PDF summary</html>', 'PDF_SUMMARY_UNAVAILABLE'],
+    [404, completeSummary, 'PDF_SUMMARY_UNAVAILABLE'],
+  ];
+  for (const [statusCode, body, reason] of cases) {
+    const actual = lookup([document], settings, { statusCode, body });
+    assert.deepEqual(actual, {
+      runId, runUrl: 'https://console.apify.com/view/runs/' + runId,
+      reference: '003', status: 'REVIEW_SOURCE', reason,
+    });
+  }
 });
