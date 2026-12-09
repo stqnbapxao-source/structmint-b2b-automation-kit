@@ -109,6 +109,47 @@ function indexArchiveExports(source, archiveMode = null) {
 }
 
 /**
+ * Resolve destination objects from Bulk Media exports without asking for bucket credentials.
+ * @param {unknown} source One Dataset or a list of named run exports.
+ * @returns {{entries: Map<string, object>, named: boolean}} Reported destinations by original URL.
+ * @throws {Error} If an included export is invalid.
+ */
+function indexBucketExports(source) {
+  const named = Array.isArray(source?.archives);
+  const archives = named ? source.archives : [{ name: '', rows: source }];
+  const entries = new Map();
+  for (const [index, archive] of archives.entries()) {
+    const byUrl = indexArchiveDataset(archive.rows);
+    for (const [url, record] of byUrl) {
+      const file = record.status === 'deduplicated' ? byUrl.get(record.duplicateOfUrl) : record;
+      const previous = entries.get(url);
+      if (previous?.status === 'ambiguous_bucket') continue;
+      if (!file || !['downloaded', 'bucket_skipped'].includes(file.status)
+        || ![file.cloudProvider, file.cloudBucket, file.cloudKey].every(value => typeof value === 'string' && value.trim())) {
+        if (!previous) entries.set(url, { status: record.status });
+        continue;
+      }
+      if (previous?.cloudKey) {
+        if (previous.cloudProvider !== file.cloudProvider || previous.cloudBucket !== file.cloudBucket || previous.cloudKey !== file.cloudKey) {
+          entries.set(url, { status: 'ambiguous_bucket' });
+        }
+        continue;
+      }
+      entries.set(url, {
+        status: record.status,
+        cloudProvider: file.cloudProvider,
+        cloudBucket: file.cloudBucket,
+        cloudKey: file.cloudKey,
+        imageWidth: file.imageWidth,
+        imageHeight: file.imageHeight,
+        archive: named ? `${index + 1}. ${archive.name}` : '',
+      });
+    }
+  }
+  return { entries, named };
+}
+
+/**
  * Match each successful Output export with one retained ZIP by its reported paths.
  * @param {{name: string, rows: object[]}[]} archives Parsed run exports.
  * @param {Set<string>[]} zipListings File paths from the selected ZIPs.
@@ -261,20 +302,22 @@ function isPixelCount(value) {
 }
 
 /**
- * Join Shopify image references to paths reported by one or more Bulk Media runs.
+ * Join Shopify image references to ZIP paths or bucket objects reported by Bulk Media runs.
  * @param {string} csv Shopify product export used to prepare the run.
  * @param {unknown} dataset One Bulk Media dataset or {archives: [{name, rows}]}.
  * @param {'webp'|'original'|null} [archiveMode=null] Desired archived bytes, or null to map all prior archives.
  * @param {string} [imageColumn] Optional supplier CSV column used to prepare the run.
  * @param {number|null} [minimumPixels=null] Minimum allowed width and height, when reviewing size.
  * @param {Set<string>|null} [zipPaths=null] File paths from the selected local ZIP.
- * @returns {{csv: string, matched: number, unmatched: number, sizeReview?: {below: number, unknown: number}, zipReview?: {present: number, missing: number}}} Downloadable CSV and reference counts.
+ * @param {'zip'|'bucket'} [destination='zip'] Save a map of ZIP paths or of reported bucket keys.
+ * @returns {{csv: string, matched: number, unmatched: number, ambiguous?: number, sizeReview?: {below: number, unknown: number}, zipReview?: {present: number, missing: number}}} Downloadable CSV and reference counts.
  * @throws {Error} If the Shopify headers, dataset shape, or minimum dimensions are invalid.
  */
-export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageColumn = '', minimumPixels = null, zipPaths = null) {
+export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageColumn = '', minimumPixels = null, zipPaths = null, destination = 'zip') {
   if (minimumPixels !== null && !isPixelCount(minimumPixels)) throw new Error('Enter a positive whole number of pixels.');
   const { headers, rows, columns } = readShopifyRows(csv, imageColumn);
-  const { entries, named } = indexArchiveExports(dataset, archiveMode);
+  const bucketMode = destination === 'bucket';
+  const { entries, named } = bucketMode ? indexBucketExports(dataset) : indexArchiveExports(dataset, archiveMode);
   const handle = headers.findIndex(key => key === 'url handle' || key === 'handle');
   const sku = headers.findIndex(key => key === 'sku' || key === 'variant sku');
   if (handle === -1 && sku === -1) throw new Error('Include a SKU or Shopify handle column in your original CSV to map images to products.');
@@ -283,24 +326,31 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageCo
     { label: 'Image position', index: headers.indexOf('image position') },
     { label: 'Image alt text', index: headers.indexOf('image alt text') },
   ].filter(field => field.index !== -1);
-  const output = [['Handle', 'SKU', 'Image column', 'Source URL', 'ZIP entry', 'Status']];
+  const output = [['Handle', 'SKU', 'Image column', 'Source URL',
+    ...(bucketMode ? ['Cloud provider', 'Bucket', 'Object key'] : ['ZIP entry']), 'Status']];
   if (named) output[0].push('Dataset export');
   output[0].push(...imageMetadata.map(field => field.label));
   const sizeReview = minimumPixels === null ? null : { below: 0, unknown: 0 };
   if (sizeReview) output[0].push('Image width (px)', 'Image height (px)', 'Minimum (px)', 'Image size');
-  const zipReview = zipPaths === null ? null : { present: 0, missing: 0 };
+  const zipReview = bucketMode || zipPaths === null ? null : { present: 0, missing: 0 };
   if (zipReview) output[0].push('ZIP listing');
   let matched = 0;
   let unmatched = 0;
+  let ambiguous = 0;
   for (const row of rows) {
     for (const column of columns) {
       const sourceUrl = (row[column] ?? '').trim();
       if (!sourceUrl) continue;
       const record = entries.get(sourceUrl);
       const zipEntry = record?.zipEntry ?? '';
-      if (zipEntry) matched++;
+      if (bucketMode ? record?.cloudKey : zipEntry) matched++;
       else unmatched++;
-      const reference = [row[handle] ?? '', row[sku] ?? '', headers[column], sourceUrl, zipEntry, record?.status ?? 'not_in_dataset'];
+      if (record?.status === 'ambiguous_bucket') ambiguous++;
+      const destinationReference = bucketMode
+        ? [record?.cloudProvider ?? '', record?.cloudBucket ?? '', record?.cloudKey ?? '']
+        : [zipEntry];
+      const reference = [row[handle] ?? '', row[sku] ?? '', headers[column], sourceUrl,
+        ...destinationReference, record?.status ?? 'not_in_dataset'];
       if (named) reference.push(record?.archive ?? '');
       const isProductImage = PRODUCT_IMAGE_HEADERS.has(headers[column]);
       for (const field of imageMetadata) reference.push(isProductImage ? (row[field.index] ?? '') : '');
@@ -325,6 +375,7 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageCo
   if (matched + unmatched === 0) throw new Error('No image references found in the selected CSV columns.');
   return {
     csv: output.map(row => row.map(quoteArchiveMapCell).join(',')).join('\r\n') + '\r\n', matched, unmatched,
+    ...(bucketMode ? { ambiguous } : {}),
     ...(sizeReview ? { sizeReview } : {}),
     ...(zipReview ? { zipReview } : {}),
   };
@@ -610,7 +661,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
   }
 
   /**
-   * Download a product-to-ZIP map and check the optional archive's file listing.
+   * Download a product map for ZIP entries or reported bucket objects.
    * @param {SubmitEvent} event Mapping form submission.
    * @returns {Promise<void>} Settles when the download or validation message is ready.
    */
@@ -618,21 +669,22 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
     event.preventDefault();
     const started = generation;
     const request = ++mappingGeneration;
+    const destination = event.submitter?.value === 'bucket' ? 'bucket' : 'zip';
     try {
       const datasetFiles = mappingForm.elements.bulkDataset.files;
       const minimumField = mappingForm.elements.minimumPixels;
       const minimum = minimumField.value ? minimumField.valueAsNumber : null;
-      const zip = mappingForm.elements.retainedZip?.files[0];
+      const zip = destination === 'zip' ? mappingForm.elements.retainedZip?.files[0] : null;
       if (zip && datasetFiles.length !== 1) throw new Error('Select the one Dataset JSON that belongs to this ZIP.');
       const [csv, datasets, zipPaths] = await Promise.all([
         readSource(), readArchiveExports(datasetFiles), zip ? readZipEntryPaths(zip) : null,
       ]);
       if (generation !== started || mappingGeneration !== request) return;
-      const mapped = buildShopifyArchiveMap(csv, datasets, form.elements.archiveMode.value, imageColumn.value, minimum, zipPaths);
+      const mapped = buildShopifyArchiveMap(csv, datasets, form.elements.archiveMode.value, imageColumn.value, minimum, zipPaths, destination);
       const fileUrl = URL.createObjectURL(new Blob([mapped.csv], { type: 'text/csv;charset=utf-8' }));
       const link = page.createElement('a');
       link.href = fileUrl;
-      link.download = 'shopify-image-zip-map.csv';
+      link.download = `shopify-image-${destination}-map.csv`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
       const sizes = mapped.sizeReview
@@ -641,7 +693,10 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
       const zipCheck = mapped.zipReview
         ? ` The selected ZIP lists ${mapped.zipReview.present} of those references. ${mapped.zipReview.missing} mapped paths are absent from this ZIP.`
         : '';
-      mappingStatus.textContent = `${mapped.matched} references have paths in the Dataset. ${mapped.unmatched} have no path in the selected exports.${zipCheck}${sizes}`;
+      const summary = destination === 'bucket'
+        ? `${mapped.matched} references have a reported bucket and object key. ${mapped.unmatched} need review, including ${mapped.ambiguous} with conflicting destinations.`
+        : `${mapped.matched} references have paths in the Dataset. ${mapped.unmatched} have no path in the selected exports.`;
+      mappingStatus.textContent = summary + zipCheck + sizes;
     } catch (error) {
       if (generation === started && mappingGeneration === request) {
         mappingStatus.textContent = error instanceof Error ? error.message : 'Could not read the dataset JSON.';

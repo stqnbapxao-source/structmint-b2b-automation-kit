@@ -145,6 +145,8 @@ Set the maximum Actor charge to **$0.02** in Run options for this one-file trial
 
 To send the existing result to your workflow, enter the run ID in **Manual Recovery Config** in n8n or in **Enter the existing Apify run ID** in Make. Both return `cloudBucket` and `cloudKey` for access using your bucket credential. [n8n Bulk Media template](./workflows/n8n/10-bulk-media-downloader-webp-to-r2-s3.json) · [Make result reader](./workflows/make/bulk-file-media-downloader-results-make-blueprint.json)
 
+To match uploaded images back to a Shopify catalog, select the original CSV and the run’s **All fields → JSON** export under **Match ZIP files or bucket objects to Shopify products**. Download the product-to-bucket CSV to get the reported provider, bucket and object key for each SKU. It includes existing keys reported by the Actor. If exports name different destinations for one URL, the CSV leaves the destination blank for review. [Shopify CSV tools](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#shopify-csv)
+
 ---
 
 ## Store availability — Flagship Media, Audio, Document & B2B Automation Actors

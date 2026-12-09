@@ -1182,7 +1182,7 @@
         </div>
         <noscript><p>Copy the image URL column into Bulk Media with one URL per line.</p></noscript>
         <details>
-          <summary>Match ZIP files to Shopify products</summary>
+          <summary>Match ZIP files or bucket objects to Shopify products</summary>
           <form id="shopify-archive-map-form" hidden>
             <ol>
               <li>Select or paste the original Shopify CSV above.</li>
@@ -1200,14 +1200,15 @@
             <p id="shopify-map-size-help">Reviews the exported images using the dimensions reported by Bulk Media. Files without both dimensions are marked Unknown.</p>
             <div class="cta-row">
               <button type="submit" class="btn">Download product-to-ZIP CSV</button>
+              <button type="submit" value="bucket" class="btn">Download product-to-bucket CSV</button>
             </div>
-            <p><strong>Dataset export</strong> identifies the file paired with each ZIP. The map keeps product image positions and alt text from the original export when available. Rows without a file for the selected mode have an empty ZIP path. Keep the original Products CSV with your ZIP files and use the map as a reference when restoring images. In Excel, import the SKU column as text to keep leading zeros.</p>
+            <p><strong>Dataset export</strong> identifies the run export used for each image. The map keeps product image positions and alt text from the original export when available. The bucket map includes objects reported as already present and leaves conflicting bucket keys blank for review. Keep the original Products CSV with your backups and use the map when restoring images. In Excel, import the SKU column as text to keep leading zeros.</p>
           </form>
           <p id="shopify-map-status" role="status"></p>
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=23';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=24';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script" type="module">

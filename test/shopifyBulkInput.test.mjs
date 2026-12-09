@@ -761,3 +761,63 @@ test('checks multiple retained ZIPs in any selection order without including arc
   assert.match(status.textContent, /Some selected ZIPs have no matching Output JSON/);
   assert.equal(output.value, '');
 });
+
+
+test('maps reported private bucket objects, existing keys, and duplicates to the right Shopify products', () => {
+  const csv = [
+    'Handle,SKU,Image Src',
+    'shirt,00105,https://example.test/front.png',
+    'variant,00106,https://example.test/copy.png',
+    'pants,00107,https://example.test/back.png',
+    'missing,00108,https://example.test/unavailable.png',
+    'watched,00109,https://example.test/watched.png',
+  ].join('\n');
+  const rows = [
+    { sourceUrl: 'https://example.test/front.png', status: 'downloaded',
+      cloudProvider: 'cloudflare-r2', cloudBucket: 'private-catalog', cloudKey: 'catalog/Áo, xanh.webp' },
+    { sourceUrl: 'https://example.test/copy.png', status: 'deduplicated', duplicateOfUrl: 'https://example.test/front.png' },
+    { sourceUrl: 'https://example.test/back.png', status: 'bucket_skipped',
+      cloudProvider: 'aws-s3', cloudBucket: 'private-images', cloudKey: 'products/back.webp' },
+    { sourceUrl: 'https://example.test/unavailable.png', status: 'failed',
+      cloudProvider: 'aws-s3', cloudBucket: 'private-images', cloudKey: 'products/unavailable.webp' },
+    { sourceUrl: 'https://example.test/watched.png', status: 'watch_skipped' },
+  ];
+  const dataset = { archives: [{ name: 'catalog-run.json', rows }] };
+  const result = buildShopifyArchiveMap(csv, dataset, null, '', null, null, 'bucket');
+  assert.deepEqual({ matched: result.matched, unmatched: result.unmatched, ambiguous: result.ambiguous },
+    { matched: 3, unmatched: 2, ambiguous: 0 });
+  const output = readCsvRows(result.csv);
+  assert.deepEqual(output[0].slice(4), ['Cloud provider', 'Bucket', 'Object key', 'Status', 'Dataset export']);
+  assert.equal(output[1][1], '00105');
+  assert.deepEqual(output.slice(1).map(cells => cells.slice(4)), [
+    ['cloudflare-r2', 'private-catalog', 'catalog/Áo, xanh.webp', 'downloaded', '1. catalog-run.json'],
+    ['cloudflare-r2', 'private-catalog', 'catalog/Áo, xanh.webp', 'deduplicated', '1. catalog-run.json'],
+    ['aws-s3', 'private-images', 'products/back.webp', 'bucket_skipped', '1. catalog-run.json'],
+    ['', '', '', 'failed', ''],
+    ['', '', '', 'watch_skipped', ''],
+  ]);
+});
+
+test('withholds conflicting bucket keys and keeps an unchanged destination across run exports', () => {
+  const firstUrl = 'https://example.test/a.png';
+  const secondUrl = 'https://example.test/b.png';
+  const csv = `Handle,Image Src\na,${firstUrl}\nb,${secondUrl}`;
+  const defaults = { status: 'downloaded', cloudProvider: 'cloudflare-r2', cloudBucket: 'private-catalog' };
+  const initial = [
+    { ...defaults, sourceUrl: firstUrl, cloudKey: 'v1/a.webp' },
+    { ...defaults, sourceUrl: secondUrl, cloudKey: 'v1/b.webp' },
+  ];
+  const changed = { ...initial[0], cloudKey: 'v2/a.webp' };
+  const dataset = { archives: [
+    { name: 'initial.json', rows: initial },
+    { name: 'check.json', rows: [changed, { ...initial[1], status: 'bucket_skipped' }] },
+    { name: 'third.json', rows: [changed] },
+  ] };
+  const result = buildShopifyArchiveMap(csv, dataset, null, '', null, null, 'bucket');
+  assert.equal(result.ambiguous, 1);
+  assert.equal(result.matched, 1);
+  assert.deepEqual(readCsvRows(result.csv).slice(1).map(cells => cells.slice(4)), [
+    ['', '', '', 'ambiguous_bucket', ''],
+    ['cloudflare-r2', 'private-catalog', 'v1/b.webp', 'downloaded', '1. initial.json'],
+  ]);
+});
