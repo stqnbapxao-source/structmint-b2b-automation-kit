@@ -461,7 +461,7 @@ Import a `.json` file from [`workflows/n8n/`](./workflows/n8n/) with **Import fr
 
 ### Install the StructMint node on self-hosted n8n
 
-The workflow templates above use built-in n8n nodes and can be imported as-is. If your self-hosted instance allows community nodes, install the compiled [StructMint v0.1.2 release](https://github.com/stqnbapxao-source/n8n-nodes-structmint/releases/tag/v0.1.2) from GitHub. This package was checked with Node.js 24 and n8n 2.49.9.
+The workflow templates above use built-in n8n nodes and can be imported as-is. If your self-hosted instance allows community nodes, install the compiled [StructMint v0.1.3 release](https://github.com/stqnbapxao-source/n8n-nodes-structmint/releases/tag/v0.1.3) from GitHub. This package was checked with Node.js 24 and n8n 2.49.9.
 
 Run these commands as the n8n service user. For Docker, use the shell inside the n8n container and its persistent data directory. Set `N8N_USER_FOLDER` in that shell to the same value used by your n8n service if you configured a custom folder.
 
@@ -469,7 +469,7 @@ Run these commands as the n8n service user. For Docker, use the shell inside the
 n8n_nodes_dir="${N8N_USER_FOLDER:-$HOME}/.n8n/nodes"
 mkdir -p "$n8n_nodes_dir"
 npm install --prefix "$n8n_nodes_dir" --omit=peer \
-  https://github.com/stqnbapxao-source/n8n-nodes-structmint/releases/download/v0.1.2/n8n-nodes-structmint-0.1.2.tgz
+  https://github.com/stqnbapxao-source/n8n-nodes-structmint/releases/download/v0.1.3/n8n-nodes-structmint-0.1.3.tgz
 ```
 
 Restart n8n and select **StructMint** in the node picker. Add a **StructMint (Apify API)** credential and set the maximum charge before starting an Actor. [n8n manual installation](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation)
@@ -479,6 +479,8 @@ Restart n8n and select **StructMint** in the node picker. Add a **StructMint (Ap
 [Import the native StructMint sample](./workflows/n8n/20-native-catalog-sample.json) on the self-hosted instance where you installed the package. In **Merge Catalog by SKU**, select your **StructMint (Apify API)** credential. Start the workflow manually. It submits two synthetic rows with SKU `00105`, merges by `sku`, requests both Excel and CSV, and sets a `$0.01` run cap.
 
 Open the node output and keep `runId`. Use `consoleRunUrl` to check the run. Once it succeeds, download `OUTPUT.xlsx` from **Storage → Key-value store** and check that it contains one row with SKU `00105`. For `PENDING` or `STATUS_UNAVAILABLE`, check that same run before starting another. If your instance cannot load the native node, [import the built-in workbook workflow](./workflows/n8n/17-catalog-csv-to-excel-dedupe.json).
+
+When passing Catalog output into another workflow step, check `datasetCoverage.status` for `READY` and use `datasetCoverage.sourceDatasetId`. The node checks the stored Dataset total against the run's expected output. For other coverage states, check `nextAction` for how to recover the complete file export or inspect the original run.
 
 #### Recover the result of an existing run
 
