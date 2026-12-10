@@ -391,7 +391,16 @@ test('the downloaded audio preview leads to the same capped n8n clip and recover
   const sample = html.match(/<li id="audio-example-output">([\s\S]*?)<\/li>/)?.[1];
   assert.match(sample, /href="#audio-n8n-trial">Try in n8n/);
   const apifyTrial = html.match(/<div class="cta-row" id="audio-clip-example">([\s\S]*?)<div id="audio-n8n-trial">/)?.[1];
-  assert.match(apifyTrial, /Open the prefilled clip in Apify/);
+  const voiceNote = 'https://apify.com/structmint/audio-podcast-transcriber/examples/voice-note-ogg-mp3-to-text-and-srt';
+  assert.ok(apifyTrial.includes(`href="${voiceNote}">Open the prefilled clip in Apify`));
+  const card = html.split('<h3>Audio &amp; Podcast RSS Transcriber (Whisper + BYOK)</h3>')[1]?.split('</article>')[0];
+  assert.ok(card?.includes(`href="${voiceNote}">Try the audio sample`));
+  const guide = readFileSync(new URL('../docs/llms.txt', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.ok(guide.includes(`[Transcribe the 12-second clip](${voiceNote})`));
+  const migration = readme.split('### Switch an OpenAI BYOK audio job to built-in Whisper')[1]?.split('### ')[0];
+  assert.ok(migration?.includes(`[open the prefilled voice-note trial](${voiceNote})`));
+  assert.match(migration, /2 GB and a \*\*\$0\.01 cap\*\*/);
   assert.match(apifyTrial, /Maximum cost per run[\s\S]*?\$0\.01[\s\S]*?\$0\.00560/);
   const trial = html.match(/<div id="audio-n8n-trial">([\s\S]*?)<\/div>/)?.[1];
   assert.match(trial, /raw\.githubusercontent\.com\/stqnbapxao-source\/structmint-b2b-automation-kit\/main\/workflows\/n8n\/11-podcast-rss-whisper-to-rag-markdown\.json/);
