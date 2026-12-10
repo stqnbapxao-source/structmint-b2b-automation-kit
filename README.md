@@ -275,7 +275,15 @@ For Dataset Merger, check `datasetCoverage` before forwarding the result to Bulk
 
 #### Apify OAuth sign-in
 
-To sign in directly with Apify, add this URL as a remote HTTP MCP server. The browser sign-in authorizes the connection on Apify. Copying the URL does not start an Actor or require pasting an API token. Actor runs use the selected Apify account and the Actor's pricing.
+Add `https://mcp.apify.com?tools=fetch-actor-details,call-actor` as a remote HTTP MCP connection and sign in when Apify prompts you. With this connection, review pricing with `fetch-actor-details` and set `callOptions.maxTotalChargeUsd` when you use `call-actor`. Keep the returned run ID for reading the results. [Capped connection and example](#apify-oauth-with-a-run-budget).
+
+- [Compare two PDF editions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-edition-compare). Enter the two public PDF URLs, prepare the comparison, and use **Copy MCP arguments** at 512 MB with a **$0.02** Actor event cap.
+- [Transcribe a 12-second clip](./skills/structmint-audio-whisper-rag/SKILL.md#try-the-12-second-clip-and-retrieve-the-captions). Use built-in Whisper Base at 2 GB and a **$0.01** Actor event cap, then retrieve SRT or WebVTT from the same run.
+- [Try OCR on a hybrid scanned PDF](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#ocr-hybrid-sample). Copy the sample JSON into the linked Actor input and set 2 GB and a **$0.01** Actor event cap in Run options.
+
+For the larger benchmark files, see the [customer charge estimates](#estimate-the-december-8-scale-examples) along with the recorded resource usage.
+
+For a client that expects the individual StructMint Actor tools, add this remote HTTP MCP URL:
 
 ```text
 https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pdf-image-ocr-text-extractor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/google-sheets-dataset-sync,structmint/dataset-lead-dedupe-normalizer,structmint/ai-image-upscaler-2x-4x-batch,structmint/pagespeed-lighthouse-cwv-auditor
@@ -283,7 +291,7 @@ https://mcp.apify.com?tools=structmint/pdf-structured-tables-watch,structmint/pd
 
 See [Apify's remote client setup](https://docs.apify.com/mcp#streamable-http-with-oauth-recommended) and the [ready-to-copy presets below](#quickstart-1--split-live-mcp-configs-zero-404-errors). The Apify-hosted connection supplies its own tools for checking a run and reading stored outputs.
 
-For a fixed per-run budget, use the [capped OAuth setup below](#apify-oauth-with-a-run-budget). Actor-specific tools from directories such as ToolSDK can expose different inputs. The direct Audio and Dataset Merger tools omit `callOptions`. The capped setup passes `callOptions.maxTotalChargeUsd` to Apify's `call-actor` tool.
+The direct Audio and Dataset Merger tools omit `callOptions`. Use the capped setup when you need to pass `callOptions.maxTotalChargeUsd`.
 
 #### Apify OAuth with a run budget
 

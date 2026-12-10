@@ -146,6 +146,20 @@ test('the capped OAuth preset uses the official run tool and documents a one-fil
   assert.equal(example.input.maxTotalChargeUsd, undefined);
 });
 
+test('the benchmark referral reaches the budgeted OAuth route before Actor-specific tools', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const landing = readme.split('#### Apify OAuth sign-in\n')[1]?.split('#### Apify OAuth with a run budget')[0];
+  assert.ok(landing);
+  const capped = landing.indexOf('https://mcp.apify.com?tools=fetch-actor-details,call-actor');
+  const direct = landing.indexOf('https://mcp.apify.com?tools=structmint/');
+  assert.ok(capped >= 0 && direct > capped);
+  const options = landing.slice(0, direct);
+  assert.match(options, /#pdf-edition-compare[^\n]*\$0\.02/);
+  assert.match(options, /#try-the-12-second-clip-and-retrieve-the-captions[^\n]*\$0\.01/);
+  assert.match(options, /#ocr-hybrid-sample[^\n]*\$0\.01/);
+  assert.match(options, /#estimate-the-december-8-scale-examples/);
+});
+
 test('the main StructMint skill launches the same capped sample and keeps its run ID', () => {
   const skill = readFileSync(new URL('../skills/structmint-automation/SKILL.md', import.meta.url), 'utf8');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
