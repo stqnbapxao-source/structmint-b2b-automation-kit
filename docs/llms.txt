@@ -7,10 +7,12 @@
 Use the free stdio tool `structmint_catalog_preview` to count matching CSV rows and inspect repeated keys before running an Actor. Add this configuration to a local MCP client:
 
 ```json
-{"mcpServers":{"structmint":{"command":"npx","args":["-y","--ignore-scripts","https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/012233b81c1cc2c01991f8ad38576839ddd0002a.tar.gz"]}}}
+{"mcpServers":{"structmint":{"command":"npx","args":["-y","--ignore-scripts","https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/0bbf65b243ddea103d3db839006d92127f0c0235.tar.gz"]}}}
 ```
 
 Call `structmint_catalog_preview` with inline `csvText` and the matching column names in `dedupeKeys`. It compares keys case-sensitively, keeps leading zeros, and returns the row count and up to five repeated-key examples. The preview runs locally and requires no Apify token. [Try three sample rows](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#preview-catalog-matches-in-local-mcp).
+
+The pinned stdio Catalog launcher checks supported standalone CSV keys before sending a billable request. Use `caseSensitive: true` if you want the same grouping by letter case as the local preview. [Supported inputs and how to fix a key conflict](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#preview-catalog-matches-in-local-mcp).
 
 ## Try a capped Apify sample
 

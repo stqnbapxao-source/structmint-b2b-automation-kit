@@ -212,7 +212,7 @@ test('the PDF skill uses one capped document and checks page-level rows', () => 
 test('each skill pins a read-capable stdio archive and routes recovery by connection', () => {
   const skills = ['automation', 'audio-whisper-rag', 'bulk-media-upscaler', 'pdf-ocr-tables'];
   const archive = 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/79d3cbb429b11b6d0d826191e2212998a30e8914.tar.gz';
-  const previewArchive = 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/012233b81c1cc2c01991f8ad38576839ddd0002a.tar.gz';
+  const previewArchive = 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/0bbf65b243ddea103d3db839006d92127f0c0235.tar.gz';
 
   for (const slug of skills) {
     const skill = readFileSync(new URL(`../skills/structmint-${slug}/SKILL.md`, import.meta.url), 'utf8');

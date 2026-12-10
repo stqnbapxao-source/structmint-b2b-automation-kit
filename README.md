@@ -385,7 +385,7 @@ Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor
 For a local trial in Claude Code, install the tested stdio package before configuring an Apify account:
 
 ```bash
-claude mcp add --transport stdio structmint -- npx -y --ignore-scripts https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/012233b81c1cc2c01991f8ad38576839ddd0002a.tar.gz
+claude mcp add --transport stdio structmint -- npx -y --ignore-scripts https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/0bbf65b243ddea103d3db839006d92127f0c0235.tar.gz
 ```
 
 Call `structmint_catalog_preview` with these arguments:
@@ -398,6 +398,8 @@ Call `structmint_catalog_preview` with these arguments:
 ```
 
 The tool reports three input rows, two expected groups, and the repeated key `["North", "00105"]`. Comparisons preserve letter case and SKU text. It runs inside the stdio process and makes no network requests. The Actor launch and run reader still use `APIFY_TOKEN`.
+
+When `structmint_dedupe_merge_dataset` receives standalone comma-separated `csvText` and explicit `dedupeKeys` in generic or auto mode, the pinned stdio package checks supported keys before sending the run. If distinct keys would collapse in the current Actor, it reports the data row numbers so you can correct the values or choose different matching columns. The check covers text keys and URL keys with `normalizeUrls: false`. If the free preview's case-sensitive grouping is what you want, send `caseSensitive: true` when you launch.
 
 #### Run or recover an Apify task
 

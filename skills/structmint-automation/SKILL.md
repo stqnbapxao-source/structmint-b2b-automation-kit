@@ -1,6 +1,6 @@
 ---
 name: structmint-automation
-version: 1.2.6
+version: 1.2.7
 description: "Automate document OCR, deterministic PDF table extraction and diffing, Whisper podcast/video transcription, bulk media WebP/R2/S3 downloads, AI image upscaling, CSV/Excel deduplication, Google Sheets upserts, and bulk PageSpeed Core Web Vitals audits via StructMint's zero-dependency MCP server or Remote Streamable HTTP gateway."
 ---
 
@@ -20,6 +20,8 @@ Catalog checks and local tool listing are free. The hosted connection may requir
 ## Preview Catalog matches locally
 
 Use the pinned stdio setup below without the `env` section to call `structmint_catalog_preview` without an Apify account. The [three-row example](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#preview-catalog-matches-in-local-mcp) checks supplier and SKU together, reports two groups, and preserves `00105` as text. The preview runs locally and sends no CSV data to Apify. When you need an Excel file, you can [open the two-row Apify sample](https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx) after confirming its **$0.01** Actor event cap.
+
+For a standalone comma-separated catalog with explicit `dedupeKeys` in generic or auto mode, the pinned stdio launcher checks text keys and URL keys with `normalizeUrls: false`. If it returns row numbers for distinct keys that would merge, correct the source or choose different keys before starting a run. Set `caseSensitive: true` to preserve the case-sensitive grouping from the local preview.
 
 ## Connection Options
 
@@ -98,7 +100,7 @@ Use this pinned GitHub archive to install the local stdio CLI with Catalog previ
   "mcpServers": {
     "structmint": {
       "command": "npx",
-      "args": ["-y", "--ignore-scripts", "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/012233b81c1cc2c01991f8ad38576839ddd0002a.tar.gz"],
+      "args": ["-y", "--ignore-scripts", "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/0bbf65b243ddea103d3db839006d92127f0c0235.tar.gz"],
       "env": {
         "APIFY_TOKEN": "<APIFY_TOKEN>"
       }
@@ -110,7 +112,7 @@ Use this pinned GitHub archive to install the local stdio CLI with Catalog previ
 Inspect all tools locally before configuring tokens:
 
 ```bash
-npx -y --ignore-scripts https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/012233b81c1cc2c01991f8ad38576839ddd0002a.tar.gz --list
+npx -y --ignore-scripts https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/0bbf65b243ddea103d3db839006d92127f0c0235.tar.gz --list
 ```
 
 ## Retrieve an existing run
