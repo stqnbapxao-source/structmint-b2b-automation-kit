@@ -630,9 +630,9 @@
         </div>
         <p role="status" id="pdf-rotation-copy-status"></p>
         <form id="pdf-rotation-form" hidden>
-          <label for="pdf-rotation-file">Dataset JSON export from the sample run</label>
+          <label for="pdf-rotation-file">PDF table result JSON</label>
           <input type="file" id="pdf-rotation-file" name="datasetFile" accept=".json,application/json" required>
-          <p class="estimate-notes">Use the full Dataset JSON from a completed run. The browser checks the file locally.</p>
+          <p class="estimate-notes"><a href="./sample-outputs/pdf-rotation-local-output.json" download>Download the locally extracted sample JSON</a> to try the check without an Apify account, or use the full Dataset JSON from your completed run. The browser checks the file locally.</p>
           <button class="btn" type="submit">Check cell order by page</button>
           <p id="pdf-rotation-status" role="status" style="white-space: pre-line"></p>
         </form>

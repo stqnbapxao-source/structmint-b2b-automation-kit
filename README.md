@@ -612,6 +612,8 @@ Open the [rotated-table example](https://apify.com/structmint/pdf-structured-tab
 
 Open the Dataset item and check the `pageNumber`, `headers`, and `rows` in each `tables` entry. Compare the strings in order so leading zeros and values attached to the wrong row can be checked. You can also export the full Dataset JSON and use the [per-page cell order check](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#pdf-rotation-check). The local StructMint extractor matched all 27 data cells and all three header rows in this independent synthetic check.
 
+To try the checker without an Apify account, download the [local extraction JSON](./docs/sample-outputs/pdf-rotation-local-output.json) and open it in the checker. It contains the observed headers and rows from running the `1.0.12` extractor source locally on the PDF above.
+
 For an MCP client, use the [PDF skill's capped example](./skills/structmint-pdf-ocr-tables/SKILL.md#check-row-order-on-one-digital-pdf) to check the same document and retrieve the existing run's Dataset.
 
 #### Mixed upright rows and rotated labels

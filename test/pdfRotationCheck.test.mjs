@@ -28,6 +28,18 @@ test('checks 27 ordered cells and all headers by page number', () => {
   });
 });
 
+test('the downloadable local extraction is a complete input for the public checker', () => {
+  const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+  assert.match(html, /href="\.\/sample-outputs\/pdf-rotation-local-output\.json" download/);
+  const local = JSON.parse(readFileSync(new URL('../docs/sample-outputs/pdf-rotation-local-output.json', import.meta.url), 'utf8'));
+  assert.equal(local[0].sourceUrl, url);
+  assert.deepEqual(local[0].tables, expectedItem().tables);
+  assert.deepEqual(checkPdfRotation(local), {
+    pages: [1, 2, 3].map(page => ({ page, matchingCells: 9, layoutMatches: true })),
+    unexpectedTables: 0,
+  });
+});
+
 test('detects reversed rows and numeric keys even when the table shape matches', () => {
   const item = expectedItem();
   item.tables[1].rows.reverse();

@@ -1,0 +1,83 @@
+[
+  {
+    "sourceUrl": "https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/bfa1453490f08096c74a2688a09ab1c768640026/samples/rotated-table-reordered-text.pdf",
+    "contentSha256": "752654d0c69a29c1ea491b6c37d22a4868e8896a3725389d647f7ff8493e318d",
+    "tables": [
+      {
+        "pageNumber": 1,
+        "headers": [
+          "Code",
+          "Service",
+          "Rate USD"
+        ],
+        "rows": [
+          [
+            "001",
+            "North Dock",
+            "12.50"
+          ],
+          [
+            "007",
+            "East Gate",
+            "19.75"
+          ],
+          [
+            "019",
+            "South Yard",
+            "31.25"
+          ]
+        ]
+      },
+      {
+        "pageNumber": 2,
+        "headers": [
+          "Code",
+          "Service",
+          "Rate USD"
+        ],
+        "rows": [
+          [
+            "001",
+            "North Dock",
+            "12.50"
+          ],
+          [
+            "007",
+            "East Gate",
+            "19.75"
+          ],
+          [
+            "019",
+            "South Yard",
+            "31.25"
+          ]
+        ]
+      },
+      {
+        "pageNumber": 3,
+        "headers": [
+          "Code",
+          "Service",
+          "Rate USD"
+        ],
+        "rows": [
+          [
+            "001",
+            "North Dock",
+            "12.50"
+          ],
+          [
+            "007",
+            "East Gate",
+            "19.75"
+          ],
+          [
+            "019",
+            "South Yard",
+            "31.25"
+          ]
+        ]
+      }
+    ]
+  }
+]
