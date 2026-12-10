@@ -622,6 +622,10 @@ In a second local edition, only the value on A4 changed from `56.00` to `59.00`.
 
 On build `1.0.12`, use `tableStrategy: "text"` to spot-check the last two prices in the original layout. Local replay kept A3 and A4 and detected the A4 change. A2 appeared as the header and the vertical labels were missing from the table.
 
+For a PDF you cannot re-export, use [PDF & Image OCR](https://apify.com/structmint/pdf-image-ocr-text-extractor) to review the original layout. Select `ocrMode: "force_ocr"`, `dpi: 220`, `autoRotate: true`, and `includeBoundingBoxes: true`. For a one-page trial, set `maxPagesPerPdf: 1`, use **2 GB**, and set **Maximum cost per run** to **$0.01**. Estimated Free-tier Actor events for one OCR page are **$0.00260**, including start. [OCR pricing](https://apify.com/structmint/pdf-image-ocr-text-extractor/pricing).
+
+Open `pages[].lines` in the Dataset. Compare each vertical label's Y range with the row centers, and match the prices on the right at the same height. In a local replay of OCR build `1.0.3` source, the boxes put `TOTAL` on A2 and `SUBTOTAL` across A3 and A4. The edited fixture kept those associations and changed only A4 from `56.00` to `59.00`. Use the boxes for visual review. The OCR output describes lines and coordinates, and automated Watch comparison uses the structured table route below.
+
 If you control the PDF export, add a header row and put each label horizontally in its own column. Repeat a merged label on each row it describes. [Earlier example](./samples/upright-fee-table-before.pdf) · [Later example](./samples/upright-fee-table-after.pdf).
 
 For a one-time comparison of these two public examples, paste the input below into [PDF Table Watch](https://apify.com/structmint/pdf-structured-tables-watch). Change the example namespace to a fresh one, use 512 MB, and set **Maximum cost per run** to **$0.02**.
