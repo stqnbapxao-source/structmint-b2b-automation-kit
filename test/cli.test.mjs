@@ -198,6 +198,62 @@ test("CLI keeps a lower explicit or nested cap in both the request and the Actor
 	assert.deepEqual(caps, [0.25, 0.01, 0.02, 0.0147008, 0.25]);
 });
 
+test("stdio Catalog launch blocks distinct keys that the Actor would merge without a request", async () => {
+	let requests = 0;
+	const cli = new StructMintCli({
+		env: { APIFY_TOKEN: "local-fixture" },
+		/** @returns {Promise<Response>} Record any accidental Actor request. */
+		fetchImpl: async () => {
+			requests++;
+			return new Response(null, { status: 400 });
+		},
+	});
+	for (const input of [
+		{ csvText: "sku,title\r\n,Unkeyed\r\n\r\n__UNKEYED_0__,Keyed", dedupeKeys: [" sku "] },
+		{ extraInput: {
+			csvText: "sku,variant,title\nA\u001fB,C,First\nA,B\u001fC,Second",
+			dedupeKeys: ["sku", "variant"], mode: "generic", normalizeUrls: false,
+		} },
+	]) {
+		const response = await cli.handleRpcRequest({
+			jsonrpc: "2.0", id: 16, method: "tools/call",
+			params: { name: "structmint_dedupe_merge_dataset", arguments: { ...input, maxTotalChargeUsd: 0.01 } },
+		});
+		assert.equal(response.result.isError, true);
+		assert.match(response.result.content[0].text, /Catalog data rows 1 and 2 would merge.*No Apify run was started/);
+	}
+	assert.equal(requests, 0);
+});
+
+test("stdio Catalog preserves case, row limits, and the existing launch contract", async () => {
+	const launches = [];
+	const cli = new StructMintCli({
+		env: { APIFY_TOKEN: "local-fixture" },
+		/** Capture the one request before stopping at the mock API. */
+		fetchImpl: async (url, init) => {
+			assert.equal(init.method, "POST");
+			assert.equal(new URL(url).searchParams.get("maxTotalChargeUsd"), "0.01");
+			launches.push(JSON.parse(init.body));
+			return new Response(null, { status: 400 });
+		},
+	});
+	const csvText = 'sku,title\n,"Blank\nSKU"\n__UNKEYED_0__,Keyed\n00105,First\n00105,Duplicate';
+	const base = { csvText, dedupeKeys: ["sku"], maxTotalChargeUsd: 0.01 };
+	const supported = [
+		{ ...base, csvText: "supplier,sku,title\nNorth,00105,First\nNorth,00105,Second\nSouth,00105,Third", dedupeKeys: ["supplier", "sku"] },
+		{ ...base, caseSensitive: true },
+		{ ...base, maxInputRows: 1 },
+		{ ...base, mode: "lead" },
+		{ ...base, sourceDatasetIds: ["sourceData"] },
+	];
+	for (const input of supported) await cli.executeToolCall("structmint_dedupe_merge_dataset", input);
+	assert.deepEqual(launches, supported);
+	await cli.executeToolCall("structmint_dedupe_merge_dataset", {
+		...base, caseSensitive: true, extraInput: { ...base, caseSensitive: false },
+	});
+	assert.deepEqual(launches.at(-1), { ...base, caseSensitive: true });
+});
+
 test("CLI keeps the Audio run ID on pending, failed, and unavailable result paths", async () => {
 	for (const [status, expected] of [
 		["RUNNING", "PENDING"],

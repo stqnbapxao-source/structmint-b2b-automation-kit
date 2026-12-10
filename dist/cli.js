@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
-import { inspectCatalogCsv, previewCatalogMatches } from "../docs/catalog-csv-input.mjs";
+import { assertDistinctActorKeys, inspectCatalogCsv, previewCatalogMatches } from "../docs/catalog-csv-input.mjs";
 import { StructMintClient, StructMintRunError } from "./StructMintClient.js";
 const MAX_RESPONSE_CHARS = 400_000;
 const MIN_CHARGE_USD = 0.01;
@@ -50,6 +50,45 @@ function resolveCliSpendCap(requestedCap, extraCap, defaultCap) {
         throw new RangeError(`maxTotalChargeUsd must be a JSON number from ${MIN_CHARGE_USD} to ${HARD_MAX_CHARGE_USD} USD.`);
     }
     return Math.min(requestedCap === undefined ? defaultCap : HARD_MAX_CHARGE_USD, ...provided);
+}
+/**
+ * Check the serving Catalog Actor's key encoding on standalone inline CSV inputs.
+ * @param input Final launch body after applying the MCP argument overrides.
+ * @returns Nothing when the check passes or the input requires different Actor parsing.
+ * @throws {Error} If distinct supplier rows would merge in the serving build.
+ */
+function checkCatalogLaunchKeys(input) {
+    const { csvText, dedupeKeys, mode, caseSensitive, normalizeUrls, maxInputRows } = input;
+    if (typeof csvText !== "string" || !csvText.trim() || (mode != null && mode !== "auto" && mode !== "generic"))
+        return;
+    if ([input.records, input.sourceDatasetIds, input.sourceUrls].some((source) => source != null && (!Array.isArray(source) || source.length > 0)))
+        return;
+    if (input.jsonlText != null && (typeof input.jsonlText !== "string" || input.jsonlText.trim()))
+        return;
+    if (!Array.isArray(dedupeKeys) || !dedupeKeys.every((key) => typeof key === "string"))
+        return;
+    const keys = dedupeKeys.map((key) => key.trim()).filter(Boolean);
+    if (!keys.length || dedupeKeys.length > PREVIEW_KEY_LIMIT)
+        return;
+    const csv = csvText.trim();
+    if (/^sep=[,;\t](?:\r\n|\n|\r)/i.test(csv))
+        return;
+    let catalog;
+    try {
+        catalog = inspectCatalogCsv(csv);
+    }
+    catch {
+        // The Actor accepts some inputs outside the local spreadsheet reader's format.
+        return;
+    }
+    const indexes = keys.map((key) => catalog.columns.indexOf(key));
+    if (indexes.includes(-1))
+        return;
+    const rows = typeof maxInputRows === "number" && Number.isInteger(maxInputRows) && maxInputRows > 0
+        ? catalog.rows.slice(0, maxInputRows) : catalog.rows;
+    if (normalizeUrls !== false && rows.some((row) => indexes.some((index) => /^https?:\/\//i.test(row[index]?.trim() ?? ""))))
+        return;
+    assertDistinctActorKeys(rows, indexes, caseSensitive === true);
 }
 /**
  * Keeps a result legible when the Dataset or summary is too large for one MCP response.
@@ -256,6 +295,15 @@ export class StructMintCli {
             inputPayload.urls = inputPayload.urls.map((entry) => typeof entry === "string" ? { url: entry } : entry);
         }
         inputPayload.maxTotalChargeUsd = spendCap;
+        if (spec.actorSlug === "dataset-lead-dedupe-normalizer") {
+            try {
+                checkCatalogLaunchKeys(inputPayload);
+            }
+            catch (error) {
+                const message = error instanceof Error ? error.message : "Could not check Catalog matching columns.";
+                return { isError: true, content: [{ type: "text", text: `${message} No Apify run was started.` }] };
+            }
+        }
         const actor = `structmint/${spec.actorSlug}`;
         const waitSeconds = Math.min(STATUS_WAIT_SECONDS, Math.floor(spec.defaultTimeoutMs / 1000));
         let receipt;
