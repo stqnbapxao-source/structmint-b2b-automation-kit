@@ -88,6 +88,8 @@ Download the [sample Excel, CSV, WebP ZIP, and Whisper captions](https://stqnbap
 
 When two matching rows contain different values, choose whether the most complete row, an earlier row, or a later row takes priority. Check the merge order shown for multiple files. For example, prefer later rows when your latest supplier export is last and should supply the current price. Other rows can still fill empty cells. This setting travels with the workbook JSON. If you start with Excel, copy cells with headers and choose **Tab (copied cells)** or save the worksheet as **CSV UTF-8**. Check that SKUs keep their leading zeros before copying the input for `OUTPUT.xlsx`.
 
+Already have Apify Datasets? Open [Merge Datasets to Excel](https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/merge-multiple-apify-datasets-to-excel-xlsx) and select them with the Resource Picker. Set **Deduplication Key Fields** to the supplier column and SKU if suppliers reuse SKUs. Turn on **Case-Sensitive Key Matching** if codes such as `AB-1` and `ab-1` are different products. Estimate the charge cap for the expected output rows.
+
 ### Turn a catalog CSV into a WebP ZIP
 
 Use the [three-row sample CSV](./samples/catalog-product-images.csv) to test a catalog that has two distinct photos for the same SKU and one duplicate row. To use prefilled input, open the [CSV and JSON example](https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/merge-csv-json-urls-normalize-columns), keep the $0.01 cap at 512 MB, and confirm the run's Dataset contains two rows before continuing to step 2. If you already have a plain list of unique image URLs, paste it directly into [Bulk Media](https://apify.com/structmint/bulk-file-media-downloader) to run one Actor.

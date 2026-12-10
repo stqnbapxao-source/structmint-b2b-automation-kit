@@ -376,6 +376,15 @@ test('the Store image example links to a ZIP containing exactly its one WebP', a
   assert.deepEqual([...await readZipEntryPaths(new Blob([archive]))], ['structmint-hub-screenshot.webp']);
 });
 
+test('links the Catalog workbook preview to the saved multi-Dataset example', () => {
+  const panel = html.match(/<li id="catalog-example-output">([\s\S]*?)<\/li>/)?.[1];
+  const example = 'https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/merge-multiple-apify-datasets-to-excel-xlsx';
+  assert.ok(panel.includes(`href="${example}">Merge Datasets to Excel`));
+  const guide = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.ok(guide.includes(`[Merge Datasets to Excel](${example})`));
+  assert.match(guide, /Deduplication Key Fields[\s\S]*?supplier column and SKU[\s\S]*?Case-Sensitive Key Matching/);
+});
+
 test('the mixed example offers its exact WebP and PDF archive before a paid run', async () => {
   const sample = html.split('id="bulk-mixed-sample"')[1]?.split('id="audio-sample-input"')[0];
   const filename = 'bulk-webp-and-pdf-sample.zip';
