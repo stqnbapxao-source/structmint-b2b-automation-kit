@@ -152,10 +152,10 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(mixed.storeInKvs, true);
   assert.equal(mixed.watchMode, false);
   assert.equal(mixed.maxFiles, 2);
-  assert.equal(mixed.maxTotalChargeUsd, 0.02);
+  assert.equal(mixed.maxTotalChargeUsd, 0.01);
   assert.match(html, /href="#bulk-mixed-sample"/);
   assert.match(html, /Apify Store examples below are saved with a <strong>\$0\.01<\/strong> Actor event cap/);
-  assert.match(html, /Use <strong>\$0\.02<\/strong> for the two-PDF comparisons or the ZIP sample that converts a PNG to WebP/);
+  assert.match(html, /Use <strong>\$0\.02<\/strong> for the two-PDF comparisons/);
   const firstSampleLinks = html.split('id="apify-samples"')[1].split('<details', 1)[0];
   assert.match(firstSampleLinks, /href="https:\/\/apify\.com\/structmint\/bulk-file-media-downloader\/examples\/bulk-download-url-list-to-single-zip">Download a PNG and PDF in one ZIP</);
   assert.match(firstSampleLinks, /href="https:\/\/apify\.com\/structmint\/audio-podcast-transcriber\/examples\/voice-note-ogg-mp3-to-text-and-srt">Transcribe a 12-second voice note</);
@@ -380,7 +380,8 @@ test('the mixed example offers its exact WebP and PDF archive before a paid run'
   const sample = html.split('id="bulk-mixed-sample"')[1]?.split('id="audio-sample-input"')[0];
   const filename = 'bulk-webp-and-pdf-sample.zip';
   assert.ok(sample?.includes(`href="./sample-outputs/${filename}" download`));
-  assert.match(sample, /Run options[\s\S]*?1 GB[\s\S]*?Maximum cost per run[\s\S]*?\$0\.02/);
+  assert.match(sample, /Run options[\s\S]*?1 GB[\s\S]*?Maximum cost per run[\s\S]*?\$0\.01/);
+  assert.match(sample, /workflows\/make\/README\.md#bulk-media-zip-delivery">Try this ZIP in Make/);
   assert.match(sample, /\$0\.00765[\s\S]*?\$0\.00745/);
   const archive = readFileSync(new URL(`../docs/sample-outputs/${filename}`, import.meta.url));
   assert.deepEqual([...await readZipEntryPaths(new Blob([archive]))].sort(),

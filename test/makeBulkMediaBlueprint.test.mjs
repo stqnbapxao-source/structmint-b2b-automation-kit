@@ -106,14 +106,25 @@ test("launcher sends one capped request and reports an ambiguous response withou
   assert.equal(request.parameters.handleErrors, true);
   assert.equal(endpoint.pathname, "/v2/actors/structmint~bulk-file-media-downloader/runs");
   assert.equal(endpoint.searchParams.get("waitForFinish"), "0");
-  assert.equal(endpoint.searchParams.get("maxTotalChargeUsd"), "0.25");
-  assert.equal(input.watchNamespace, "make-media-sync");
+  assert.equal(endpoint.searchParams.get("maxTotalChargeUsd"), "0.01");
+  assert.equal(endpoint.searchParams.get("memory"), "1024");
+  assert.equal(input.watchMode, false);
+  assert.equal(input.watchNamespace, undefined);
+  assert.equal(input.extractFromWebpages, false);
+  assert.equal(input.maxFiles, 2);
+  assert.equal(input.storeInKvs, true);
+  assert.equal(input.optimizeImages, true);
+  assert.equal(input.imageFormat, "webp");
   assert.equal(input.urls, undefined);
   assert.deepEqual(input.urlsText.split("\n").map(link => new URL(link).pathname.split("/").at(-1)), [
-    "pdf-structured-tables-watch.png", "public-cloud-fee-schedule-q4-2026.pdf",
+    "bulk-file-media-downloader.png", "public-cloud-fee-schedule-q4-2026.pdf",
   ]);
-  assert.equal(input.onlyNew, true);
   assert.equal(input.createZipArchive, true);
+  const samplePage = readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
+  const formInput = JSON.parse(samplePage.match(/<textarea id="bulk-mixed-input"[^>]*>([\s\S]*?)<\/textarea>/)[1]);
+  const { maxTotalChargeUsd, ...sampleInput } = formInput;
+  assert.deepEqual(input, sampleInput);
+  assert.equal(Number(endpoint.searchParams.get("maxTotalChargeUsd")), maxTotalChargeUsd);
   const receiptFields = Object.fromEntries(receipt.mapper.variables.map(({ name, value }) => [name, value]));
   assert.equal(valueAt(receiptFields.runId, { 1: { data: { data: { id: "existingRun" } } } }), "existingRun");
   assert.deepEqual(request.onerror.map(node => node.module), ["util:SetVariables", "builtin:Ignore"]);

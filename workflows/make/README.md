@@ -13,7 +13,9 @@ The sample workbook has one row with SKU `00105` and weight `220`. If your sourc
 
 ## Bulk Media ZIP delivery
 
-Import the [Bulk Media launcher](./bulk-file-media-downloader-make-blueprint.json) and the [existing-run reader](./bulk-file-media-downloader-results-make-blueprint.json) as separate, unscheduled scenarios. Use **Run once** while testing the included image and PDF. Replace them with one URL per line in `urlsText` when you use your own files. The launcher sets the watch namespace to `make-media-sync` and limits the Actor charge to $0.25 per run. The reader only makes GET requests.
+Import the [Bulk Media launcher](./bulk-file-media-downloader-make-blueprint.json) and the [existing-run reader](./bulk-file-media-downloader-results-make-blueprint.json) as separate, unscheduled scenarios. Use **Run once** for the included PNG and PDF. The sample runs at 1 GB with a **$0.01 Actor charge cap** and Watch off. It converts the PNG to WebP and leaves the PDF intact. The estimate is $0.00765 on Free or $0.00745 on Bronze. [Preview the ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/sample-outputs/bulk-webp-and-pdf-sample.zip). The reader only makes GET requests.
+
+For your own files, replace `urlsText` with one public URL per line, set `maxFiles` to the batch size and keep `waitForFinish=0` in the request URL. Estimate the batch and update `maxTotalChargeUsd` in the request URL before running. For a recurring catalog, set `watchMode: true`, `onlyNew: true` and a stable `watchNamespace` for that catalog. If updating the earlier blueprint, use its existing namespace so completed files stay in its history. [Estimate a Bulk Media batch](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-media-cost).
 
 ### Launch and keep the receipt
 

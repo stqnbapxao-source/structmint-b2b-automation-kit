@@ -9,7 +9,7 @@
         "handleErrors": true
       },
       "mapper": {
-        "url": "https://api.apify.com/v2/actors/structmint~bulk-file-media-downloader/runs?waitForFinish=0&maxTotalChargeUsd=0.25",
+        "url": "https://api.apify.com/v2/actors/structmint~bulk-file-media-downloader/runs?waitForFinish=0&maxTotalChargeUsd=0.01&memory=1024",
         "method": "post",
         "headers": [
           {
@@ -20,7 +20,7 @@
         "bodyType": "raw",
         "parseResponse": true,
         "contentType": "application/json",
-        "data": "{\"urlsText\":\"https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/pdf-structured-tables-watch.png\\nhttps://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf\",\"concurrency\":6,\"optimizeImages\":true,\"imageFormat\":\"webp\",\"imageQuality\":82,\"maxWidth\":1600,\"storeInKvs\":true,\"createZipArchive\":true,\"deduplicateByHash\":true,\"watchMode\":true,\"onlyNew\":true,\"watchNamespace\":\"make-media-sync\"}"
+        "data": "{\"urlsText\":\"https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/assets/icons/bulk-file-media-downloader.png\\nhttps://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/public-cloud-fee-schedule-q4-2026.pdf\",\"extractFromWebpages\":false,\"optimizeImages\":true,\"imageFormat\":\"webp\",\"maxWidth\":1200,\"createZipArchive\":true,\"storeInKvs\":true,\"watchMode\":false,\"maxFiles\":2}"
       },
       "metadata": {
         "designer": {
