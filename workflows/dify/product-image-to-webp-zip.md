@@ -4,13 +4,15 @@ Use the [StructMint Automation plugin](https://marketplace.dify.ai/plugin/struct
 
 ## Try one product image
 
-Import the [Dify app package](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/0fc0b97728bb84cd5fec6a9cda65538ece60e9bc/workflows/dify/product-image-to-webp-zip.ifpkg) or the [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/0fc0b97728bb84cd5fec6a9cda65538ece60e9bc/workflows/dify/product-image-to-webp-zip.yml). Both use [StructMint Automation 0.2.1](https://marketplace.dify.ai/plugin/structmint/structmint_automation). Select your Apify credential in **Convert and ZIP**, then paste this public URL into **Product image URL** and run the workflow once. [Dify app import](https://docs.dify.ai/en/cloud/use-dify/workspace/export-import-apps).
+Import the [Dify app package](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/product-image-to-webp-zip.ifpkg) or the [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/product-image-to-webp-zip.yml). Both use [StructMint Automation 0.2.1](https://marketplace.dify.ai/plugin/structmint/structmint_automation). Select your Apify credential in **Convert and ZIP**, then paste this public URL into **Product image URL** and run the workflow once. [Dify app import](https://docs.dify.ai/en/cloud/use-dify/workspace/export-import-apps).
 
 ```text
 https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png
 ```
 
-The Workflow limits the run to one file, resizes to at most 1200 px wide, saves the files in Apify and sets a $0.01 Actor charge cap. Automatic retries are disabled. For your own image, use the direct URL of a public PNG, JPEG, or WebP file. On a product page, open the product image itself and copy that address. A page URL can make Bulk Media select another asset, such as the site logo. Before using the ZIP, check that Dify returned one record with `status: downloaded`, the requested `sourceUrl`, `mimeType: image/webp`, and a `zipEntryPath`. [Preview the one-image ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/sample-outputs/bulk-store-one-webp.zip).
+The Workflow limits the run to one file, resizes to at most 1200 px wide, saves the files in Apify and sets a $0.01 Actor charge cap. Automatic retries are disabled. For your own image, copy the direct URL of a public PNG, JPEG, or WebP file. Plugin 0.2.1 can select another asset, such as a logo, when given a page URL.
+
+Use `matched_zip_entry` when `result_status` is `MATCHED`. The check compares the downloaded WebP record with the requested URL and requires a ZIP entry path. For `SOURCE_MISMATCH`, `NOT_DOWNLOADED`, `NO_WEBP_ENTRY`, or `UNVERIFIED`, follow `next_action` and check the original run. The check runs after the Actor returns, so any charge from that run still applies. The `items` output remains available for inspection. [Preview the one-image ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/sample-outputs/bulk-store-one-webp.zip).
 
 ## Get the ZIP from that run
 

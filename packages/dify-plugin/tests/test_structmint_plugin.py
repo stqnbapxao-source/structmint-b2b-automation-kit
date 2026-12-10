@@ -245,8 +245,17 @@ def test_bulk_media_downloader_builds_payload_and_invokes(monkeypatch: pytest.Mo
 def test_bulk_workflow_uses_one_capped_webp_export() -> None:
     """Check the downloadable template against the plugin's current input builder."""
     workflow = PLUGIN_ROOT.parents[1] / "workflows" / "dify" / "product-image-to-webp-zip.yml"
-    graph = yaml.safe_load(workflow.read_bytes())["workflow"]["graph"]
-    tool = next(node["data"] for node in graph["nodes"] if node["id"] == "convert")
+    dsl = workflow.read_bytes()
+    with ZipFile(workflow.with_suffix(".ifpkg")) as package:
+        assert package.read("app.yaml") == dsl
+        manifest = yaml.safe_load(package.read("manifest.yaml"))
+    assert manifest["apps"] == [{"path": "app.yaml", "size": len(dsl), "sha256": sha256(dsl).hexdigest()}]
+    graph = yaml.safe_load(dsl)["workflow"]["graph"]
+    nodes = {node["id"]: node["data"] for node in graph["nodes"]}
+    assert [(edge["source"], edge["target"]) for edge in graph["edges"]] == [
+        ("start", "convert"), ("convert", "check"), ("check", "result")
+    ]
+    tool = nodes["convert"]
     assert tool["tool_parameters"]["urls_text"]["value"] == ["start", "image_url"]
     assert tool["retry_config"]["retry_enabled"] is False
     settings = {name: setting["value"] for name, setting in tool["tool_configurations"].items()}
@@ -259,6 +268,43 @@ def test_bulk_workflow_uses_one_capped_webp_export() -> None:
     assert actor_input["imageFormat"] == "webp"
     assert actor_input["createZipArchive"] is True
     assert cap == 0.01
+    assert {item["variable"]: item["value_selector"] for item in nodes["result"]["outputs"]} == {
+        "returned_files": ["convert", "item_count"], "items": ["convert", "items"],
+        "result_status": ["check", "result_status"], "matched_zip_entry": ["check", "matched_zip_entry"],
+        "next_action": ["check", "next_action"],
+    }
+
+
+def test_bulk_workflow_verifies_the_requested_webp_before_returning_a_matched_entry() -> None:
+    """Run the real Code node against matching, partial and mismatched receipts."""
+    workflow = PLUGIN_ROOT.parents[1] / "workflows" / "dify" / "product-image-to-webp-zip.yml"
+    graph = yaml.safe_load(workflow.read_bytes())["workflow"]["graph"]
+    check = next(node["data"] for node in graph["nodes"] if node["id"] == "check")
+    assert check["variables"] == [
+        {"variable": "image_url", "value_selector": ["start", "image_url"]},
+        {"variable": "items", "value_selector": ["convert", "items"]},
+    ]
+    scope: dict[str, Any] = {}
+    exec(compile(check["code"], str(workflow), "exec"), scope)
+    validate = scope["main"]
+    url = "https://example.com/catalog.png?width=600"
+    entry = {"sourceUrl": url, "status": "downloaded", "mimeType": "image/webp", "zipEntryPath": "photo.webp"}
+    result = validate(f" {url} ", [entry])
+    assert result.keys() == check["outputs"].keys()
+    assert (result["result_status"], result["matched_zip_entry"]) == ("MATCHED", "photo.webp")
+
+    for requested, rows, expected in (
+        ("https://example.com/product-page", [entry], "SOURCE_MISMATCH"),
+        ("https://example.com/catalog.png?width=800", [entry], "SOURCE_MISMATCH"),
+        (url, [{**entry, "status": "budget_skipped"}], "NOT_DOWNLOADED"),
+        (url, [{**entry, "mimeType": "image/png"}], "NO_WEBP_ENTRY"),
+        (url, [{**entry, "zipEntryPath": None}], "NO_WEBP_ENTRY"),
+        (url, [], "UNVERIFIED"),
+        (url, [entry, entry], "UNVERIFIED"),
+    ):
+        result = validate(requested, rows)
+        assert (result["result_status"], result["matched_zip_entry"]) == (expected, "")
+        assert "original" in result["next_action"]
 
 
 def test_bulk_media_downloader_validation_errors() -> None:

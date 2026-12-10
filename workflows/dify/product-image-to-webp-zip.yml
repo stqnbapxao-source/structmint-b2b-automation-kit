@@ -45,8 +45,20 @@ workflow:
         isInLoop: false
         sourceType: start
         targetType: tool
-    - id: convert-source-result-target
+    - id: convert-source-check-target
       source: convert
+      sourceHandle: source
+      target: check
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: tool
+        targetType: code
+    - id: check-source-result-target
+      source: check
       sourceHandle: source
       target: result
       targetHandle: target
@@ -55,7 +67,7 @@ workflow:
       data:
         isInIteration: false
         isInLoop: false
-        sourceType: tool
+        sourceType: code
         targetType: end
     nodes:
     - id: start
@@ -156,21 +168,72 @@ workflow:
               type: string
             max_spend_usd:
               type: number
+    - id: check
+      type: custom
+      height: 108
+      width: 244
+      position: {x: 638, y: 230}
+      positionAbsolute: {x: 638, y: 230}
+      sourcePosition: right
+      targetPosition: left
+      data:
+        title: Check the requested image
+        desc: Match the returned WebP entry to the original URL before using the ZIP.
+        selected: false
+        type: code
+        code_language: python3
+        variables:
+        - variable: image_url
+          value_selector: [start, image_url]
+        - variable: items
+          value_selector: [convert, items]
+        outputs:
+          result_status: {type: string, children: null}
+          matched_zip_entry: {type: string, children: null}
+          next_action: {type: string, children: null}
+        code: |
+          def main(image_url: str, items: list) -> dict[str, str]:
+              """Match the downloaded record to the requested URL and its reported ZIP entry.
+
+              Args:
+                  image_url: The public image URL supplied to the Workflow.
+                  items: The Bulk Media output rows returned to Dify.
+
+              Returns:
+                  The match status, an entry path when matched, and the next action.
+              """
+              entry = ""
+              if not image_url.strip() or not isinstance(items, list) or len(items) != 1 or not isinstance(items[0], dict):
+                  status = "UNVERIFIED"
+                  action = "Open the original Apify run to inspect its Output before retrying."
+              else:
+                  item = items[0]
+                  path = item.get("zipEntryPath")
+                  if item.get("status") != "downloaded":
+                      status = "NOT_DOWNLOADED"
+                      action = "Check the original Apify run for the download status and charges before retrying."
+                  elif item.get("sourceUrl") != image_url.strip():
+                      status = "SOURCE_MISMATCH"
+                      action = "The returned file came from a different URL. Copy the product image URL directly and check the original run before retrying."
+                  elif item.get("mimeType") != "image/webp" or not isinstance(path, str) or not path.strip():
+                      status = "NO_WEBP_ENTRY"
+                      action = "Check the original Apify run for a WebP file and its ZIP entry before using the result."
+                  else:
+                      status = "MATCHED"
+                      entry = path
+                      action = "Open the original run's ZIP and locate the matched entry."
+              return {"result_status": status, "matched_zip_entry": entry, "next_action": action}
     - id: result
       type: custom
       height: 108
       width: 244
-      position:
-        x: 638
-        y: 230
-      positionAbsolute:
-        x: 638
-        y: 230
+      position: {x: 942, y: 230}
+      positionAbsolute: {x: 942, y: 230}
       sourcePosition: right
       targetPosition: left
       data:
         title: Download results
-        desc: Check item status and download ARCHIVE.zip from the matching Apify run.
+        desc: Use the matched entry only when result_status is MATCHED.
         selected: false
         type: end
         outputs:
@@ -184,6 +247,15 @@ workflow:
           - convert
           - items
           value_type: array[object]
+        - variable: result_status
+          value_selector: [check, result_status]
+          value_type: string
+        - variable: matched_zip_entry
+          value_selector: [check, matched_zip_entry]
+          value_type: string
+        - variable: next_action
+          value_selector: [check, next_action]
+          value_type: string
     viewport:
       x: 0
       y: 0
