@@ -8,6 +8,7 @@ const GROUP_PREVIEW_LIMIT = 5;
 const KEY_PREVIEW_LENGTH = 80;
 const DIFY_CATALOG_MAX_LENGTH = 20_000;
 const DIFY_MATCH_COLUMNS_MAX_LENGTH = 500;
+const TRACKING_PARAMETER_PREFIXES = ['utm_', 'fbclid', 'gclid', 'mc_cid', 'mc_eid', 'ref_src'];
 const SCIENTIFIC_NOTATION = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)[eE][+-]\d+$/;
 const encoder = new TextEncoder();
 const separators = { comma: ',', semicolon: ';', tab: '\t', auto: 'auto' };
@@ -146,6 +147,33 @@ function matchColumns(columns, selection) {
 }
 
 /**
+ * Apply the serving Dataset Merger's default comparison rules used by the Dify workflow.
+ * @param {string} value Trimmed key value.
+ * @returns {string} Lowercase key. Malformed URLs are compared as text.
+ */
+function normalizeDifyMatchValue(value) {
+  let normalized = value;
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const url = new URL(value);
+      const host = url.hostname.toLowerCase().replace(/^www\./, '');
+      const path = url.pathname.replace(/\/+$/, '');
+      const params = [...url.searchParams].filter(([name]) => {
+        const lowerName = name.toLowerCase();
+        return !TRACKING_PARAMETER_PREFIXES.some(prefix => lowerName.startsWith(prefix));
+      });
+      params.sort(([leftName, leftValue], [rightName, rightValue]) =>
+        leftName === rightName ? leftValue.localeCompare(rightValue) : leftName.localeCompare(rightName));
+      const query = new URLSearchParams(params).toString();
+      normalized = host + path + (query ? '?' + query : '');
+    } catch {
+      // The Dataset Merger treats invalid URL keys as text.
+    }
+  }
+  return normalized.toLowerCase();
+}
+
+/**
  * Preview row counts for the chosen CSV match columns.
  * @param {{columns: string[], rows: string[][]}} catalog Previously checked CSV.
  * @param {string|string[]} selection Column or columns that must match together.
@@ -208,6 +236,22 @@ export function assertDistinctActorKeys(rows, indexes, caseSensitive) {
       throw new Error(`Catalog data rows ${previous.index + 1} and ${index + 1} would merge despite different keys. Choose different matching columns or fix those values in the source CSV.`);
     }
   }
+}
+
+/**
+ * Preview a catalog with Dify's default case and URL rules.
+ * @param {{columns: string[], rows: string[][]}} catalog Previously checked CSV.
+ * @param {string|string[]} selection Matching columns from the catalog.
+ * @returns {number} Expected cleaned row count.
+ * @throws {Error} If the key selection is invalid or distinct keys would merge.
+ */
+export function previewDifyCatalogMatches(catalog, selection) {
+  const columns = matchColumns(catalog.columns, selection);
+  const indexes = columns.map(key => catalog.columns.indexOf(key));
+  const rows = catalog.rows.map(row => indexes.map(index =>
+    normalizeDifyMatchValue(row[index]?.trim() ?? '')));
+  assertDistinctActorKeys(rows, columns.map((_, index) => index), true);
+  return previewCatalogMatches({ columns, rows }, columns).outputRows;
 }
 
 /**
@@ -502,12 +546,16 @@ export function mountCatalogCsvInput(page) {
       } else if (selection.some(key => /[,\r\n]/.test(key)) || difySelection.length > DIFY_MATCH_COLUMNS_MAX_LENGTH) {
         difyMatchNote.textContent = 'Dify cannot accept this set of column names in Matching columns. Use the workbook JSON to keep these exact columns.';
       } else {
-        difyKeys.value = difySelection;
-        difyKeysPanel.hidden = false;
-        const { outputRows: foldedRows } = previewCatalogMatches(catalog, selection, false);
-        if (foldedRows < outputRows) {
-          const rowLabel = foldedRows === 1 ? 'row' : 'rows';
-          difyMatchNote.textContent = `Ignoring letter case would keep ${foldedRows.toLocaleString('en-US')} ${rowLabel}. The exact-match workbook preview keeps ${outputRows.toLocaleString('en-US')}.`;
+        try {
+          const difyRows = previewDifyCatalogMatches(catalog, selection);
+          difyKeys.value = difySelection;
+          difyKeysPanel.hidden = false;
+          if (difyRows < outputRows) {
+            const rowLabel = difyRows === 1 ? 'row' : 'rows';
+            difyMatchNote.textContent = `With case and URL normalization, Dify would keep ${difyRows.toLocaleString('en-US')} ${rowLabel}. The exact-match workbook preview keeps ${outputRows.toLocaleString('en-US')}.`;
+          }
+        } catch (error) {
+          difyMatchNote.textContent = 'For Dify, ' + error.message.replace(/^Catalog/, 'catalog') + ' Use the workbook JSON to keep exact keys.';
         }
       }
       if (partialKeyRows) notes.push(`Rows with a partly blank key can still merge (${partialKeyRows.toLocaleString('en-US')}).`);

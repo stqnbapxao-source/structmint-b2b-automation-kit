@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { catalogLaunchUrl, catalogWorkbookJson, combineCatalogCsv, inspectCatalogCsv, mountCatalogCsvInput, previewCatalogMatches } from '../docs/catalog-csv-input.mjs';
+import { catalogLaunchUrl, catalogWorkbookJson, combineCatalogCsv, inspectCatalogCsv, mountCatalogCsvInput, previewCatalogMatches, previewDifyCatalogMatches } from '../docs/catalog-csv-input.mjs';
 
 test('prepares a workbook with exact column names, original CSV text and no sample records', () => {
   const csv = '\uFEFFItem Code, title ,price\r\n00105,"Tee, Blue\nCotton",\r\n00105,Blue,19.99\r\n,,\r\n';
@@ -26,6 +26,19 @@ test('previews different photos under one SKU and tracks incomplete keys', () =>
   assert.throws(() => catalogWorkbookJson(catalog, []), /matching columns/);
   const headers = Array.from({ length: 21 }, (_, index) => `c${index}`);
   assert.throws(() => catalogWorkbookJson({ columns: headers, csv: '' }, headers), /up to 20/);
+});
+
+test('previews the Dify URL keys while keeping exact keys for the workbook', () => {
+  const catalog = inspectCatalogCsv([
+    'url,Title',
+    'https://www.example.test/Item/?utm_source=one&size=m&variant=2#image,First',
+    'http://example.test/item?variant=2&size=m&fbclid=demo,Repeat',
+    'https://example.test/item?variant=3&size=m,Distinct',
+  ].join('\n'));
+  assert.equal(previewCatalogMatches(catalog, 'url').outputRows, 3);
+  assert.equal(previewDifyCatalogMatches(catalog, 'url'), 2);
+  assert.equal(previewCatalogMatches(catalog, 'url', false).outputRows, 3);
+  assert.equal(JSON.parse(catalogWorkbookJson(catalog, 'url')).normalizeUrls, false);
 });
 
 test('shows a bounded set of repeated key groups without merging unkeyed rows', () => {
@@ -334,6 +347,25 @@ test('previews repeated keys locally and prepares the same capped workbook for M
   assert.match(controls.get('#catalog-csv-dify-match').textContent, /keep 1 row.*keeps 2/);
   assert.equal(JSON.parse(controls.get('#catalog-csv-json').value).caseSensitive, true);
   assert.equal(difyKeys.value, 'sku');
+
+  form.elements.csvText.value = 'url,title\nhttps://www.example.test/Item/?utm_source=demo,First\nhttps://example.test/item,Repeat';
+  form.elements.csvText.listeners.input();
+  await form.listeners.submit(submit);
+  keys.querySelectorAll = () => [{ value: 'url' }];
+  keys.listeners.change();
+  assert.match(controls.get('#catalog-csv-dify-match').textContent, /Dify would keep 1 row.*keeps 2/);
+  assert.equal(difyKeys.value, 'url');
+  assert.equal(JSON.parse(controls.get('#catalog-csv-json').value).normalizeUrls, false);
+
+  form.elements.csvText.value = 'key,title\n,Unkeyed\nhttps://__unkeyed_0__,Keyed';
+  form.elements.csvText.listeners.input();
+  await form.listeners.submit(submit);
+  keys.querySelectorAll = () => [{ value: 'key' }];
+  keys.listeners.change();
+  assert.match(controls.get('#catalog-csv-dify-match').textContent, /data rows 1 and 2 would merge/);
+  assert.equal(controls.get('#catalog-csv-dify-keys-panel').hidden, true);
+  assert.equal(controls.get('#catalog-csv-actions').hidden, false);
+  assert.equal(JSON.parse(controls.get('#catalog-csv-json').value).normalizeUrls, false);
 
   form.elements.csvText.value = 'sku,title\n,Unkeyed\n__unkeyed_0__,Keyed\n,Another unkeyed';
   form.elements.csvText.listeners.input();
