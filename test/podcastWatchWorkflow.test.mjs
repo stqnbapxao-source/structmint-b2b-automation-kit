@@ -60,14 +60,15 @@ function buildLaunchInput(config, manual) {
  * Replay an Audio Dataset through both output nodes.
  * @param {object[]} episodes Rows returned by the Audio Dataset endpoint.
  * @param {object} [summary] Actor OUTPUT fields.
+ * @param {object} [readFailures] Simulated n8n results for failed HTTP reads.
  * @returns {{receipt: object, expand: function(): object[]}} Caption receipt and deferred vector step.
  * @throws {Error} If the receipt node rejects the supplied output.
  */
-function checkEpisodeOutput(episodes, summary = {}) {
+function checkEpisodeOutput(episodes, summary = {}, readFailures = {}) {
   const previous = {
     'Keep Apify Run ID': { runId, runUrl },
-    'Read Audio Run Output': { status: 'SUCCEEDED', ...summary },
-    'Read Dataset Rows': { body: episodes },
+    'Read Audio Run Output': readFailures.summary ?? { status: 'SUCCEEDED', ...summary },
+    'Read Dataset Rows': readFailures.dataset ?? { body: episodes },
   };
   const lookup = name => ({ first: () => ({ json: previous[name] }) });
   const [receipt] = runCode('Keep Audio Caption Receipt', {
@@ -382,6 +383,50 @@ test('keeps available captions and rejects vector export when the Dataset is inc
   assert.equal(receipt.observedEpisodes, 1);
   assert.deepEqual(receipt.episodes[0].vtt, { inlineText: 'WEBVTT\n' });
   assert.throws(expand, /different episode totals.*PodSampleExistingRun/);
+});
+
+test('Audio recovery preserves the run when a read fails and holds downstream RAG output', () => {
+  for (const node of ['Read Apify Run Status', 'Read Audio Run Output', 'Read Dataset Rows']) {
+    assert.equal(nodes.get(node).onError, 'continueRegularOutput');
+    assert.notEqual(nodes.get(node).retryOnFail, true);
+  }
+  const error = { error: '403 Forbidden' };
+  const status = { runId, runUrl, pollUntil: 100 };
+  assert.throws(() => runCode('Check Apify Run Status', {
+    $: () => ({ first: () => ({ json: status }) }),
+    $input: { first: () => ({ json: error }) },
+  }), /Could not read the Audio run status.*PodSampleExistingRun/);
+
+  const summaryFailed = checkEpisodeOutput([{
+    status: 'transcribed',
+    vtt: 'WEBVTT\n',
+    ragChunks: [{ text: 'Unverified transcript' }],
+  }], {}, { summary: error });
+  assert.equal(summaryFailed.receipt.runUrl, runUrl);
+  assert.equal(summaryFailed.receipt.outputReadState, 'UNVERIFIED');
+  assert.equal(summaryFailed.receipt.chargeLimitReached, null);
+  assert.equal(summaryFailed.receipt.datasetComplete, null);
+  assert.equal(summaryFailed.receipt.observedEpisodes, 1);
+  assert.deepEqual(summaryFailed.receipt.episodes[0].vtt, { inlineText: 'WEBVTT\n' });
+  assert.match(summaryFailed.receipt.review, /OUTPUT summary.*original run/);
+  assert.throws(summaryFailed.expand, /verify the Audio output.*PodSampleExistingRun/);
+
+  const datasetFailed = checkEpisodeOutput([], {
+    itemsTranscribed: 2,
+    billedEventsTotal: { 'audio-minute-transcribed': 2 },
+  }, { dataset: { error: '429 Too Many Requests' } });
+  assert.equal(datasetFailed.receipt.outputReadState, 'UNVERIFIED');
+  assert.equal(datasetFailed.receipt.datasetComplete, null);
+  assert.equal(datasetFailed.receipt.expectedEpisodes, 2);
+  assert.equal(datasetFailed.receipt.observedEpisodes, null);
+  assert.deepEqual(datasetFailed.receipt.episodes, []);
+  assert.deepEqual(datasetFailed.receipt.billedEventsTotal, { 'audio-minute-transcribed': 2 });
+  assert.match(datasetFailed.receipt.review, /Dataset rows.*original run/);
+  assert.throws(datasetFailed.expand, /verify the Audio output.*PodSampleExistingRun/);
+
+  const malformed = checkEpisodeOutput([], {}, { summary: {}, dataset: { body: {} } });
+  assert.equal(malformed.receipt.outputReadState, 'UNVERIFIED');
+  assert.match(malformed.receipt.review, /OUTPUT summary and Dataset rows/);
 });
 
 test('surfaces an empty failed or budget-limited run with the original Apify receipt', () => {
