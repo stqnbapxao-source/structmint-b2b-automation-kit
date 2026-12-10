@@ -42,6 +42,7 @@ function setupShopifyForm(clipboard) {
     pricingTier: { value: 'free', selectedOptions: [{ textContent: 'Free' }] },
     archiveMode: { value: 'original' },
     imageColumn: { value: '' },
+    csvSeparator: { value: ',' },
     productCsv: { files: [] },
     pastedCsv: { value: 'Image Src\nhttps://example.test/customer.png\n' },
     previousDataset: { files: [] },
@@ -73,6 +74,7 @@ test('the sample cannot be interrupted by a competing submit and keeps its own f
   const response = new Promise(resolve => { resolveFetch = resolve; });
   const fetch = t.mock.method(globalThis, 'fetch', () => response);
   const { dispatch, elements, nodes } = setupShopifyForm();
+  elements.csvSeparator.value = 'tab';
   const pending = dispatch('#shopify-csv-sample', 'click');
   const status = nodes.get('#shopify-csv-status');
   const submit = nodes.get('button[type="submit"]');
@@ -146,22 +148,39 @@ test('copies the currently selected batch as capped Apify MCP arguments without 
   assert.equal(customer.input.optimizeImages, false);
 });
 
-test('uses a supplier image column throughout preview, resumed batches and the ZIP map', async () => {
-  const csv = 'sku,photo_url,thumbnail_url\n00105,https://example.test/a.jpg,https://example.test/t.jpg\n00106,https://example.test/b.jpg,';
+test('uses a tab-separated supplier image column throughout preview, resumed batches and the ZIP map', async () => {
+  const csv = 'sku\tphoto_url\tthumbnail_url\n00105\thttps://example.test/a.jpg\thttps://example.test/t.jpg\n00106\thttps://example.test/b.jpg\t';
   const { dispatch, elements, nodes } = setupShopifyForm();
   elements.pastedCsv.value = csv;
   elements.imageColumn.value = 'photo_url';
+  elements.csvSeparator.value = 'tab';
   await dispatch('#shopify-csv-form', 'submit');
   const input = JSON.parse(nodes.get('#shopify-csv-json').value);
   assert.deepEqual(input.urls.map(row => row.url), ['https://example.test/a.jpg']);
   assert.equal(input.maxTotalChargeUsd, 0.40);
 
   const previous = [{ sourceUrl: 'https://example.test/a.jpg', status: 'downloaded', imageOptimized: false, zipEntryPath: 'a.jpg' }];
-  const resumed = prepareShopifyBulkInput(csv, 1, previous, 'original', 0.40, false, 'photo_url');
+  const resumed = prepareShopifyBulkInput(csv, 1, previous, 'original', 0.40, false, 'photo_url', '\t');
   assert.deepEqual(resumed.input.urls.map(row => row.url), ['https://example.test/b.jpg']);
-  const map = buildShopifyArchiveMap(csv, previous, 'original', 'photo_url');
+  const map = buildShopifyArchiveMap(csv, previous, 'original', 'photo_url', null, null, 'zip', '\t');
   assert.deepEqual([map.matched, map.unmatched], [1, 1]);
   assert.deepEqual(readCsvRows(map.csv)[1].slice(1, 5), ['00105', 'photo_url', 'https://example.test/a.jpg', 'a.jpg']);
+});
+
+test('reads a semicolon export with a quoted separator and honors an Excel declaration in ZIP mapping', () => {
+  const csv = '\uFEFFSKU;Product image URL;Image Alt Text\r\n00105;https://example.test/a.jpg;"Front; blue"\r\n';
+  const prepared = prepareShopifyBulkInput(csv, 1, null, 'webp', 0.01, false, '', ';');
+  assert.equal(prepared.input.urlsText, 'https://example.test/a.jpg');
+  const declaredCsv = '\uFEFFsep=;\r\n' + csv.slice(1);
+  assert.deepEqual(prepareShopifyBulkInput(declaredCsv, 1, null, 'webp', 0.01).input, prepared.input);
+  const dataset = [{
+    sourceUrl: 'https://example.test/a.jpg', status: 'downloaded', zipEntryPath: 'a.webp', mimeType: 'image/webp',
+  }];
+  const mapped = buildShopifyArchiveMap(declaredCsv, dataset, 'webp');
+  assert.equal(mapped.matched, 1);
+  const row = readCsvRows(mapped.csv)[1];
+  assert.deepEqual(row.slice(1, 5), ['00105', 'product image url', 'https://example.test/a.jpg', 'a.webp']);
+  assert.ok(row.includes('Front; blue'));
 });
 
 test('rejects missing or repeated supplier headers without falling back to a different image column', () => {

@@ -1036,7 +1036,7 @@
         </div>
       </div>
       <script type="module" id="dedupe-cost-script">
-        import { estimateCatalogDataset, mountCatalogCsvInput } from './catalog-csv-input.mjs?v=17';
+        import { estimateCatalogDataset, mountCatalogCsvInput } from './catalog-csv-input.mjs?v=18';
         const dedupeCostForm = document.querySelector('#dedupe-cost-form');
         const dedupeCostError = document.querySelector('#dedupe-cost-error');
         const dedupeCapError = document.querySelector('#dedupe-cap-error');
@@ -1157,6 +1157,12 @@
           <input id="shopify-csv-file" name="productCsv" type="file" accept=".csv,text/csv">
           <label for="shopify-csv-pasted">Or paste CSV with its header row</label>
           <textarea id="shopify-csv-pasted" name="pastedCsv" rows="4" spellcheck="false"></textarea>
+          <label for="shopify-csv-separator">Column separator</label>
+          <select id="shopify-csv-separator" name="csvSeparator">
+            <option value=",">Comma</option>
+            <option value=";">Semicolon</option>
+            <option value="tab">Tab (copied cells)</option>
+          </select>
           <details>
             <summary>Use a supplier image column</summary>
             <label for="shopify-csv-image-column">Image URL column name</label>
@@ -1265,7 +1271,7 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=29';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=30';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script" type="module">

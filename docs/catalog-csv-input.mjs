@@ -1,4 +1,4 @@
-import { readCsvRows, serializeCommaRows } from './csv-rows.mjs?v=3';
+import { readCsvRows, readSpreadsheetCsvSource, serializeCommaRows } from './csv-rows.mjs?v=4';
 
 const DATASET_START_MICROS = 50;
 const MAX_INPUT_ROWS = 50_000;
@@ -32,9 +32,7 @@ export function inspectCatalogCsv(csv, delimiter = ',') {
   if (encoder.encode(csv).length > MAX_INPUT_BYTES) {
     throw new Error('This CSV is too large to paste into the Actor. Use an Apify Dataset or a public CSV URL.');
   }
-  const declaration = /^(?:\uFEFF)?sep=([,;\t])(?:\r\n|\n|\r)/i.exec(csv);
-  const source = declaration ? csv.slice(declaration[0].length) : csv;
-  const separator = declaration?.[1] ?? delimiter;
+  const { source, separator } = readSpreadsheetCsvSource(csv, delimiter);
   return separator === 'auto' ? detectCatalogCsv(source) : parseCatalogCsv(source, separator);
 }
 

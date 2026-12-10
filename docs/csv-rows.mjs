@@ -1,4 +1,18 @@
 /**
+ * Use the sheet's explicit Excel separator when it declares one on the first line.
+ * @param {string} csv Sheet text with an optional BOM and separator declaration.
+ * @param {string} delimiter Default separator when the sheet has no declaration.
+ * @returns {{source: string, separator: string}} Sheet without the declaration and its separator.
+ */
+export function readSpreadsheetCsvSource(csv, delimiter) {
+  const declaration = /^(?:\uFEFF)?sep=([,;\t])(?:\r\n|\n|\r)/i.exec(csv);
+  return {
+    source: declaration ? csv.slice(declaration[0].length) : csv,
+    separator: declaration?.[1] ?? delimiter,
+  };
+}
+
+/**
  * Serialize rows as comma-separated text, preserving quotes and line breaks.
  * @param {string[][]} rows Header and data rows.
  * @returns {string} CSV with CRLF row separators.
