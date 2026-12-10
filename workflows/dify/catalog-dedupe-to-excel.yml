@@ -105,6 +105,7 @@ workflow:
           value_selector: [start, matching_columns]
         outputs:
           keys: {type: string, children: null}
+          input_rows: {type: number, children: null}
         code: |
           import csv
           import io
@@ -116,7 +117,7 @@ workflow:
           )
 
 
-          def main(catalog_csv: str, matching_columns: str = "") -> dict[str, str]:
+          def main(catalog_csv: str, matching_columns: str = "") -> dict[str, str | int]:
               """Return the CSV match columns for the plugin.
 
               Args:
@@ -124,7 +125,7 @@ workflow:
                   matching_columns: Comma-separated names, or blank to use sku.
 
               Returns:
-                  The normalized key list as a comma-separated string.
+                  The normalized key list and the count of nonempty CSV data rows.
 
               Raises:
                   ValueError: If the CSV, headers, or text match keys are unsafe.
@@ -180,7 +181,7 @@ workflow:
                           f"Catalog data rows {prior_index + 1} and {index + 1} would merge "
                           "despite different keys. Choose other matching columns or correct those values."
                       )
-              return {"keys": ",".join(keys)}
+              return {"keys": ",".join(keys), "input_rows": len(data_rows)}
     - id: merge
       type: custom
       height: 126
@@ -191,7 +192,9 @@ workflow:
       targetPosition: left
       data:
         title: Merge catalog rows
-        desc: One Apify run saves OUTPUT.xlsx with a $0.01 charge cap.
+        desc: >-
+          One Apify run saves OUTPUT.xlsx. The trial cap is $0.01. Before running a
+          larger catalog, set Max Spend Cap (USD) for the rows you want in the Dataset.
         selected: false
         type: tool
         provider_id: structmint/structmint_automation/structmint_automation
@@ -231,12 +234,20 @@ workflow:
       targetPosition: left
       data:
         title: Dataset result
-        desc: Download OUTPUT.xlsx from the matching Apify run.
+        desc: >-
+          Compare the submitted and returned row counts. Check OUTPUT.xlsx in the
+          original run if you need the full merged result. The charge cap is a limit.
         selected: false
         type: end
         outputs:
+        - variable: input_rows
+          value_selector: [validate, input_rows]
+          value_type: number
         - variable: dataset_rows
           value_selector: [merge, item_count]
+          value_type: number
+        - variable: charge_cap_usd
+          value_selector: [merge, max_spend_usd]
           value_type: number
         - variable: items
           value_selector: [merge, items]

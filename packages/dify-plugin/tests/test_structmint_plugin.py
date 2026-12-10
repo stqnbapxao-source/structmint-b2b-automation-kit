@@ -337,12 +337,22 @@ def test_catalog_workflow_validates_keys_before_building_a_capped_actor_input() 
     merge = nodes["merge"]
     assert merge["tool_parameters"]["dedupe_keys"] == {"type": "variable", "value": ["validate", "keys"]}
     assert not merge["retry_config"]["retry_enabled"]
+    result_selectors = {
+        output["variable"]: output["value_selector"] for output in nodes["result"]["outputs"]
+    }
+    assert result_selectors == {
+        "input_rows": ["validate", "input_rows"],
+        "dataset_rows": ["merge", "item_count"],
+        "charge_cap_usd": ["merge", "max_spend_usd"],
+        "items": ["merge", "items"],
+    }
     code: dict[str, Any] = {}
     exec(compile(nodes["validate"]["code"], str(workflow), "exec"), code)
     validate = code["main"]
-    assert validate("sku,Title\n00105,Tee") == {"keys": "sku"}
+    assert validate("sku,Title\n00105,Tee") == {"keys": "sku", "input_rows": 1}
     supplier_csv = "Supplier,sku,Title\r\nA,00105,Tee\r\nB,00105,Blue"
     checked = validate(supplier_csv, " Supplier, sku ")
+    assert checked == {"keys": "Supplier,sku", "input_rows": 2}
     config = {key: value["value"] for key, value in merge["tool_configurations"].items()}
     actor = _make_tool(DatasetDedupeExportTool)
     body, cap, _ = actor.build_actor_input({**config, "csv_text": supplier_csv, "dedupe_keys": checked["keys"]})
@@ -350,6 +360,14 @@ def test_catalog_workflow_validates_keys_before_building_a_capped_actor_input() 
     assert body["csvText"] == supplier_csv
     assert body["exportFormat"] == "xlsx"
     assert cap == 0.01
+    larger_catalog = "sku,name\n" + "\n".join(f"{i:05d},Product {i}" for i in range(40))
+    checked_large = validate(larger_catalog)
+    assert checked_large["input_rows"] == 40
+    large_body, large_cap, _ = actor.build_actor_input({
+        **config, "csv_text": larger_catalog, "dedupe_keys": checked_large["keys"], "max_spend_usd": 0.02,
+    })
+    assert large_body["csvText"] == larger_catalog
+    assert large_cap == 0.02
     with pytest.raises(ValueError, match="Missing or duplicate CSV columns: supplier"):
         validate(supplier_csv, "supplier,sku")
     with pytest.raises(ValueError, match="Missing or duplicate CSV columns: sku"):
@@ -357,16 +375,16 @@ def test_catalog_workflow_validates_keys_before_building_a_capped_actor_input() 
     with pytest.raises(ValueError, match="distinct comma-separated"):
         validate(supplier_csv, "sku,sku")
 
-    assert validate('sku,name,weight_g\n00105,"Cotton, Blue",120\n00106,Plain Tee') == {"keys": "sku"}
-    assert validate('sku,name,weight_g\n00105,"Cotton\nTee",120\n00106,Plain Tee') == {"keys": "sku"}
+    assert validate('sku,name,weight_g\n00105,"Cotton, Blue",120\n00106,Plain Tee') == {"keys": "sku", "input_rows": 2}
+    assert validate('sku,name,weight_g\n00105,"Cotton\nTee",120\n00106,Plain Tee') == {"keys": "sku", "input_rows": 2}
     with pytest.raises(ValueError, match="line 3 has more columns than the header"):
         validate("sku,name,weight_g\n00105,Cotton Tee,120\n00106,Tee, Blue,220")
     with pytest.raises(ValueError, match="CSV quoting near line 3"):
         validate('sku,name,weight_g\n00105,Cotton Tee,120\n00106,"Unclosed value')
 
-    assert validate("sku,title\n00105,Tee\n00105,Cotton Tee") == {"keys": "sku"}
-    assert validate("sku,title\nA,Tee\n\u00a0a\u00a0,Cotton Tee") == {"keys": "sku"}
-    assert validate("sku,title\n,Unkeyed\n,Also unkeyed") == {"keys": "sku"}
+    assert validate("sku,title\n00105,Tee\n00105,Cotton Tee") == {"keys": "sku", "input_rows": 2}
+    assert validate("sku,title\nA,Tee\n\u00a0a\u00a0,Cotton Tee") == {"keys": "sku", "input_rows": 2}
+    assert validate("sku,title\n,Unkeyed\n,Also unkeyed") == {"keys": "sku", "input_rows": 2}
     with pytest.raises(ValueError, match="data rows 1 and 2 would merge"):
         validate("sku,title\n,Unkeyed\n\n__UNKEYED_0__,Keyed")
     with pytest.raises(ValueError, match="data rows 1 and 2 would merge"):
@@ -376,7 +394,7 @@ def test_catalog_workflow_validates_keys_before_building_a_capped_actor_input() 
     with pytest.raises(ValueError, match="data rows 2 and 3 would merge"):
         validate("sku,title\n\x1f,\n,Unkeyed\n__UNKEYED_1__,Keyed")
     assert validate("url,title\nhttps://www.example.com/a,First\nhttps://example.com/a,Second", "url") == {
-        "keys": "url"
+        "keys": "url", "input_rows": 2
     }
 
 

@@ -22,7 +22,13 @@ If you are adding this to an existing Workflow, add **Dataset Merge, Dedupe & Ex
 | Export Format | **JSON + Downloadable Excel (.xlsx)** (`xlsx`) |
 | Max Spend Cap (USD) | `0.01` |
 
-Run the workflow once. The sample should return one Dataset row with SKU `00105` and `weight_g` `220`. If you need the rows in the rest of the Workflow, select the tool's `items` output. [Preview a sample workbook](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/sample-outputs/catalog-sku-merged.xlsx).
+Run the workflow once. The sample reports `input_rows: 2`, `dataset_rows: 1` and `charge_cap_usd: 0.01`. The returned row has SKU `00105` and `weight_g` `220`. Use `items` for the Dataset rows and open the original run to download the workbook. [Preview a sample workbook](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/sample-outputs/catalog-sku-merged.xlsx).
+
+## Set the cap for a larger catalog
+
+In **Merge catalog rows**, edit **Max Spend Cap (USD)** before running your own CSV. At 512 MB on Free or Bronze, a $0.01 cap covers up to 33 Dataset rows at the current event rates. For 40 expected rows, budget $0.01205 in Actor events and set a cap of $0.02. Use the [Catalog calculator](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#dedupe-cost) if you expect more rows or use another tier.
+
+Dedupe and the charge cap can both reduce `dataset_rows`. If you need the full result, check `data.uniqueCount` and `OUTPUT.xlsx` from the original run before launching again.
 
 ## Prepare an Excel CSV or copied spreadsheet cells
 
