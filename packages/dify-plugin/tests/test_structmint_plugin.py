@@ -364,6 +364,21 @@ def test_catalog_workflow_validates_keys_before_building_a_capped_actor_input() 
     with pytest.raises(ValueError, match="CSV quoting near line 3"):
         validate('sku,name,weight_g\n00105,Cotton Tee,120\n00106,"Unclosed value')
 
+    assert validate("sku,title\n00105,Tee\n00105,Cotton Tee") == {"keys": "sku"}
+    assert validate("sku,title\nA,Tee\n\u00a0a\u00a0,Cotton Tee") == {"keys": "sku"}
+    assert validate("sku,title\n,Unkeyed\n,Also unkeyed") == {"keys": "sku"}
+    with pytest.raises(ValueError, match="data rows 1 and 2 would merge"):
+        validate("sku,title\n,Unkeyed\n\n__UNKEYED_0__,Keyed")
+    with pytest.raises(ValueError, match="data rows 1 and 2 would merge"):
+        validate("sku,variant,title\nA\x1fB,C,First\nA,B\x1fC,Second", "sku,variant")
+    with pytest.raises(ValueError, match="data rows 1 and 2 would merge"):
+        validate("sku,variant,title\nA\x1f,B,First\nA,\x1fB,Second", "sku,variant")
+    with pytest.raises(ValueError, match="data rows 2 and 3 would merge"):
+        validate("sku,title\n\x1f,\n,Unkeyed\n__UNKEYED_1__,Keyed")
+    assert validate("url,title\nhttps://www.example.com/a,First\nhttps://example.com/a,Second", "url") == {
+        "keys": "url"
+    }
+
 
 def test_dataset_dedupe_export_builds_payload_and_invokes(monkeypatch: pytest.MonkeyPatch) -> None:
     recorded: dict[str, Any] = {}
