@@ -359,6 +359,17 @@ test('the Store image example links to a ZIP containing exactly its one WebP', a
   assert.deepEqual([...await readZipEntryPaths(new Blob([archive]))], ['structmint-hub-screenshot.webp']);
 });
 
+test('the mixed example offers its exact WebP and PDF archive before a paid run', async () => {
+  const sample = html.split('id="bulk-mixed-sample"')[1]?.split('id="audio-sample-input"')[0];
+  const filename = 'bulk-webp-and-pdf-sample.zip';
+  assert.ok(sample?.includes(`href="./sample-outputs/${filename}" download`));
+  assert.match(sample, /Run options[\s\S]*?1 GB[\s\S]*?Maximum cost per run[\s\S]*?\$0\.02/);
+  assert.match(sample, /\$0\.00765[\s\S]*?\$0\.00745/);
+  const archive = readFileSync(new URL(`../docs/sample-outputs/${filename}`, import.meta.url));
+  assert.deepEqual([...await readZipEntryPaths(new Blob([archive]))].sort(),
+    ['bulk-file-media-downloader.webp', 'public-cloud-fee-schedule-q4-2026.pdf']);
+});
+
 test('the downloaded audio preview leads to the same capped n8n clip and recovery instructions', () => {
   const sample = html.match(/<li id="audio-example-output">([\s\S]*?)<\/li>/)?.[1];
   assert.match(sample, /href="#audio-n8n-trial">Try in n8n/);
