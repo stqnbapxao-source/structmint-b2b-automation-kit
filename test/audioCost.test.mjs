@@ -14,7 +14,7 @@ assert.ok(script, 'The published Audio estimator imports its formatter');
  * @returns {object} Displayed charges and the prepared Audio input if requested.
  * @throws {Error} If the estimator cannot render with the supplied controls.
  */
-function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', largestFileMiB = '', urls, provider = 'groq', nextDurations, audioSource = 'files', watchNamespace = '', useVerifiedExample = false, hash = '', exampleAction, rssExport }) {
+function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', includeRag = false, maxDurationMinutes = '60', largestFileMiB = '', timeoutSecs = '', urls, provider = 'groq', nextDurations, audioSource = 'files', watchNamespace = '', useVerifiedExample = false, hash = '', exampleAction, rssExport }) {
   const rows = ['start', 'minute', 'rag'].map(event => ({ dataset: { event }, cells: [null, {}, {}, {}] }));
   const listeners = {};
   const form = {
@@ -23,7 +23,7 @@ function estimate({ durations, engine = 'local', tier = 'free', memoryGb = '2', 
       durations: { value: durations }, engine: { value: engine }, tier: { value: tier },
       memoryGb: { value: memoryGb }, includeRag: { checked: includeRag },
       maxDurationMinutes: { value: maxDurationMinutes },
-      largestFileMiB: { value: largestFileMiB },
+      largestFileMiB: { value: largestFileMiB }, timeoutSecs: { value: timeoutSecs },
       mediaUrls: { value: urls ?? '' }, audioSource: { value: audioSource }, provider: { value: provider }, runInput: { value: '' },
       watchNamespace: { value: watchNamespace }, makeUrl: { value: '' }, mcpInput: { value: '' },
     },
@@ -136,6 +136,8 @@ test('loads the verified 59-minute run at the selected pricing tier', () => {
   const launcher = new URL(result.makeUrl);
   assert.equal(launcher.searchParams.get('memory'), '4096');
   assert.equal(launcher.searchParams.get('maxTotalChargeUsd'), '0.31');
+  assert.equal(launcher.searchParams.get('timeout'), '2400');
+  assert.match(result.runOptions, /Timeout to 2400 seconds/);
   const free = estimate({ durations: '60:00', useVerifiedExample: true });
   assert.equal(free.total, '$0.34020');
   assert.equal(new URL(free.makeUrl).searchParams.get('maxTotalChargeUsd'), '0.35');
@@ -144,9 +146,9 @@ test('loads the verified 59-minute run at the selected pricing tier', () => {
     actor: 'structmint/audio-podcast-transcriber',
     input: free.input,
     waitSecs: 0,
-    callOptions: { memory: 4096, maxTotalChargeUsd: 0.35 },
+    callOptions: { memory: 4096, maxTotalChargeUsd: 0.35, timeout: 2400 },
   });
-  assert.deepEqual(result.mcpInput.callOptions, { memory: 4096, maxTotalChargeUsd: 0.31 });
+  assert.deepEqual(result.mcpInput.callOptions, { memory: 4096, maxTotalChargeUsd: 0.31, timeout: 2400 });
 });
 
 test('loads the caption clip from a direct link, an in-page link, or the sample button', () => {
@@ -172,7 +174,9 @@ test('loads the caption clip from a direct link, an in-page link, or the sample 
     assert.equal(launcher.searchParams.get('memory'), '2048');
     assert.equal(launcher.searchParams.get('maxTotalChargeUsd'), '0.01');
     assert.deepEqual(result.mcpInput.input, result.input);
-    assert.deepEqual(result.mcpInput.callOptions, { memory: 2048, maxTotalChargeUsd: 0.01 });
+    assert.equal(launcher.searchParams.get('timeout'), '180');
+    assert.match(result.runOptions, /Timeout to 180 seconds/);
+    assert.deepEqual(result.mcpInput.callOptions, { memory: 2048, maxTotalChargeUsd: 0.01, timeout: 180 });
   }
 });
 
@@ -314,6 +318,30 @@ test('transfers the quoted memory and cap to a credential-free Make launch URL',
   const clip = estimate({ urls, durations: '0:12', engine: 'byok' });
   assert.equal(new URL(clip.makeUrl).searchParams.get('maxTotalChargeUsd'), '0.01');
   assert.equal(estimate({ urls: 'bad', durations: '0:12' }).makeUrl, '');
+});
+
+test('prepares an optional Actor timeout consistently without changing its event estimate', () => {
+  const source = { urls: 'https://example.test/audio.mp3', durations: '59:07' };
+  const existing = estimate(source);
+  assert.equal(new URL(existing.makeUrl).searchParams.has('timeout'), false);
+  const configured = estimate({ ...source, timeoutSecs: '1500' });
+  assert.equal(configured.total, existing.total);
+  assert.equal(configured.input.timeout, undefined);
+  assert.equal(configured.mcpInput.callOptions.timeout, 1500);
+  assert.equal(new URL(configured.makeUrl).searchParams.get('timeout'), '1500');
+  assert.match(configured.runOptions, /Timeout to 1500 seconds/);
+
+  const unlimited = estimate({ ...source, timeoutSecs: '0' });
+  assert.equal(new URL(unlimited.makeUrl).searchParams.get('timeout'), '0');
+  assert.equal(unlimited.mcpInput.callOptions.timeout, 0);
+  assert.match(unlimited.runOptions, /Timeout to 0 for no run time limit/);
+  for (const timeoutSecs of ['-120', '10.5']) {
+    const result = estimate({ ...source, timeoutSecs });
+    assert.equal(result.valid, false);
+    assert.match(result.runStatus, /timeout in whole seconds/i);
+    assert.equal(result.makeUrl, '');
+    assert.equal(result.mcpInput, null);
+  }
 });
 
 test('rejects mismatched or duplicate file URLs and clears prepared input when the quote changes', () => {

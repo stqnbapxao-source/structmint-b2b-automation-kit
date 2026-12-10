@@ -1429,7 +1429,7 @@
           <a class="btn" href="https://apify.com/structmint/audio-podcast-transcriber/examples/voice-note-ogg-mp3-to-text-and-srt">Open the prefilled clip in Apify</a>
         </div>
         <p id="audio-clip-budget">For the prefilled Apify clip, use built-in Whisper Base at 2 GB with RAG off. In <strong>Run options</strong>, set <strong>Maximum cost per run</strong> to <strong>$0.01</strong>. The estimated Actor charge is <strong>$0.00560</strong> on Free or Bronze for two start events and one audio minute.</p>
-        <p id="audio-rss-example"><a href="https://apify.com/structmint/audio-podcast-transcriber/examples/podcast-rss-to-transcript-and-rag-chunks">Try one episode from the sample RSS feed</a>. At 2 GB, the included 12-second episode with captions and RAG costs an estimated <strong>$0.01560</strong> on Free, with a saved <strong>$0.02</strong> cap. The saved trial has a 3-minute run timeout. For a longer episode, estimate the charge below and review the timeout and cap before starting.</p>
+        <p id="audio-rss-example"><a href="https://apify.com/structmint/audio-podcast-transcriber/examples/podcast-rss-to-transcript-and-rag-chunks">Try one episode from the sample RSS feed</a>. At 2 GB, the included 12-second episode with captions and RAG costs an estimated <strong>$0.01560</strong> on Free, with a saved <strong>$0.02</strong> cap. The saved trial has a 3-minute run timeout. For a longer episode, use the estimate below and set both the new charge cap and <strong>Timeout</strong> in <strong>Run options</strong>. The 59-minute benchmark finished in 9 minutes 5 seconds at 4 GB with a 40-minute timeout.</p>
         <div id="audio-n8n-trial">
           <h3>Try the 12-second clip in n8n</h3>
           <p>Save the <a href="https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json">n8n workflow JSON</a>, then choose <strong>Import from File</strong> in n8n. Select the same Apify Header Auth credential in all four HTTP nodes.</p>
@@ -1469,7 +1469,11 @@
                 <option value="4">4 GB</option>
               </select>
             </label>
+            <label>Actor run timeout (seconds, optional)
+              <input name="timeoutSecs" type="number" min="0" step="1" aria-describedby="audio-timeout-note">
+            </label>
           </div>
+          <p id="audio-timeout-note" class="estimate-notes">The timeout covers download and transcription. Leave blank to keep the configured timeout, or enter 0 to disable it.</p>
           <p id="audio-file-size-note" class="estimate-notes">Enter the largest download size if you know it. The Actor defaults to 150 MiB per file and supports up to 500 MiB. Each MiB is 1,048,576 bytes.</p>
           <p><label><input type="checkbox" name="includeRag"> Include RAG chunks</label></p>
           <details class="sample-json" id="audio-run-config">
@@ -1599,10 +1603,10 @@
 
         /**
          * Updates the per-event quantities and estimated total for one Audio run.
-         * @returns {{valid: boolean, fileCount: number, durationLimit: number, fileSizeLimit: number, total: number}} Rendered estimate data.
+         * @returns {{valid: boolean, fileCount: number, durationLimit: number, fileSizeLimit: number, runTimeout: number|null, total: number}} Rendered estimate data.
          */
         function renderAudioCost() {
-          const { durations, engine, maxDurationMinutes, largestFileMiB, tier, memoryGb, includeRag, runInput, makeUrl, mcpInput, audioSource, provider } = audioCostForm.elements;
+          const { durations, engine, maxDurationMinutes, largestFileMiB, tier, memoryGb, timeoutSecs, includeRag, runInput, makeUrl, mcpInput, audioSource, provider } = audioCostForm.elements;
           const feedMode = audioSource.value === 'feed';
           audioRunUrlsLabel.textContent = feedMode
             ? 'Public RSS or Atom feed URL or Apple Podcasts show link'
@@ -1622,6 +1626,7 @@
           const requestedLimit = Number(maxDurationMinutes.value);
           const fileSize = largestFileMiB.value.trim() ? Number(largestFileMiB.value) : null;
           const fileSizeLimit = fileSize === null ? 150 : Math.max(150, Math.ceil(fileSize));
+          const runTimeout = timeoutSecs.value.trim() ? Number(timeoutSecs.value) : null;
           const freeSmall = engine.value === 'hq' && tier.value === 'free';
           const durationLimit = freeSmall ? Math.min(requestedLimit, 10) : requestedLimit;
           let error = '';
@@ -1637,6 +1642,8 @@
               : `At least one file exceeds the ${durationLimit}-minute limit. Check the file lengths or set Max Audio Duration to a higher value, up to 180 minutes.`;
           } else if (largestFileMiB.validity?.badInput || (fileSize !== null && (!Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 500))) {
             error = 'Enter a positive file size up to 500 MiB. For a larger file, prepare a smaller audio download first.';
+          } else if (timeoutSecs.validity?.badInput || (runTimeout !== null && (!Number.isSafeInteger(runTimeout) || runTimeout < 0))) {
+            error = 'Enter the Actor run timeout in whole seconds, or 0 for no limit.';
           }
           const valid = !error;
           const counts = {
@@ -1658,7 +1665,7 @@
           audioCostError.hidden = valid;
           audioCostError.textContent = error;
           audioCostTotal.textContent = valid ? formatActorCharge(total) : '—';
-          return { valid, fileCount: minuteCounts.length, durationLimit, fileSizeLimit, total };
+          return { valid, fileCount: minuteCounts.length, durationLimit, fileSizeLimit, runTimeout, total };
         }
 
         /**
@@ -1793,20 +1800,30 @@
             const makeRequest = new URL('https://api.apify.com/v2/actors/structmint~audio-podcast-transcriber/runs');
             makeRequest.searchParams.set('memory', String(memory));
             makeRequest.searchParams.set('maxTotalChargeUsd', capUsd);
+            if (estimate.runTimeout !== null) makeRequest.searchParams.set('timeout', String(estimate.runTimeout));
             makeUrl.value = makeRequest.href;
             if (!byok) {
               mcpInput.value = JSON.stringify({
                 actor: 'structmint/audio-podcast-transcriber',
                 input,
                 waitSecs: 0,
-                callOptions: { memory, maxTotalChargeUsd: Number(capUsd) },
+                callOptions: {
+                  memory, maxTotalChargeUsd: Number(capUsd),
+                  ...(estimate.runTimeout === null ? {} : { timeout: estimate.runTimeout }),
+                },
               }, null, 2);
               audioMcpResult.hidden = false;
+            }
+            let timeoutHint = ' When starting from a saved sample, check its Timeout before using your own episode.';
+            if (estimate.runTimeout === 0) {
+              timeoutHint = ' Set Timeout to 0 for no run time limit.';
+            } else if (estimate.runTimeout !== null) {
+              timeoutHint = ` Set Timeout to ${estimate.runTimeout} seconds for the whole run.`;
             }
             const byokHint = byok ? ' Enter your provider key in Apify and check the provider’s separate price.' : '';
             const fileSizeHint = estimate.fileSizeLimit > 150
               ? ` The JSON sets a ${estimate.fileSizeLimit} MiB download limit per file.` : '';
-            audioRunOptions.textContent = `Paste into the Actor’s JSON input. In Run options, select ${memoryGb.value} GB and set Maximum cost per run to $${capUsd} for the durations shown.${fileSizeHint}${byokHint}`;
+            audioRunOptions.textContent = `Paste into the Actor’s JSON input. In Run options, select ${memoryGb.value} GB and set Maximum cost per run to $${capUsd} for the durations shown.${timeoutHint}${fileSizeHint}${byokHint}`;
             audioRunStatus.textContent = namespace
               ? 'Input ready with Watch history. Keep this namespace for later runs of the same podcast.'
               : 'Input ready for one run.';
@@ -1836,16 +1853,17 @@
 
         /**
          * Loads one public audio example and prepares input at the current pricing tier.
-         * @param {{duration: string, limitMinutes: string, memory: string, rag: boolean, url: string}} example Sample input and run options.
+         * @param {{duration: string, limitMinutes: string, memory: string, timeout: string, rag: boolean, url: string}} example Sample input and run options.
          * @returns {void}
          */
         function loadAudioExample(example) {
-          const { durations, engine, maxDurationMinutes, largestFileMiB, memoryGb, includeRag, audioSource, mediaUrls, watchNamespace } = audioCostForm.elements;
+          const { durations, engine, maxDurationMinutes, largestFileMiB, memoryGb, timeoutSecs, includeRag, audioSource, mediaUrls, watchNamespace } = audioCostForm.elements;
           durations.value = example.duration;
           engine.value = 'local';
           maxDurationMinutes.value = example.limitMinutes;
           largestFileMiB.value = '';
           memoryGb.value = example.memory;
+          timeoutSecs.value = example.timeout;
           includeRag.checked = example.rag;
           audioSource.value = 'files';
           mediaUrls.value = example.url;
@@ -1855,11 +1873,11 @@
         }
 
         const shortAudioExample = {
-          duration: '0:12', limitMinutes: '1', memory: '2', rag: false,
+          duration: '0:12', limitMinutes: '1', memory: '2', timeout: '180', rag: false,
           url: 'https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-clip.mp3',
         };
         const verifiedAudioExample = {
-          duration: '59:07', limitMinutes: '70', memory: '4', rag: true,
+          duration: '59:07', limitMinutes: '70', memory: '4', timeout: '2400', rag: true,
           url: 'https://archive.org/download/iliad_of_homer_1011_librivox/theiliadofhomer_02_homer.mp3',
         };
 
