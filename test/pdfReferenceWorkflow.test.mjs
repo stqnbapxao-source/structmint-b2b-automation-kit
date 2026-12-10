@@ -60,7 +60,7 @@ function lookupAll(documents, config, summaryResponse = { statusCode: 200, body:
   const validated = execute('Validate Lookup', config);
   const verified = execute('Verify PDF Run', { data: run }, { 'Validate Lookup': validated });
   const verifiedSummary = execute('Verify PDF Summary', summaryResponse, { 'Verify PDF Run': verified });
-  return executeAll('Match PDF Reference', { body: documents }, { 'Verify PDF Summary': verifiedSummary });
+  return executeAll('Match PDF Reference', { statusCode: 200, body: JSON.stringify(documents) }, { 'Verify PDF Summary': verifiedSummary });
 }
 
 /**
@@ -87,8 +87,29 @@ test('the inactive manual template reads only the confirmed run and at most two 
   assert.equal(requests[1].parameters.options.response.response.neverError, true);
   assert.match(requests[2].parameters.url, /actor-runs\/' \+ \$json\.runId \+ '\/dataset\/items\?format=json&limit=2/);
   assert.equal(requests[2].parameters.options.response.response.fullResponse, true);
+  assert.equal(requests[2].parameters.options.response.response.neverError, true);
+  assert.equal(requests[2].onError, 'continueRegularOutput');
   assert.deepEqual(workflow.connections['One Complete PDF?'].main.map(branch => branch[0].node),
     ['Read PDF Dataset', 'Match PDF Reference']);
+});
+
+test('the Dataset read reports transient errors with the original run and no Sheet key', () => {
+  const config = { ...settings, expectedPdfUrl: sourceUrl, reportKey: 'monthly-fees' };
+  const validated = execute('Validate Lookup', config);
+  const verified = execute('Verify PDF Run', { data: run }, { 'Validate Lookup': validated });
+  const summary = execute('Verify PDF Summary', { statusCode: 200, body: JSON.stringify(completeSummary) }, { 'Verify PDF Run': verified });
+  for (const response of [
+    { error: 'ETIMEDOUT' },
+    { statusCode: 403, body: 'Forbidden' },
+    { statusCode: 429, body: JSON.stringify([document]) },
+    { statusCode: 200, body: '<html>Upstream error</html>' },
+  ]) {
+    const row = execute('Match PDF Reference', response, { 'Verify PDF Summary': summary });
+    assert.deepEqual(row, {
+      runId, runUrl: 'https://console.apify.com/view/runs/' + runId, reference: '003',
+      status: 'REVIEW_SOURCE', reason: 'PDF_DATASET_UNAVAILABLE',
+    });
+  }
 });
 
 test('invalid inputs and a different, wrong-ID or unfinished run fail before the Dataset read', () => {
