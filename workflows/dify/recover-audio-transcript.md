@@ -2,12 +2,16 @@
 
 Use an existing Apify run ID to get a transcript while a run is processing or after a tool call times out.
 
+## Try the 12-second clip in Dify
+
+Import the [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/transcribe-audio-with-recovery.yml) or the [Audio app package](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/transcribe-audio-with-recovery.ifpkg) into a private Dify workspace with StructMint Automation 0.2.1. In **Transcribe or recover**, select your Apify credential and confirm the **$0.01 Max Spend Cap (USD)**. [Dify app import](https://docs.dify.ai/en/cloud/use-dify/workspace/export-import-apps).
+
+Paste the [public 12-second sample URL](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-clip.mp3) into **Public audio or video URL**, leave the run ID blank, and select **Test Run** once. The template uses local Whisper Base and returns the run link and transcript Markdown. The clip's estimated Actor event charge is **$0.00560** on Free or Bronze at 2 GB. [Preview the expected captions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-example-output).
+
 ## Recover in StructMint Automation 0.2.1
 
-Import the [Audio app package](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/transcribe-audio-with-recovery.ifpkg) or the [Workflow YAML](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/workflows/dify/transcribe-audio-with-recovery.yml) into a private Dify workspace with StructMint Automation 0.2.1. Select your Apify credential in **Transcribe or recover**. Enter either one public media URL or one existing Audio run ID. The template starts new runs with a **$0.10 Actor charge cap** and disables automatic retries. It uses local Whisper Base with SRT, VTT, and Markdown enabled. [Dify app import](https://docs.dify.ai/en/cloud/use-dify/workspace/export-import-apps) · [12-second sample clip](https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/samples/sample-podcast-clip.mp3).
-
 1. In version `0.2.1` of the [Dify Marketplace plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation), save `run_id` and `run_url` from **Audio & Podcast Transcriber**. If `result_state` is `COMPLETE`, use `transcript_markdown`. The plugin also supplies `items` when you use the tool directly.
-2. For `PENDING` or `RESULT_UNAVAILABLE`, pass the saved ID in **Existing Apify Audio Run ID** (`existing_run_id)) and clear the audio URL. If you use the tool directly, clear its RSS and Dataset fields as well. The tool reads that same run over GET. You can repeat the read with the same ID while it is still processing.
+2. For `PENDING` or `RESULT_UNAVAILABLE`, pass the saved ID in **Existing Apify Audio Run ID** (`existing_run_id`) and clear the audio URL. If you use the tool directly, clear its RSS and Dataset fields as well. The tool reads that same run over GET. You can repeat the read with the same ID while it is still processing.
 3. For `FAILED`, open `run_url` to inspect the status and log. If the first call returned no ID, check the Actor's run list by start time and audio URL before sending another launch request.
 
 The template returns the run receipt and transcript Markdown. Open `run_url` for the full Dataset and captions. Before starting a longer file, estimate its charge and set **Max Spend Cap (USD)** in **Transcribe or recover**. Changing the cap there affects new runs. [Estimate an audio batch](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-cost).

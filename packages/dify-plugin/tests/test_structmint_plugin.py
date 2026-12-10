@@ -552,7 +552,7 @@ def test_pending_audio_receipt_can_be_read_without_a_second_launch(
                 prepare(**invalid)
         settings = {name: setting["value"] for name, setting in transcribe["tool_configurations"].items()}
         expected_cap = settings["max_spend_usd"]
-        assert expected_cap == 0.10
+        assert expected_cap == 0.01
         launch_parameters = {**settings, **prepare(audio_url=media_url)}
         read_parameters = {**settings, **prepare(existing_run_id=run_id)}
 

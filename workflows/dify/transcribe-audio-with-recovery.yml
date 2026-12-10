@@ -135,7 +135,7 @@ workflow:
       targetPosition: left
       data:
         title: Transcribe or recover
-        desc: Start one run with a $0.10 charge cap or read the run ID already supplied.
+        desc: Start one run with the $0.01 trial cap or read the run ID already supplied.
         selected: false
         type: tool
         provider_id: structmint/structmint_automation/structmint_automation
@@ -154,7 +154,7 @@ workflow:
           model_size: {type: constant, value: base}
           byok_provider: {type: constant, value: none}
           include_rag_chunks: {type: constant, value: false}
-          max_spend_usd: {type: constant, value: 0.10}
+          max_spend_usd: {type: constant, value: 0.01}
         output_schema:
           type: object
           properties:
