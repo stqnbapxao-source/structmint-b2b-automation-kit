@@ -1249,7 +1249,8 @@
             <p id="shopify-map-archive-note">To check the paths in one ZIP you've downloaded, select its corresponding Dataset JSON and the ZIP. The check reads the ZIP's file listing on your device.</p>
             <label for="shopify-map-minimum">Minimum width and height in pixels (optional)</label>
             <input id="shopify-map-minimum" name="minimumPixels" type="number" min="1" step="1" placeholder="600" aria-describedby="shopify-map-size-help">
-            <p id="shopify-map-size-help">Reviews the exported images using the dimensions reported by Bulk Media. Files without both dimensions are marked Unknown.</p>
+            <p id="shopify-map-size-help">Reviews the exported images using the dimensions reported by Bulk Media. Files without both dimensions are marked Unknown. If an export falls below the minimum, check the source image first.</p>
+            <p>If the source image is too small, <a href="https://apify.com/structmint/ai-image-upscaler-2x-4x-batch/examples/ai-image-upscaler-2x-ecommerce-photos">try 2× upscaling on one public image</a> with a <strong>$0.01</strong> Actor event cap at 2 GB. Compare the input and output dimensions before replacing a product image.</p>
             <div class="cta-row">
               <button type="submit" class="btn">Download product-to-ZIP CSV</button>
               <button type="submit" value="bucket" class="btn">Download product-to-bucket CSV</button>

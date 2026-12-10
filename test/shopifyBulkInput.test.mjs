@@ -4,6 +4,18 @@ import { test } from 'node:test';
 import { readCsvRows } from '../docs/csv-rows.mjs';
 import { buildShopifyArchiveMap, prepareShopifyBulkInput, setupShopifyBulkInput } from '../docs/shopify-bulk-input.mjs';
 
+test('Shopify size review leads to the capped single-image upscaling trial', () => {
+  const page = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const sizeReview = page.split('id="shopify-map-size-help"')[1]?.split('<div class="cta-row">')[0];
+  const guide = readme.split('#### Shopify product images from CSV')[1]?.split('### ')[0];
+  const example = 'https://apify.com/structmint/ai-image-upscaler-2x-4x-batch/examples/ai-image-upscaler-2x-ecommerce-photos';
+  assert.ok(sizeReview?.includes(`href="${example}"`));
+  assert.match(sizeReview, /check the source image first[\s\S]*one public image[\s\S]*\$0\.01/);
+  assert.ok(guide?.includes(`(${example})`));
+  assert.match(guide, /check the source image first[\s\S]*inputDimensions[\s\S]*outputDimensions/);
+});
+
 /**
  * Bind the Shopify handlers to test controls with separate customer settings.
  * @param {{writeText: function(string): Promise<void>}|undefined} [clipboard] Clipboard to capture copied arguments.
