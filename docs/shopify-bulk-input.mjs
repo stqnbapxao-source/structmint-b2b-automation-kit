@@ -465,6 +465,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
   const form = page.querySelector('#shopify-csv-form');
   const result = page.querySelector('#shopify-csv-result');
   const output = page.querySelector('#shopify-csv-json');
+  const consoleCap = page.querySelector('#shopify-csv-console-cap');
   const mcpOutput = page.querySelector('#shopify-csv-mcp-json');
   const status = page.querySelector('#shopify-csv-status');
   const budgetEstimate = page.querySelector('#shopify-csv-budget-estimate');
@@ -533,6 +534,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
     projectedStoredMiB = null;
     quotedTier = 'free';
     output.value = '';
+    consoleCap.textContent = '';
     mcpOutput.value = '';
     result.hidden = true;
     budgetEstimate.hidden = true;
@@ -623,6 +625,7 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
       optimized = prepared.input.optimizeImages ? count : 0;
       output.value = JSON.stringify(prepared.input, null, 2);
       const { maxTotalChargeUsd, ...actorInput } = prepared.input;
+      consoleCap.textContent = `$${maxTotalChargeUsd.toFixed(2)}`;
       mcpOutput.value = JSON.stringify({
         actor: 'structmint/bulk-file-media-downloader',
         input: actorInput,
@@ -634,9 +637,8 @@ export function setupShopifyBulkInput(page, clipboard = globalThis.navigator?.cl
       const otherFormat = prepared.otherFormat
         ? ` Review the archived format for ${prepared.otherFormat.toLocaleString('en-US')} URLs before starting another run.`
         : '';
-      const sampleCap = isSample ? ' The sample uses a $0.01 Actor cap.' : '';
       const imageLabel = count === 1 ? 'unique image URL' : 'unique image URLs';
-      status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred}${missing}${otherFormat} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.${sampleCap}${zipNote}`;
+      status.textContent = `${count.toLocaleString('en-US')} ${imageLabel} in this batch.${completed}${deferred}${missing}${otherFormat} Skipped ${prepared.duplicates} duplicates and ${prepared.invalid} invalid entries in the CSV.${zipNote}`;
       smallerBatch = budget.smallerBatch;
       projectedStoredMiB = budget.storedMiB;
       const storageNote = budget.storedMiB === null

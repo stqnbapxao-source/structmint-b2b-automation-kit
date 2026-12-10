@@ -203,7 +203,7 @@
       </p>
       <nav class="cta-row" id="supplier-catalog" aria-label="Start with a sample or supplier files">
         <a class="btn primary" href="#apify-samples">Try a sample &rarr;</a>
-        <a class="btn" href="#shopify-csv">Download images from a product CSV</a>
+        <a class="btn" href="#shopify-csv">Back up images from Shopify or a supplier CSV</a>
         <a class="btn" href="#catalog-csv">Merge supplier CSVs into Excel</a>
         <a class="btn" href="#pdf-edition-compare">Compare supplier PDF price lists</a>
       </nav>
@@ -1215,7 +1215,7 @@
           </div>
           <label for="shopify-csv-json">Bulk Media input JSON</label>
           <textarea id="shopify-csv-json" rows="7" readonly spellcheck="false"></textarea>
-          <p>Replace the Actor’s entire <strong>JSON</strong> input with this configuration. The JSON includes the file count and Actor event cap. Set the same amount in <strong>Run options → Maximum cost per run</strong>. If the cap is reached, review the <code>budget_skipped</code> files before preparing the next batch.</p>
+          <p>Replace the Actor’s entire <strong>JSON</strong> input with this configuration. In <strong>Run options</strong>, select <strong>1 GB</strong> and set <strong>Maximum cost per run</strong> to <strong id="shopify-csv-console-cap"></strong> for this batch. If the cap is reached, review the <code>budget_skipped</code> files before preparing the next batch.</p>
           <div class="cta-row">
             <button id="shopify-csv-copy" type="button" class="btn">Copy Bulk Media JSON</button>
             <button id="shopify-csv-estimate" type="button" class="btn">Use file counts in estimate</button>
@@ -1259,7 +1259,7 @@
         </details>
       </div>
       <script type="module">
-        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=28';
+        import { setupShopifyBulkInput } from './shopify-bulk-input.mjs?v=29';
         setupShopifyBulkInput(document);
       </script>
       <script id="bulk-media-cost-script" type="module">

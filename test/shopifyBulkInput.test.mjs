@@ -75,8 +75,9 @@ test('the sample cannot be interrupted by a competing submit and keeps its own f
   resolveFetch({ ok: true, text: async () => csv });
   await pending;
   const output = nodes.get('#shopify-csv-json');
+  const consoleCap = nodes.get('#shopify-csv-console-cap');
   assert.deepEqual(JSON.parse(output.value), prepareShopifyBulkInput(csv, 2, null, 'webp', 0.01).input);
-  assert.match(status.textContent, /\$0\.01 Actor cap/);
+  assert.equal(consoleCap.textContent, '$0.01');
   const estimate = nodes.get('#shopify-csv-budget-estimate');
   assert.equal(estimate.hidden, false);
   assert.match(estimate.textContent, /Estimated Actor charge: \$0\.00915/);
@@ -90,6 +91,11 @@ test('the sample cannot be interrupted by a competing submit and keeps its own f
   assert.equal(customer.optimizeImages, false);
   assert.equal(customer.maxTotalChargeUsd, 0.40);
   assert.equal(customer.urls[0].url, 'https://example.test/customer.png');
+  assert.equal(consoleCap.textContent, '$0.40');
+
+  dispatch('#shopify-csv-form', 'input');
+  assert.equal(consoleCap.textContent, '');
+  assert.equal(nodes.get('#shopify-csv-result').hidden, true);
 });
 
 test('copies the currently selected batch as capped Apify MCP arguments without changing Console input', async t => {
@@ -334,6 +340,7 @@ test('prepares an explicitly selected smaller ZIP without raising its cap or rep
   const input = JSON.parse(result.value);
   assert.equal(input.maxTotalChargeUsd, 0.25);
   assert.equal(input.maxFiles, 74);
+  assert.equal(nodes.get('#shopify-csv-console-cap').textContent, '$0.25');
   assert.equal(input.optimizeImages, true);
   assert.deepEqual(input.urlsText.split('\n'), urls.slice(1, 75));
   assert.equal(elements.batchSize.value, 'custom');
