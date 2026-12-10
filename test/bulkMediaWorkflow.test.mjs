@@ -303,7 +303,8 @@ test('the ZIP comes from OUTPUT while partial batches retain every downloaded fi
     { status: 'downloaded', filename: 'one.webp', zipEntryPath: 'one.webp', kvsUrl: 'https://example.com/one.webp' },
     { status: 'downloaded', filename: 'two.pdf', zipEntryPath: 'files/two.pdf',
       cloudProvider: 'r2', cloudBucket: 'private-catalog', cloudKey: 'catalog/áo xanh.pdf',
-      cloudUrl: 'https://example.com/two.pdf', kvsUrl: 'https://example.com/apify/two.pdf' },
+      cloudUrl: 'https://example.com/two.pdf', kvsUrl: 'https://example.com/apify/two.pdf',
+      metadata: { sku: '00105', datasetItemIndex: 0, title: 'Supplier title' } },
     { status: 'budget_skipped', filename: 'three.webp' },
   ];
   const result = executeCode('Prepare Asset Manifest Row', response(rows), outputs).map(item => item.json);
@@ -314,6 +315,18 @@ test('the ZIP comes from OUTPUT while partial batches retain every downloaded fi
   assert.equal(result[1].cloudProvider, 'r2');
   assert.equal(result[1].cloudBucket, 'private-catalog');
   assert.equal(result[1].cloudKey, 'catalog/áo xanh.pdf');
+  assert.equal(result[1].sourceSku, '00105');
+  assert.equal(result[1].sourceDatasetItemIndex, 0);
+  assert.equal(result[0].sourceSku, null);
+  assert.equal(result[0].sourceDatasetItemIndex, null);
+  assert.equal(Object.hasOwn(result[1], 'metadata'), false);
+  assert.equal(Object.hasOwn(result[1], 'title'), false);
+  const [, numericSku] = executeCode('Prepare Asset Manifest Row', response([
+    { ...rows[0], metadata: { sku: { invalid: true }, datasetItemIndex: -1 } },
+    { ...rows[1], metadata: { sku: 105, datasetItemIndex: 2 } },
+  ]), outputs).map(item => item.json);
+  assert.equal(numericSku.sourceSku, '105');
+  assert.equal(numericSku.sourceDatasetItemIndex, 2);
   assert.equal(result[1].cloudUrl, 'https://example.com/two.pdf');
   assert.equal(result[1].kvsUrl, 'https://example.com/apify/two.pdf');
   for (const row of result) {
