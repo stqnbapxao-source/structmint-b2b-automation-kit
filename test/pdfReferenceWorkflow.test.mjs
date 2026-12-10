@@ -58,7 +58,7 @@ function execute(name, input, upstream = {}) {
  */
 function lookupAll(documents, config, summaryResponse = { statusCode: 200, body: JSON.stringify(completeSummary) }) {
   const validated = execute('Validate Lookup', config);
-  const verified = execute('Verify PDF Run', { data: run }, { 'Validate Lookup': validated });
+  const verified = execute('Verify PDF Run', { statusCode: 200, body: JSON.stringify({ data: run }) }, { 'Validate Lookup': validated });
   const verifiedSummary = execute('Verify PDF Summary', summaryResponse, { 'Verify PDF Run': verified });
   return executeAll('Match PDF Reference', { statusCode: 200, body: JSON.stringify(documents) }, { 'Verify PDF Summary': verifiedSummary });
 }
@@ -93,10 +93,31 @@ test('the inactive manual template reads only the confirmed run and at most two 
     ['Read PDF Dataset', 'Match PDF Reference']);
 });
 
+test('a failed run status read keeps the original run link before reading PDF output', () => {
+  const request = workflow.nodes.find(node => node.name === 'Read Apify Run');
+  assert.equal(request.onError, 'continueRegularOutput');
+  assert.equal(request.parameters.options.response.response.neverError, true);
+  assert.equal(request.parameters.options.response.response.responseFormat, 'text');
+  const context = { 'Validate Lookup': execute('Validate Lookup', settings) };
+  for (const [response, message] of [
+    [{ statusCode: 403, body: 'Forbidden' }, /Could not read the PDF run status \(HTTP 403\)/],
+    [{ statusCode: 429, body: JSON.stringify({ data: run }) }, /Could not read the PDF run status \(HTTP 429\)/],
+    [{ statusCode: 200, body: '<html>Upstream error</html>' }, /Could not read the PDF run status/],
+    [{ error: 'ETIMEDOUT' }, /Could not read the PDF run status/],
+  ]) {
+    assert.throws(() => execute('Verify PDF Run', response, context), error => {
+      assert.match(error.message, message);
+      assert.ok(error.message.includes('https://console.apify.com/view/runs/' + runId));
+      assert.match(error.message, /same run ID/);
+      return true;
+    });
+  }
+});
+
 test('the Dataset read reports transient errors with the original run and no Sheet key', () => {
   const config = { ...settings, expectedPdfUrl: sourceUrl, reportKey: 'monthly-fees' };
   const validated = execute('Validate Lookup', config);
-  const verified = execute('Verify PDF Run', { data: run }, { 'Validate Lookup': validated });
+  const verified = execute('Verify PDF Run', { statusCode: 200, body: JSON.stringify({ data: run }) }, { 'Validate Lookup': validated });
   const summary = execute('Verify PDF Summary', { statusCode: 200, body: JSON.stringify(completeSummary) }, { 'Verify PDF Run': verified });
   for (const response of [
     { error: 'ETIMEDOUT' },
@@ -118,9 +139,9 @@ test('invalid inputs and a different, wrong-ID or unfinished run fail before the
   assert.throws(() => execute('Validate Lookup', { ...settings, valueColumn: ' ' }), /table headers/);
   const upstream = { 'Validate Lookup': execute('Validate Lookup', settings) };
   for (const data of [{ ...run, id: 'DifferentRun' }, { ...run, actId: 'DifferentActor' }]) {
-    assert.throws(() => execute('Verify PDF Run', { data }, upstream), /StructMint PDF Table Watch/);
+    assert.throws(() => execute('Verify PDF Run', { statusCode: 200, body: { data } }, upstream), /StructMint PDF Table Watch/);
   }
-  assert.throws(() => execute('Verify PDF Run', { data: { ...run, status: 'RUNNING' } }, upstream), /successful/);
+  assert.throws(() => execute('Verify PDF Run', { statusCode: 200, body: { data: { ...run, status: 'RUNNING' } } }, upstream), /successful/);
 });
 
 test('a unique match preserves the text reference and verbatim value with source and PDF page', () => {

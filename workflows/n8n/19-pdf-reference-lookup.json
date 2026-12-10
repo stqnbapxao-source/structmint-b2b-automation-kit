@@ -117,7 +117,15 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
-          "timeout": 15000
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text",
+              "outputPropertyName": "body"
+            }
+          }
         }
       },
       "id": "6b020c22-06c4-4a77-8f12-aaf9743ab818",
@@ -127,11 +135,12 @@
       "position": [
         720,
         0
-      ]
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "const lookup = $('Validate Lookup').first().json;\nconst run = $input.first().json.data;\nif (run?.id !== lookup.runId || run.actId !== 'DCkQiVeERzDAvz1VC') {\n  throw new Error('Use a run from StructMint PDF Table Watch: ' + lookup.runUrl);\n}\nif (run.status !== 'SUCCEEDED') {\n  throw new Error('Use a successful PDF Table Watch run: ' + lookup.runUrl);\n}\nreturn [{ json: lookup }];"
+        "jsCode": "const lookup = $('Validate Lookup').first().json;\nconst response = $input.first().json;\nlet run;\ntry {\n  if (response.statusCode === 200) {\n    const body = typeof response.body === 'string' ? JSON.parse(response.body) : response.body;\n    run = body?.data;\n  }\n} catch {\n  run = undefined;\n}\nif (typeof run?.id !== 'string' || typeof run.actId !== 'string' || typeof run.status !== 'string') {\n  const detail = Number.isInteger(response.statusCode) && response.statusCode >= 400\n    ? ' (HTTP ' + response.statusCode + ')' : '';\n  throw new Error('Could not read the PDF run status' + detail +\n    '. Check the Apify credential or the original run at ' + lookup.runUrl + ' and retry with the same run ID.');\n}\nif (run?.id !== lookup.runId || run.actId !== 'DCkQiVeERzDAvz1VC') {\n  throw new Error('Use a run from StructMint PDF Table Watch: ' + lookup.runUrl);\n}\nif (run.status !== 'SUCCEEDED') {\n  throw new Error('Use a successful PDF Table Watch run: ' + lookup.runUrl);\n}\nreturn [{ json: lookup }];"
       },
       "id": "f092bed2-8e4c-407f-9621-ca35b3fdc124",
       "name": "Verify PDF Run",
