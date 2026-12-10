@@ -1125,6 +1125,7 @@
         <p id="bulk-media-sample-status" role="status"></p>
         <p id="bulk-media-cost-error" class="estimate-error" role="status" hidden></p>
         <p class="estimate-total">Estimated Actor charge <output id="bulk-media-cost-total" aria-live="polite">$0.33505</output></p>
+        <p class="estimate-notes">Suggested run cap <output id="bulk-media-run-cap" aria-live="polite">$0.34</output>. Use this under <strong>Run options &rarr; Maximum cost per run</strong> for the estimated workload.</p>
         <table class="estimate-table" aria-label="Estimated Bulk Media Actor charges in USD">
           <thead><tr><th scope="col">Event</th><th scope="col">Units</th><th scope="col">Rate</th><th scope="col">Cost</th></tr></thead>
           <tbody>
@@ -1135,7 +1136,7 @@
             <tr data-event="upload"><th scope="row">10 MiB uploaded</th><td>0</td><td>$0.00500</td><td>$0.00000</td></tr>
           </tbody>
         </table>
-        <p class="estimate-notes">Prices verified December 8, 2026. This estimate covers Bulk Media Actor events. Select Free to estimate the run cap, which Bulk Media checks using Free rates. Check any fees from your storage provider. <a href="https://apify.com/structmint/bulk-file-media-downloader/pricing">Check current Apify pricing</a>.</p>
+        <p class="estimate-notes">Prices verified December 10, 2026. The estimated charge uses your selected plan. The suggested cap uses Free-tier rates and rounds up to the next cent because Bulk Media checks its cap at Free-tier rates. Check any fees from your storage provider. <a href="https://apify.com/structmint/bulk-file-media-downloader/pricing">Check current Apify pricing</a>.</p>
         <div class="cta-row">
           <a class="btn primary" href="https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL">Run your own image batch</a>
           <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Try the one-image WebP sample</a>
@@ -1269,6 +1270,7 @@
         import { bulkMediaPrices, projectBulkMediaSample } from './bulk-media-prices.mjs?v=2';
         const bulkMediaCostForm = document.querySelector('#bulk-media-cost-form');
         const bulkMediaCostTotal = document.querySelector('#bulk-media-cost-total');
+        const bulkMediaRunCap = document.querySelector('#bulk-media-run-cap');
         const bulkMediaCostError = document.querySelector('#bulk-media-cost-error');
         const bulkMediaChargeRows = document.querySelectorAll('#bulk-media-cost [data-event]');
         const bulkMediaSample = document.querySelector('#bulk-media-sample');
@@ -1376,27 +1378,33 @@
             upload: Math.ceil(uploadedMiB.valueAsNumber / 10),
           };
           const prices = bulkMediaPrices[tier.value];
-          const validNumbers = bulkMediaCostForm.checkValidity() && Object.values(counts).every(Number.isSafeInteger);
+          const events = Object.entries(counts);
+          const total = events.reduce((sum, [event, count]) => sum + count * prices[event], 0);
+          const freeTotal = events.reduce((sum, [event, count]) => sum + count * bulkMediaPrices.free[event], 0);
+          const validNumbers = bulkMediaCostForm.checkValidity()
+            && Object.values(counts).every(count => Number.isSafeInteger(count) && count >= 0);
           const validImageCount = counts.optimize <= counts.download;
-          const valid = validNumbers && validImageCount;
+          const validAmounts = Number.isSafeInteger(total) && Number.isSafeInteger(freeTotal);
+          const valid = validNumbers && validImageCount && validAmounts;
 
           bulkMediaCostError.hidden = valid;
           if (!validNumbers) {
             bulkMediaCostError.textContent = 'Enter nonnegative sizes and whole file counts from 0 to 50,000.';
           } else if (!validImageCount) {
             bulkMediaCostError.textContent = 'Enter no more converted images than downloaded files.';
+          } else if (!validAmounts) {
+            bulkMediaCostError.textContent = 'Use smaller storage or upload sizes to estimate this batch.';
           }
-
-          let total = 0;
           for (const row of bulkMediaChargeRows) {
             const event = row.dataset.event;
             const subtotal = counts[event] * prices[event];
             row.cells[1].textContent = valid ? counts[event].toLocaleString('en-US') : '—';
             row.cells[2].textContent = formatActorCharge(prices[event]);
             row.cells[3].textContent = valid ? formatActorCharge(subtotal) : '—';
-            total += subtotal;
           }
           bulkMediaCostTotal.textContent = valid ? formatActorCharge(total) : '—';
+          const capInCents = Math.ceil(freeTotal / 10_000);
+          bulkMediaRunCap.textContent = valid ? '$' + (capInCents / 100).toFixed(2) : '—';
         }
 
         bulkMediaCostForm.hidden = false;

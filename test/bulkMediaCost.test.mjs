@@ -45,6 +45,7 @@ function renderEstimate({ tier = 'free', memoryGb = 1, downloaded = 100, optimiz
     },
   };
   const total = {};
+  const runCap = {};
   const error = {};
   const sample = { hidden: true };
   const fileInput = { files: [] };
@@ -53,6 +54,7 @@ function renderEstimate({ tier = 'free', memoryGb = 1, downloaded = 100, optimiz
   let onBenchmarkClick;
   selectors.set('#bulk-media-cost-form', form);
   selectors.set('#bulk-media-cost-total', total);
+  selectors.set('#bulk-media-run-cap', runCap);
   selectors.set('#bulk-media-cost-error', error);
   selectors.set('#bulk-media-sample', sample);
   selectors.set('#bulk-media-sample-output', fileInput);
@@ -77,6 +79,7 @@ function renderEstimate({ tier = 'free', memoryGb = 1, downloaded = 100, optimiz
   assert.equal(sample.hidden, false);
   const snapshot = () => ({
     total: total.textContent,
+    runCap: runCap.textContent,
     message: error.hidden ? undefined : error.textContent,
     rows: Object.fromEntries(rows.map(row => [row.dataset.event, row.cells.slice(1).map(cell => cell.textContent)])),
   });
@@ -116,6 +119,22 @@ test('applies the published rates to the reference batch at each tier', () => {
   for (const [tier, total] of [['free', '$0.33505'], ['bronze', '$0.32485'], ['silver', '$0.29465'], ['gold', '$0.26445']]) {
     assert.equal(renderEstimate({ tier }).total, total);
   }
+});
+
+test('suggests a rounded Free-rate cap alongside the selected-tier charge', () => {
+  const gold = renderEstimate({ tier: 'gold' });
+  assert.equal(gold.total, '$0.26445');
+  assert.equal(gold.runCap, '$0.34');
+  const free = gold.changeField('tier', 'free');
+  assert.equal(free.total, '$0.33505');
+  assert.equal(free.runCap, '$0.34');
+
+  const measured = gold.applyBenchmark();
+  assert.equal(measured.runCap, '$0.17');
+  assert.equal(gold.changeField('downloaded', 1000).runCap, '$3.34');
+  assert.equal(gold.changeField('uploadedMiB', 10.01).runCap, '$3.35');
+  assert.equal(gold.changeField('storedMiB', '').runCap, '—');
+  assert.equal(gold.changeField('storedMiB', 9e15).runCap, '—');
 });
 
 test('matches the one-image ZIP sample and charges nothing for unused cloud upload', () => {
