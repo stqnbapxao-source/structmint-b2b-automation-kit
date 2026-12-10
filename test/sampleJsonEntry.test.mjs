@@ -110,6 +110,23 @@ test('the sample landing links referrals to the customer event estimate for benc
   assert.match(readme, /^### Estimate the December 8 scale examples$/m);
 });
 
+test('the manual JSON paths offer separate links to the saved capped samples', () => {
+  assert.match(section, /Run options[\s\S]*?Maximum cost per run[\s\S]*?before you start/);
+  for (const [input, example, actorId, memory] of [
+    ['catalog-sample-input', 'dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx', 'iWnUQnzjymvDBjVAV', '512 MB'],
+    ['webp-sample-input', 'bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif', 'szxBZWVjoOwVr1MXL', '1 GB'],
+    ['audio-sample-input', 'audio-podcast-transcriber/examples/voice-note-ogg-mp3-to-text-and-srt', 'Dc3moxoOnHkdwRRAI', '2 GB'],
+    ['pdf-sample-input', 'pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv', 'DCkQiVeERzDAvz1VC', '512 MB'],
+  ]) {
+    const card = section.split(`id="${input}"`)[1]?.split('</div>')[0];
+    assert.ok(card?.includes(`href="https://apify.com/structmint/${example}"`));
+    assert.ok(card.includes(`href="https://console.apify.com/actors/${actorId}?addFromActorId=${actorId}"`));
+    assert.match(card, /Open manual input/);
+    assert.ok(card.includes(`<strong>${memory}</strong> and a <strong>$0.01 cap</strong>`));
+    assert.ok(card.indexOf(example) < card.indexOf(`data-copy-input="${input}"`));
+  }
+});
+
 test('each valid sample input points to its Actor form and retains the intended sample options', () => {
   const inputs = [...section.matchAll(/<textarea id="([^"]+)" rows="\d+" readonly>([\s\S]+?)<\/textarea>/g)];
   const json = Object.fromEntries(inputs.map(([, id, source]) => [id, JSON.parse(source)]));
@@ -137,7 +154,7 @@ test('each valid sample input points to its Actor form and retains the intended 
   assert.equal(mixed.maxFiles, 2);
   assert.equal(mixed.maxTotalChargeUsd, 0.02);
   assert.match(html, /href="#bulk-mixed-sample"/);
-  assert.match(html, /Maximum cost per run<\/strong> to <strong>\$0\.01<\/strong> for the Apify Store samples/);
+  assert.match(html, /Apify Store examples below are saved with a <strong>\$0\.01<\/strong> Actor event cap/);
   assert.match(html, /Use <strong>\$0\.02<\/strong> for the two-PDF comparisons or the ZIP sample that converts a PNG to WebP/);
   const firstSampleLinks = html.split('id="apify-samples"')[1].split('<details', 1)[0];
   assert.match(firstSampleLinks, /href="https:\/\/apify\.com\/structmint\/bulk-file-media-downloader\/examples\/bulk-download-url-list-to-single-zip">Download a PNG and PDF in one ZIP</);

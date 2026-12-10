@@ -223,7 +223,7 @@
     <section id="apify-samples" aria-labelledby="apify-samples-title">
       <h2 id="apify-samples-title">Try StructMint on Apify</h2>
       <p><a href="#sample-outputs">Preview the Excel, WebP ZIP and captions</a> &middot; <a href="#request-a-sample">Request a sample run</a> &middot; <a href="#own-run-files">Find files from your run</a> &middot; <a href="#bulk-mixed-sample">Try a ZIP with WebP conversion</a></p>
-      <p>Sign in to Apify when you are ready to run a sample. In <strong>Run options</strong>, set <strong>Maximum cost per run</strong> to <strong>$0.01</strong> for the Apify Store samples below. Use <strong>$0.02</strong> for the two-PDF comparisons or the ZIP sample that converts a PNG to WebP. Check the inputs before using a saved task. If you change the sources, estimate the new batch before starting. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#estimate-the-december-8-scale-examples">See event estimates for the larger benchmark runs</a> or <a href="#pricing-comparison-title">check the start and output charges for a small run</a>.</p>
+      <p>Sign in to Apify when you are ready to run a sample. The Apify Store examples below are saved with a <strong>$0.01</strong> Actor event cap. Confirm <strong>Maximum cost per run</strong> in <strong>Run options</strong>. Use <strong>$0.02</strong> for the two-PDF comparisons or the ZIP sample that converts a PNG to WebP. If you change the inputs, estimate the new batch before starting. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#estimate-the-december-8-scale-examples">See event estimates for the larger benchmark runs</a> or <a href="#pricing-comparison-title">check the start and output charges for a small run</a>.</p>
       <div class="cta-row">
         <a class="btn" href="#catalog-csv">Preview matching catalog rows in your browser</a>
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
@@ -292,8 +292,8 @@
         <p>Open the receipt’s <code>runUrl</code> in Apify Console and download <code>ARCHIVE.zip</code> from the finished run. On current stdio, pass the receipt’s <code>actor</code> and <code>runId</code> to <code>structmint_read_run</code>. If an older client returned only rows or timed out, check the Actor’s recent runs before trying again.</p>
       </details>
       <details class="sample-json">
-        <summary>Run a sample once with JSON</summary>
-        <p>Copy a sample and open its Actor input. Select <strong>JSON</strong>, paste the input, then check the memory setting and <strong>Maximum cost per run</strong>. The estimates below use Free-tier Actor event prices for the sample.</p>
+        <summary>Run or customize a sample with JSON</summary>
+        <p>Open a saved example for a prefilled trial. To use copied JSON, open the manual Actor form, select <strong>JSON</strong> and paste the input. In <strong>Run options</strong>, enter the memory and <strong>Maximum cost per run</strong> shown for that sample before you start. The estimates use Free-tier Actor event prices unless a different plan is named.</p>
         <div class="sample-json-list">
           <div>
             <label for="catalog-sample-input">Catalog merge</label>
@@ -306,10 +306,11 @@
   ],
   "dedupeKeys": ["sku"]
 }</textarea>
-            <p>Two rows become one SKU. Download <code>OUTPUT.xlsx</code> and <code>OUTPUT.csv</code> from the run’s <strong>Storage → Key-value store</strong>. Estimated <strong>$0.00035</strong> at 512 MB.</p>
+            <p>Two rows become one SKU. Download <code>OUTPUT.xlsx</code> and <code>OUTPUT.csv</code> from <strong>Storage → Key-value store</strong>. Use <strong>512 MB</strong> and a <strong>$0.01 cap</strong>. Estimated charge <strong>$0.00035</strong>.</p>
             <div class="sample-json-actions">
+              <a class="btn primary" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Open catalog sample ($0.01 cap)</a>
               <button type="button" class="btn" data-copy-input="catalog-sample-input" aria-label="Copy catalog merge JSON" hidden>Copy JSON</button>
-              <a class="btn" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV" target="_blank" rel="noopener" aria-label="Open catalog merger input">Open Actor input</a>
+              <a class="btn" href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV" target="_blank" rel="noopener" aria-label="Open manual catalog merger input">Open manual input</a>
             </div>
           </div>
           <div>
@@ -324,10 +325,11 @@
   "storeInKvs": true,
   "maxFiles": 1
 }</textarea>
-            <p>One WebP image in <code>ARCHIVE.zip</code>. Estimated <strong>$0.00585</strong> at 1 GB with Apify storage.</p>
+            <p>One WebP image in <code>ARCHIVE.zip</code>. Use <strong>1 GB</strong> and a <strong>$0.01 cap</strong>. Estimated charge <strong>$0.00585</strong> with Apify storage.</p>
             <div class="sample-json-actions">
+              <a class="btn primary" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Open WebP sample ($0.01 cap)</a>
               <button type="button" class="btn" data-copy-input="webp-sample-input" aria-label="Copy WebP conversion JSON" hidden>Copy JSON</button>
-              <a class="btn" href="https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL" target="_blank" rel="noopener" aria-label="Open WebP downloader input">Open Actor input</a>
+              <a class="btn" href="https://console.apify.com/actors/szxBZWVjoOwVr1MXL?addFromActorId=szxBZWVjoOwVr1MXL" target="_blank" rel="noopener" aria-label="Open manual WebP downloader input">Open manual input</a>
             </div>
           </div>
           <div id="bulk-mixed-sample">
@@ -363,10 +365,11 @@
   "includeMarkdown": true,
   "includeRagChunks": false
 }</textarea>
-            <p>Get SRT, WebVTT and Markdown with built-in Whisper. Estimated <strong>$0.00560</strong> at 2 GB. No provider key needed.</p>
+            <p>Get SRT, WebVTT and Markdown with built-in Whisper. Use <strong>2 GB</strong> and a <strong>$0.01 cap</strong>. Estimated charge <strong>$0.00560</strong>. No provider key needed.</p>
             <div class="sample-json-actions">
+              <a class="btn primary" href="https://apify.com/structmint/audio-podcast-transcriber/examples/voice-note-ogg-mp3-to-text-and-srt">Open audio sample ($0.01 cap)</a>
               <button type="button" class="btn" data-copy-input="audio-sample-input" aria-label="Copy audio clip JSON" hidden>Copy JSON</button>
-              <a class="btn" href="https://console.apify.com/actors/Dc3moxoOnHkdwRRAI?addFromActorId=Dc3moxoOnHkdwRRAI" target="_blank" rel="noopener" aria-label="Open audio transcriber input">Open Actor input</a>
+              <a class="btn" href="https://console.apify.com/actors/Dc3moxoOnHkdwRRAI?addFromActorId=Dc3moxoOnHkdwRRAI" target="_blank" rel="noopener" aria-label="Open manual audio transcriber input">Open manual input</a>
             </div>
           </div>
           <div id="ocr-hybrid-sample">
@@ -398,10 +401,11 @@
   "includeRagChunks": true,
   "maxPagesPerPdf": 50
 }</textarea>
-            <p>One text-based PDF produces two tables. Estimated <strong>$0.00605</strong> on Free at 512 MB.</p>
+            <p>One text-based PDF produces two tables. Use <strong>512 MB</strong> and a <strong>$0.01 cap</strong>. Estimated charge <strong>$0.00605</strong>.</p>
             <div class="sample-json-actions">
+              <a class="btn primary" href="https://apify.com/structmint/pdf-structured-tables-watch/examples/extract-pdf-tables-to-json-csv">Open PDF table sample ($0.01 cap)</a>
               <button type="button" class="btn" data-copy-input="pdf-sample-input" aria-label="Copy PDF table extraction JSON" hidden>Copy JSON</button>
-              <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener" aria-label="Open PDF table extractor input">Open Actor input</a>
+              <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener" aria-label="Open manual PDF table extractor input">Open manual input</a>
             </div>
           </div>
           <div id="pdf-compare-sample">
