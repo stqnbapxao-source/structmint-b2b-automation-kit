@@ -219,7 +219,7 @@
         240
       ],
       "parameters": {
-        "jsCode": "const manual = $('Manual Recovery Config');\nconst trySample = manual.isExecuted && manual.first().json.trySample === true;\nif (trySample) {\n  return [{ json: {\n    input: {\n      urlsText: 'https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png',\n      extractFromWebpages: false,\n      maxFiles: 1,\n      optimizeImages: true,\n      imageFormat: 'webp',\n      maxWidth: 1200,\n      createZipArchive: true,\n      watchMode: false,\n    },\n    maxTotalChargeUsd: 0.01,\n    memoryMbytes: 1024,\n  } }];\n}\nconst config = $input.first().json;\nconst sourceDatasetId = (config.sourceDatasetId ?? '').trim();\nconst urlsText = (config.sampleUrls ?? []).map(url => url.trim()).filter(Boolean).join('\\n');\nconst maxFiles = config.maxFiles ?? 1000;\nif (!Number.isInteger(maxFiles) || maxFiles < 1 || maxFiles > 50000) {\n  throw new Error('Enter maxFiles as a whole number from 1 to 50,000 in Media Source Config.');\n}\nif (sourceDatasetId && !/^[A-Za-z0-9_~-]{4,64}$/.test(sourceDatasetId)) {\n  throw new Error('Enter a valid Apify Dataset ID in Media Source Config.');\n}\nif (!sourceDatasetId && !urlsText) {\n  throw new Error('Enter a Dataset ID or at least one URL in Media Source Config.');\n}\n\nconst input = {\n  maxFiles,\n  concurrency: 6,\n  optimizeImages: true,\n  imageFormat: 'webp',\n  imageQuality: 82,\n  maxWidth: 1600,\n  stripMetadata: true,\n  storeInKvs: true,\n  createZipArchive: true,\n  deduplicateByHash: true,\n  watchMode: true,\n  onlyNew: true,\n  watchNamespace: config.watchStateKey,\n};\nif (sourceDatasetId) {\n  input.sourceDatasetId = sourceDatasetId;\n  const fields = (config.datasetUrlFields ?? '').split(/\\r?\\n/).map(field => field.trim()).filter(Boolean);\n  if (fields.length) input.urlFieldPaths = fields;\n} else {\n  input.urlsText = urlsText;\n}\nreturn [{ json: { input, maxTotalChargeUsd: config.maxTotalChargeUsd } }];"
+        "jsCode": "const manual = $('Manual Recovery Config');\nconst trySample = manual.isExecuted && manual.first().json.trySample === true;\nif (trySample) {\n  return [{ json: {\n    input: {\n      urlsText: 'https://raw.githubusercontent.com/stqnbapxao-source/structmint-b2b-automation-kit/main/docs/structmint-hub-screenshot.png',\n      extractFromWebpages: false,\n      maxFiles: 1,\n      optimizeImages: true,\n      imageFormat: 'webp',\n      maxWidth: 1200,\n      createZipArchive: true,\n      watchMode: false,\n    },\n    maxTotalChargeUsd: 0.01,\n    memoryMbytes: 1024,\n  } }];\n}\nconst config = $input.first().json;\nif (!Number.isFinite(config.maxTotalChargeUsd) || config.maxTotalChargeUsd <= 0) {\n  throw new Error('Media Source Config requires a positive USD cap.');\n}\nconst sourceDatasetId = (config.sourceDatasetId ?? '').trim();\nconst urlsText = (config.sampleUrls ?? []).map(url => url.trim()).filter(Boolean).join('\\n');\nconst maxFiles = config.maxFiles ?? 1000;\nif (!Number.isInteger(maxFiles) || maxFiles < 1 || maxFiles > 50000) {\n  throw new Error('Enter maxFiles as a whole number from 1 to 50,000 in Media Source Config.');\n}\nif (sourceDatasetId && !/^[A-Za-z0-9_~-]{4,64}$/.test(sourceDatasetId)) {\n  throw new Error('Enter a valid Apify Dataset ID in Media Source Config.');\n}\nif (!sourceDatasetId && !urlsText) {\n  throw new Error('Enter a Dataset ID or at least one URL in Media Source Config.');\n}\n\nconst input = {\n  maxFiles,\n  concurrency: 6,\n  optimizeImages: true,\n  imageFormat: 'webp',\n  imageQuality: 82,\n  maxWidth: 1600,\n  stripMetadata: true,\n  storeInKvs: true,\n  createZipArchive: true,\n  deduplicateByHash: true,\n  watchMode: true,\n  onlyNew: true,\n  watchNamespace: config.watchStateKey,\n};\nif (sourceDatasetId) {\n  input.sourceDatasetId = sourceDatasetId;\n  const fields = (config.datasetUrlFields ?? '').split(/\\r?\\n/).map(field => field.trim()).filter(Boolean);\n  if (fields.length) input.urlFieldPaths = fields;\n} else {\n  input.urlsText = urlsText;\n}\nreturn [{ json: { input, maxTotalChargeUsd: config.maxTotalChargeUsd } }];"
       }
     },
     {
@@ -230,7 +230,13 @@
         "specifyBody": "json",
         "jsonBody": "={{ $json.input }}",
         "options": {
-          "timeout": 30000
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
         },
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth"
@@ -243,11 +249,12 @@
         940,
         240
       ],
-      "retryOnFail": false
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "const source = $input.first().json;\nconst runId = source.data?.id ?? source.existingRunId?.trim();\nif (typeof runId !== 'string' || !/^[A-Za-z0-9]+$/.test(runId)) {\n  throw new Error('Enter a valid Apify run ID, or check Apify run history before retrying a launch without a receipt.');\n}\nreturn [{ json: {\n  runId,\n  runUrl: 'https://console.apify.com/view/runs/' + runId,\n  pollUntil: Date.now() + 10 * 60 * 1000\n} }];"
+        "jsCode": "const source = $input.first().json;\nconst { statusCode = 200, body = source, existingRunId } = source;\nconst isRecovery = existingRunId !== undefined;\nconst launchId = statusCode >= 200 && statusCode < 300 ? body?.data?.id : null;\nconst runId = isRecovery && typeof existingRunId === 'string' ? existingRunId.trim() : launchId;\nif (typeof runId !== 'string' || !/^[A-Za-z0-9]+$/.test(runId)) {\n  if (isRecovery) throw new Error('Enter a valid Apify run ID in Manual Recovery Config.');\n  const detail = statusCode >= 400 ? ' (HTTP ' + statusCode + ')' : '';\n  throw new Error('Apify returned no confirmed Bulk Media run ID' + detail +\n    '. Open https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs and check the start time before retrying.' +\n    ' If a run exists, enter its ID in Manual Recovery Config.');\n}\nreturn [{ json: {\n  runId,\n  runUrl: 'https://console.apify.com/view/runs/' + runId,\n  pollUntil: Date.now() + 10 * 60 * 1000\n} }];"
       },
       "id": "keep-run-receipt",
       "name": "Keep Apify Run ID",

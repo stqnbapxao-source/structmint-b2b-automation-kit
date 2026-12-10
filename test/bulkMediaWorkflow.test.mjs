@@ -64,6 +64,33 @@ test('the manual and scheduled entry points share one capped, non-retrying launc
   assert.equal(workflow.connections['Keep Bulk ZIP Receipt'].main[0][0].node, 'Read Dataset Rows');
 });
 
+test('an uncertain Bulk launch links to its history without guessing a run ID', () => {
+  const launch = nodes['Start Bulk Media Run'];
+  assert.equal(launch.onError, 'continueRegularOutput');
+  assert.equal(launch.parameters.options.response.response.fullResponse, true);
+  assert.equal(launch.parameters.options.response.response.neverError, true);
+  const history = 'https://console.apify.com/actors/structmint~bulk-file-media-downloader/runs';
+  for (const source of [
+    { error: { message: 'Connection closed' } },
+    { statusCode: 503, body: '<html>Unavailable</html>' },
+    { statusCode: 429, body: { data: { id: runId } } },
+    { statusCode: 201, body: { data: { status: 'READY' } } },
+  ]) {
+    assert.throws(() => executeCode('Keep Apify Run ID', source), error => {
+      assert.ok(error.message.includes(history));
+      assert.ok(error.message.includes('Manual Recovery Config'));
+      assert.ok(!error.message.includes(runId));
+      if (source.statusCode >= 400) assert.ok(error.message.includes('HTTP ' + source.statusCode));
+      return true;
+    });
+  }
+  const [receipt] = executeCode('Keep Apify Run ID', {
+    statusCode: 201, body: { data: { id: runId, status: 'READY' } },
+  });
+  assert.equal(receipt.json.runId, runId);
+  assert.equal(receipt.json.runUrl, 'https://console.apify.com/view/runs/' + runId);
+});
+
 test('manual recovery keeps the same receipt and has no path to the launch POST', () => {
   const config = nodes['Manual Recovery Config'].parameters.assignments.assignments[0];
   const branch = nodes['Existing Apify Run?'].parameters.conditions.conditions[0];
@@ -202,6 +229,7 @@ test('a verified Dataset replaces starter URLs and preserves the selected image 
   assert.equal(defaults.json.input.urlFieldPaths, undefined);
   assert.throws(() => executeCode('Prepare Bulk Input', { ...config, sourceDatasetId: 'not/a/dataset' }), /valid Apify Dataset ID/);
   assert.throws(() => executeCode('Prepare Bulk Input', { ...config, sourceDatasetId: '', sampleUrls: [] }), /Dataset ID or at least one URL/);
+  assert.throws(() => executeCode('Prepare Bulk Input', { ...config, maxTotalChargeUsd: 0 }), /positive USD cap/);
 });
 
 test('Bulk launch accepts a deliberate batch file limit and keeps the legacy default', () => {
@@ -245,7 +273,7 @@ test('polling retains the ID through pending and terminal states', () => {
   const [receipt] = executeCode('Keep Apify Run ID', { data: { id: runId } }, {}, 1_000);
   const outputs = { 'Keep Apify Run ID': receipt.json };
   assert.equal(receipt.json.pollUntil, 601_000);
-  assert.throws(() => executeCode('Keep Apify Run ID', {}), /history before retrying/);
+  assert.throws(() => executeCode('Keep Apify Run ID', {}), /bulk-file-media-downloader\/runs.*before retrying/);
   const [pending] = executeCode('Check Apify Run Status', response({ data: { id: runId, actId, status: 'RUNNING' } }), outputs);
   assert.equal(pending.json.runId, runId);
   assert.equal(pending.json.shouldPoll, true);
