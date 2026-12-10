@@ -27,13 +27,28 @@ test('OCR uses one capped start or a read-only recovery path', () => {
   const starts = workflow.nodes.filter(node => node.parameters.method === 'POST');
   assert.equal(starts.length, 1);
   assert.equal(starts[0].retryOnFail, false);
-  assert.match(starts[0].parameters.url, /\/runs\?waitForFinish=0&maxTotalChargeUsd=0\.10$/);
+  const target = Object.fromEntries(nodes.get('Target PDF / Receipt URLs').parameters.assignments.assignments.map(field => [field.name, field.value]));
+  assert.equal(target.maxTotalChargeUsd, 0.01);
+  assert.match(target.urlsText, /\/89e720164e730e57d2b055be152b97c9b22c55d7\/tests\/fixtures\/scanned\.pdf$/);
+  const launchExpression = starts[0].parameters.url.match(/^=\{\{\s*(.*?)\s*\}\}$/)[1];
+  const launch = new URL(runInNewContext(launchExpression, { $json: target }));
+  assert.match(launch.pathname, /structmint~pdf-image-ocr-text-extractor\/runs$/);
+  assert.equal(launch.searchParams.get('waitForFinish'), '0');
+  assert.equal(launch.searchParams.get('maxTotalChargeUsd'), '0.01');
+  assert.equal(launch.searchParams.get('memory'), '2048');
+  const custom = new URL(runInNewContext(launchExpression, { $json: { ...target, maxTotalChargeUsd: 0.1 } }));
+  assert.equal(custom.searchParams.get('maxTotalChargeUsd'), '0.1');
+  for (const maxTotalChargeUsd of [undefined, 0, -0.1, '0.10', Infinity]) {
+    assert.throws(() => runInNewContext(launchExpression, { $json: { ...target, maxTotalChargeUsd } }), /positive USD cap/);
+  }
   assert.equal(workflow.connections['Existing Apify Run?'].main[0][0].node, 'Keep Apify Run ID');
   assert.equal(workflow.active, false);
   assert.ok(workflow.nodes.filter(node => node.type.endsWith('.httpRequest')).every(node => node.parameters.genericAuthType === 'httpHeaderAuth'));
   assert.ok(!JSON.stringify(workflow).includes('$env'));
   const body = starts[0].parameters.jsonBody.replace(/^=\{\{\s*/, '').replace(/\s*\}\}$/, '');
   const parsed = JSON.parse(runInNewContext(body, { $json: { urlsText: 'https://example.com/scan.pdf' } }));
+  assert.equal(parsed.dpi, 220);
+  assert.equal(parsed.maxPagesPerPdf, 25);
   assert.equal(parsed.includeMarkdown, true);
   assert.equal(parsed.includeRagChunks, true);
   assert.equal(parsed.saveFilesToKvs, true);

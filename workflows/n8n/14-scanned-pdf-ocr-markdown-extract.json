@@ -3,8 +3,8 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Extract text from scanned PDFs or receipt images\n\n- Select the same **Header Auth** credential on all three Apify HTTP nodes. Use `Authorization` as its name and `Bearer <your Apify token>` as its value.\n- The manual test starts one Actor run with a $0.10 charge cap. The sample is a three-page scan.\n- To recover an existing run, enter its ID in **Manual Recovery Config**. When a launch result is unknown, check Apify run history before starting over.\n- **OCR Results** returns the Dataset rows with the run link. For the combined Markdown, open **Storage → Key-value store → OUTPUT.md** in the same Apify run.",
-        "height": 300,
+        "content": "## Extract text from scanned PDFs or receipt images\n\n- Select the same **Header Auth** credential on all three Apify HTTP nodes. Use `Authorization` as its name and `Bearer <your Apify token>` as its value.\n- The imported workflow runs a three-page scan at 2 GB with a $0.01 charge cap. The estimated Actor event charge is $0.00760 on Free or $0.00610 on Bronze.\n- For your files, edit `urlsText` and choose a separate cap in `maxTotalChargeUsd` in **Target PDF / Receipt URLs**.\n- To recover an existing run, enter its ID in **Manual Recovery Config**. When a launch result is unknown, check Apify run history before starting over.\n- **OCR Results** returns the Dataset rows with the run link. For the combined Markdown, open **Storage → Key-value store → OUTPUT.md** in the same Apify run.",
+        "height": 355,
         "width": 695
       },
       "id": "sticky-overview-14",
@@ -88,8 +88,14 @@
             {
               "id": "ocr-urls",
               "name": "urlsText",
-              "value": "https://raw.githubusercontent.com/kamalmosadegh/pdf-slice/main/tests/fixtures/scanned.pdf",
+              "value": "https://raw.githubusercontent.com/kamalmosadegh/pdf-slice/89e720164e730e57d2b055be152b97c9b22c55d7/tests/fixtures/scanned.pdf",
               "type": "string"
+            },
+            {
+              "id": "ocr-charge-limit",
+              "name": "maxTotalChargeUsd",
+              "value": 0.01,
+              "type": "number"
             }
           ]
         }
@@ -106,12 +112,12 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/actors/structmint~pdf-image-ocr-text-extractor/runs?waitForFinish=0&maxTotalChargeUsd=0.10",
+        "url": "={{ (() => { const cap = $json.maxTotalChargeUsd; if (!Number.isFinite(cap) || cap <= 0) throw new Error('Target PDF / Receipt URLs requires a positive USD cap.'); return 'https://api.apify.com/v2/actors/structmint~pdf-image-ocr-text-extractor/runs?waitForFinish=0&memory=2048&maxTotalChargeUsd=' + cap; })() }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ urlsText: $json.urlsText, ocrMode: 'auto', autoRotate: true, includeMarkdown: true, includeRagChunks: true, saveFilesToKvs: true, maxPagesPerPdf: 25 }) }}",
+        "jsonBody": "={{ JSON.stringify({ urlsText: $json.urlsText, ocrMode: 'auto', dpi: 220, autoRotate: true, includeMarkdown: true, includeRagChunks: true, saveFilesToKvs: true, maxPagesPerPdf: 25 }) }}",
         "options": {
           "timeout": 30000
         }
