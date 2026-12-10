@@ -102,6 +102,7 @@ test('catalog discovery links to the token-free stdio preview and a separate cap
   assert.match(readme.split('## Try a sample or use your own data')[1].split('## Live Community')[0], /#preview-catalog-matches-in-local-mcp/);
   assert.match(readme, /#### Preview Catalog matches in local MCP/);
   assert.match(html.split('id="catalog-csv"')[1].split('<form')[0], /#preview-catalog-matches-in-local-mcp/);
+  assert.match(html.split('id="apify-samples"')[1].split('<details')[0], /#preview-catalog-matches-in-local-mcp/);
 });
 
 test('Apify OAuth presets use exact Actor selectors and contain no bearer fields', () => {
@@ -208,9 +209,10 @@ test('the PDF skill uses one capped document and checks page-level rows', () => 
   assert.ok(sample.includes(document.replace('rotated-table-reordered-text.pdf', 'rotated-table-expected-rows.csv')));
 });
 
-test('each skill pins the same read-capable stdio archive and routes recovery by connection', () => {
+test('each skill pins a read-capable stdio archive and routes recovery by connection', () => {
   const skills = ['automation', 'audio-whisper-rag', 'bulk-media-upscaler', 'pdf-ocr-tables'];
   const archive = 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/79d3cbb429b11b6d0d826191e2212998a30e8914.tar.gz';
+  const previewArchive = 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/012233b81c1cc2c01991f8ad38576839ddd0002a.tar.gz';
 
   for (const slug of skills) {
     const skill = readFileSync(new URL(`../skills/structmint-${slug}/SKILL.md`, import.meta.url), 'utf8');
@@ -218,7 +220,13 @@ test('each skill pins the same read-capable stdio archive and routes recovery by
     const stdio = configurations.find(config => config.mcpServers?.structmint.command === 'npx');
     const recovery = skill.split('## Retrieve an existing run\n')[1]?.split('\n## ')[0];
 
-    assert.deepEqual(stdio?.mcpServers.structmint.args, ['-y', archive], slug);
+    const expectedArgs = slug === 'automation' ? ['-y', '--ignore-scripts', previewArchive] : ['-y', archive];
+    assert.deepEqual(stdio?.mcpServers.structmint.args, expectedArgs, slug);
+    if (slug === 'automation') {
+      const preview = skill.split('## Preview Catalog matches locally\n')[1]?.split('\n## ')[0];
+      assert.match(preview, /structmint_catalog_preview.*without an Apify account/);
+      assert.match(preview, /deduplicate-ecommerce-product-catalog-csv-xlsx.*\$0\.01/);
+    }
     assert.match(recovery, /Apify OAuth, call `get-actor-run` with `runId`/, slug);
     assert.match(recovery, /stdio CLI, call `structmint_read_run` with `actor`.*and `runId`/, slug);
     assert.match(recovery, /hosted StructMint gateway, open the receipt's `runUrl`/, slug);
