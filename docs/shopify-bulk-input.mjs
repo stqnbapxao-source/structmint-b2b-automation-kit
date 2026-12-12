@@ -347,10 +347,13 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageCo
   let unmatched = 0;
   let ambiguous = 0;
   for (const row of rows) {
+    // A blank optional variant slot is normal. A product with no image in
+    // any selected column still needs one explicit exception in the export.
+    const noImage = !columns.some(column => row[column]?.trim());
     for (const column of columns) {
       const sourceUrl = (row[column] ?? '').trim();
-      if (!sourceUrl) continue;
-      const record = entries.get(sourceUrl);
+      if (!sourceUrl && !(noImage && column === columns[0])) continue;
+      const record = sourceUrl ? entries.get(sourceUrl) : { status: 'missing_url' };
       const zipEntry = record?.zipEntry ?? '';
       if (bucketMode ? record?.cloudKey : zipEntry) matched++;
       else unmatched++;
@@ -361,7 +364,7 @@ export function buildShopifyArchiveMap(csv, dataset, archiveMode = null, imageCo
       const reference = [row[handle] ?? '', row[sku] ?? '', headers[column], sourceUrl,
         ...destinationReference, record?.status ?? 'not_in_dataset'];
       if (named) reference.push(record?.archive ?? '');
-      const isProductImage = PRODUCT_IMAGE_HEADERS.has(headers[column]);
+      const isProductImage = PRODUCT_IMAGE_HEADERS.has(headers[column]) || (imageColumn.trim() && !IMAGE_HEADERS.has(headers[column]));
       for (const field of imageMetadata) reference.push(isProductImage ? (row[field.index] ?? '') : '');
       if (sizeReview) {
         const width = isPixelCount(record?.imageWidth) ? record.imageWidth : null;

@@ -1,0 +1,20 @@
+[
+  {
+    "sourceUrl": "https://picsum.photos/id/0/1600/1200.jpg",
+    "status": "downloaded",
+    "zipEntryPath": "938eb24cc13de7ae.webp",
+    "finalBytes": 61106,
+    "imageWidth": 1200,
+    "imageHeight": 900,
+    "outputSha256": "938eb24cc13de7aeee76337a02babbb3730ae7e21807d73256f491897b54952d"
+  },
+  {
+    "sourceUrl": "https://picsum.photos/id/1/1600/1200.jpg",
+    "status": "downloaded",
+    "zipEntryPath": "2ce8b12bfec34193.webp",
+    "finalBytes": 49604,
+    "imageWidth": 1200,
+    "imageHeight": 900,
+    "outputSha256": "2ce8b12bfec341936b080fc34ace09b17b255aa2578c2e31514021cf4d5f7b4e"
+  }
+]

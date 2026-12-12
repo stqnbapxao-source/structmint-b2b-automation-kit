@@ -16,12 +16,14 @@ const MAX_DIRECTORY_BYTES = 64 * 1024 * 1024;
  * @returns {Promise<DataView>} Metadata bytes.
  * @throws {Error} If the range is outside the ZIP or cannot be read.
  */
-async function readZipRange(zip, offset, length) {
-  if (!Number.isSafeInteger(offset) || offset < 0 || offset > zip.size - length) {
+export async function readZipRange(zip, offset, length) {
+  if (!Number.isSafeInteger(length) || length < 0 || !Number.isSafeInteger(offset) || offset < 0 || offset > zip.size - length) {
     throw new Error('The ZIP directory points outside the selected file.');
   }
   try {
-    return new DataView(await zip.slice(offset, offset + length).arrayBuffer());
+    const buffer = await zip.slice(offset, offset + length).arrayBuffer();
+    if (buffer.byteLength !== length) throw new Error('The selected file changed during the read.');
+    return new DataView(buffer);
   } catch (cause) {
     throw new Error('Could not read the ZIP file from this device.', { cause });
   }
@@ -73,20 +75,15 @@ async function locateDirectory(zip) {
 }
 
 /**
- * Read the names listed in a Bulk Media ZIP without opening its compressed image contents.
- * @param {Blob} zip ZIP selected by the user.
- * @returns {Promise<Set<string>>} Paths of the files listed in the archive.
- * @throws {Error} If the directory is incomplete, malformed, or too large to preview locally.
+ * Walk bounded central records without retaining an object per entry in the path-only preview.
+ * @param {DataView} directory Bounded central directory.
+ * @param {number} count Number of entries from the end record.
+ * @param {boolean} strict Require valid UTF-8 names and no unaccounted directory bytes.
+ * @returns {Generator<{name: string, header: DataView}>} Names and full central records.
+ * @throws {Error} If a record or path is malformed.
  */
-export async function readZipEntryPaths(zip) {
-  const { offset, bytes, count, endsAt } = await locateDirectory(zip);
-  if (!Number.isSafeInteger(bytes) || bytes > MAX_DIRECTORY_BYTES || count > Math.floor(bytes / ENTRY_BYTES)) {
-    throw new Error('The ZIP directory is too large or malformed for this browser check.');
-  }
-  if (offset > endsAt - bytes) throw new Error('The ZIP directory points outside the selected file.');
-  const directory = await readZipRange(zip, offset, bytes);
-  const paths = new Set();
-  const decodeName = new TextDecoder('utf-8');
+function* directoryEntries(directory, count, strict) {
+  const decodeName = new TextDecoder('utf-8', { fatal: strict, ignoreBOM: strict });
   let entry = 0;
   for (let index = 0; index < count; index++) {
     if (entry + ENTRY_BYTES > directory.byteLength || directory.getUint32(entry, true) !== CENTRAL_HEADER) {
@@ -97,8 +94,49 @@ export async function readZipEntryPaths(zip) {
     const next = nameOffset + nameBytes + directory.getUint16(entry + 30, true) + directory.getUint16(entry + 32, true);
     if (!nameBytes || next > directory.byteLength) throw new Error('A ZIP file path could not be read.');
     const name = decodeName.decode(new Uint8Array(directory.buffer, nameOffset, nameBytes));
-    if (!name.endsWith('/')) paths.add(name);
+    yield { name, header: new DataView(directory.buffer, entry, next - entry) };
     entry = next;
+  }
+  if (strict && entry !== directory.byteLength) throw new Error('The ZIP directory has unlisted records.');
+}
+
+/**
+ * Locate the directory once, with optional stricter limits for byte verification.
+ * @param {Blob} zip Selected archive.
+ * @param {{maxEntries: number, maxBytes: number}} [limits] Strict verification limits.
+ * @returns {Promise<{offset: number, entries: Generator<{name: string, header: DataView}>}>} Data boundary and central records.
+ * @throws {Error} If the directory cannot be read safely within the specified limits.
+ */
+export async function readZipDirectory(zip, limits) {
+  try {
+    const { offset, bytes, count, endsAt } = await locateDirectory(zip);
+    if (!Number.isSafeInteger(bytes) || bytes > MAX_DIRECTORY_BYTES || count > Math.floor(bytes / ENTRY_BYTES)) {
+      throw new Error('The ZIP directory is too large or malformed for this browser check.');
+    }
+    if (offset > endsAt - bytes) throw new Error('The ZIP directory points outside the selected file.');
+    if (limits && (count > limits.maxEntries || bytes > limits.maxBytes || offset + bytes !== endsAt)) {
+      throw new Error('Choose a smaller Bulk Media ZIP with a complete directory.');
+    }
+    const directory = await readZipRange(zip, offset, bytes);
+    return { offset, entries: directoryEntries(directory, count, Boolean(limits)) };
+  } catch (cause) {
+    throw new Error(`Unable to inspect this ZIP. ${cause.message}`, { cause });
+  }
+}
+
+/**
+ * Read the names listed in a Bulk Media ZIP without opening its compressed image contents.
+ * @param {Blob} zip ZIP selected by the user.
+ * @returns {Promise<Set<string>>} Paths of the files listed in the archive.
+ * @throws {Error} If the directory is incomplete, malformed, or too large to preview locally.
+ */
+export async function readZipEntryPaths(zip) {
+  const paths = new Set();
+  try {
+    const { entries } = await readZipDirectory(zip);
+    for (const { name } of entries) if (!name.endsWith('/')) paths.add(name);
+  } catch (cause) {
+    throw new Error(`Cannot list ZIP paths. ${cause.message}`, { cause });
   }
   return paths;
 }
