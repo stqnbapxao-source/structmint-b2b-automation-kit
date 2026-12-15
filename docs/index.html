@@ -205,6 +205,7 @@
         <a class="btn primary" href="#apify-samples">Try a sample &rarr;</a>
         <a class="btn" href="./catalog-delivery.html">Deliver a WebP ZIP by SKU</a>
         <a class="btn" href="#shopify-csv">Back up images from Shopify or a supplier CSV</a>
+        <a class="btn" href="./inventory-check/">Check stock by SKU and warehouse</a>
         <a class="btn" href="#catalog-csv">Merge supplier CSVs into Excel</a>
         <a class="btn" href="#pdf-edition-compare">Compare supplier PDF price lists</a>
       </nav>
@@ -219,6 +220,20 @@
         <a class="btn" href="https://agentskill.sh/@stqnbapxao-source">agentskill.sh (4 Skills)</a>
         <a class="btn" href="https://apify.com/structmint">All 20 Actors</a>
       </nav>
+      <details id="setup-help">
+        <summary>Get automated setup help for a StructMint Actor</summary>
+        <p>Choose a tool to open a <strong>public GitHub issue</strong>. Keep the prefilled text unchanged.
+        Submit only if you want a public reply. Do not include files, credentials or customer data.</p>
+        <p>Once the assistant replies, ask for a demo, cost details or setup steps. A run always requires
+        your own action on Apify. Pilot through 20 Dec 2026 at 02:00 UTC.</p>
+        <div class="cta-row"><a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/new?title=%5BStructMint%20help%5D%20Catalog&amp;body=Please%20send%20automated%20setup%20help%20for%20Catalog.">Catalog</a>
+<a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/new?title=%5BStructMint%20help%5D%20Bulk&amp;body=Please%20send%20automated%20setup%20help%20for%20Bulk.">Bulk</a>
+<a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/new?title=%5BStructMint%20help%5D%20PDF&amp;body=Please%20send%20automated%20setup%20help%20for%20PDF.">PDF</a>
+<a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/new?title=%5BStructMint%20help%5D%20Audio&amp;body=Please%20send%20automated%20setup%20help%20for%20Audio.">Audio</a>
+<a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/new?title=%5BStructMint%20help%5D%20Expo&amp;body=Please%20send%20automated%20setup%20help%20for%20Expo.">Expo</a>
+<a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/new?title=%5BStructMint%20help%5D%20Drawing&amp;body=Please%20send%20automated%20setup%20help%20for%20Drawing.">Drawing</a>
+<a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/new?title=%5BStructMint%20help%5D%20RFP&amp;body=Please%20send%20automated%20setup%20help%20for%20RFP.">RFP</a></div>
+      </details>
     </header>
 
     <section id="apify-samples" aria-labelledby="apify-samples-title">
@@ -955,6 +970,22 @@
             </div>
           </form>
           <p id="catalog-csv-status" role="status"></p>
+        <p id="inventory-route" class="estimate-notes" role="status" hidden>
+          <strong>One balance per SKU and warehouse?</strong> Choosing rows by file order can change stock.
+          <a href="./inventory-check/">Check the balances with ERP priority</a> before preparing Excel input.
+          Open the CSV again in the checker. Nothing is transferred.
+        </p>
+        <script type="module">
+          /** Show a local hint for inventory CSV columns. No inputs or return value. No network or file access.
+           * @returns {void} @throws {Error} If the catalog preview markup is missing. */
+          function checkInventoryColumns() {
+            const columns = Array.from(document.querySelectorAll('#catalog-csv-key-options input'), item => item.value);
+            document.querySelector('#inventory-route').hidden = document.querySelector('#catalog-csv-fields').hidden ||
+              columns.length !== 5 || columns.join(',') !== 'source,sku,warehouse,bin,stock';
+          }
+          new MutationObserver(checkInventoryColumns).observe(document.querySelector('#catalog-csv-key-options'), {childList: true});
+          new MutationObserver(checkInventoryColumns).observe(document.querySelector('#catalog-csv-fields'), {attributeFilter: ['hidden']});
+        </script>
           <div id="catalog-csv-fields" hidden>
             <fieldset aria-describedby="catalog-csv-match-note">
               <legend>Columns to match together</legend>

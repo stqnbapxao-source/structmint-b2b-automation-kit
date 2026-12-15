@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Check ERP and supplier inventory by SKU and warehouse in your browser. Catch duplicate balances, resolve conflicting stock counts and export CSV.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Stock reconciliation · StructMint</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="catalog.css">
+<script defer src="inventory.js"></script>
+<script defer src="catalog.js"></script>
+</head>
+<body>
+<main>
+<header><div><span class="brand"><i aria-hidden="true"></i>StructMint</span><span class="product">Inventory check</span></div><span class="private">Local check · No automatic uploads</span></header>
+<section class="intro">
+<p class="eyebrow">ERP &amp; supplier feeds</p>
+<h1>Check inventory before import.</h1>
+<p>Match each SKU to its warehouse, catch duplicate balances and export a CSV. Try the sample or use your own data.</p>
+</section>
+<noscript>This offline tool needs JavaScript to reconcile CSV data.</noscript>
+<div class="grid">
+<section class="panel entry">
+<div class="row"><h2>Input CSV</h2><button id="example" type="button" class="text">Load example</button></div>
+<label for="editor" class="helper">Paste your rows or open a UTF-8 CSV file.</label>
+<textarea id="editor" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="limits"></textarea>
+<div class="row"><button type="button" id="pick">Open CSV</button><input type="file" id="file" accept=".csv,text/csv" hidden><button type="button" id="run" class="primary">Check inventory</button></div>
+<p id="limits" class="helper">Up to 2 MiB and 10,000 rows. Keep the five headers in order. Use <code>erp</code> or <code>feed</code> as the source and one line per record.</p>
+<details><summary>How balances are chosen</summary><p>Use source <code>erp</code> or <code>feed</code>. SKU and warehouse are case-sensitive. One balance per SKU at each warehouse is expected. This check does not add bin quantities.</p><p>Non-empty ERP fields take priority. Feed values fill gaps. A zero is valid. Stock must be a non-negative integer. A missing bin is allowed.</p><p>Different non-empty values within a source or missing stock hold the entire export. Correct the original records and run the check again. A mixed row uses values from both sources.</p></details>
+</section>
+<section class="panel output" aria-labelledby="resultTitle">
+<div class="row"><h2 id="resultTitle">Reconciled inventory</h2><span id="status" role="status">Waiting</span></div>
+<p id="message" role="alert" hidden></p>
+<div id="result" hidden>
+<dl><div><dt>Input rows</dt><dd id="raw"></dd></div><div><dt>SKU + warehouse</dt><dd id="keys"></dd></div><div><dt>Units</dt><dd id="units"></dd></div></dl>
+<div class="notice"><h3 id="headline"></h3><p id="diagnostic"></p></div>
+<ol id="issues" hidden></ol>
+<div class="tablebox" tabindex="0" role="region" aria-label="Inventory results">
+<table><thead><tr><th>SKU</th><th>Warehouse</th><th>Bin</th><th>Stock</th><th>Source</th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+<p id="caption" class="helper"></p>
+</div>
+<div class="export"><p class="helper">Import SKU as text in your spreadsheet to keep leading zeros.</p><button type="button" id="download" class="primary" disabled>Export CSV</button></div>
+<details id="proposal">
+<summary>Prepare Actor JSON for Excel <span>Optional · Apify</span></summary>
+<p>Use this when each SKU has one balance per warehouse. The feed fills blank ERP fields even when feed rows come first. Zero counts as a value.</p>
+<p id="privacy"><strong>JSON includes every original row.</strong> Pasting it into Apify shares your data. Use the sample or data you have permission to share. A run may incur charges.</p>
+<label class="choice"><input type="checkbox" id="erp" value="erp" autocomplete="off" aria-describedby="privacy" disabled>Use ERP as the primary source for stock and bin.</label>
+<div id="prepared" hidden>
+<label for="workbook">Actor input JSON</label>
+<textarea id="workbook" wrap="off" autocomplete="off" spellcheck="false" readonly></textarea>
+<div class="actions">
+<button type="button" id="copy" class="primary" disabled>Copy JSON</button>
+<a id="actor" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer" target="_blank" rel="noopener noreferrer">Open StructMint Actor on Apify <span aria-hidden="true">↗</span></a>
+</div>
+<ol class="steps">
+<li>Copy the JSON, open the Actor and paste it into the JSON input.</li>
+<li>Review the data and current pricing. Set a spending limit before you start the run yourself.</li>
+<li>Download <code>OUTPUT.xlsx</code> from the run’s key-value store.</li>
+</ol>
+</div>
+<p id="feedback" role="status">Check inventory and resolve all holds first.</p>
+</details>
+</section>
+</div>
+<aside class="support" aria-labelledby="help-title">
+<div>
+<h3 id="help-title">Need automated setup help?</h3>
+<p id="public-note">The link opens a <strong>public GitHub issue</strong> form. Leave the prefilled line unchanged and add no data or attachments. Only submit if you want a public reply.</p>
+<p id="pilot">Pilot ends <time datetime="2026-12-20T02:00:00Z">20 Dec 2026 at 02:00 UTC</time>.</p>
+</div>
+<a id="help" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/new?title=%5BStructMint%20help%5D%20Catalog&amp;body=Please%20send%20automated%20setup%20help%20for%20Catalog." target="_blank" rel="noopener noreferrer" aria-describedby="public-note pilot">Open GitHub issue form <span aria-hidden="true">↗</span></a>
+</aside>
+<footer>The CSV check runs in browser memory. It never updates your inventory system or starts an Apify run.</footer>
+</main>
+</body>
+</html>
