@@ -11,6 +11,8 @@
 [![Agensi](https://img.shields.io/badge/Agensi-Live_Skill_v2.1-0EA5E9?style=flat-square)](https://www.agensi.io/skills/structmint-media-pdf-automation)
 [![MCP Catalog](https://img.shields.io/badge/MCP_Catalog-Listed_Live-7C3AED?style=flat-square)](https://mcpcatalog.dev/servers/structmint-automation-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/stqnbapxao-source-github-io-structmint-blue-ocean-benchmarks-bb429140/badge.svg)](https://www.tensorblock.co/mcp/servers/stqnbapxao-source-github-io-structmint-blue-ocean-benchmarks-bb429140)
+
 
 > **Works with Apify's Free `$5/mo` Platform Allowance (approximate volume equivalents — ~2,000 OCR pages · ~1,400 Lighthouse audits · ~900 min local Whisper `tiny`/`base` · ~625 AI 2x/4x upscales — varying by selected Actor, model/tier, and run start overhead) · Zero Personal PII · Transparent Pay-Per-Event Pricing · Built-in `?maxTotalChargeUsd` Guards · [Live 0-Token MCP Tester](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/) · [Hugging Face Space Playground](https://huggingface.co/spaces/Structmint/b2b-automation-mcp-playground)**
 
