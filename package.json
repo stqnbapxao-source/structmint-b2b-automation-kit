@@ -33,7 +33,7 @@
     "build:delivery": "node delivery/build.mjs"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
+    "@types/node": "^26.6.12",
     "esbuild": "0.28.2",
     "typescript": "^5.8.2"
   }
