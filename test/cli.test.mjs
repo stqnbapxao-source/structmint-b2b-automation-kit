@@ -8,14 +8,15 @@ import { StructMintCli } from "../dist/cli.js";
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CLI_PATH = path.join(KIT_ROOT, "dist", "cli.js");
 
-test("CLI --list renders all 8 StructMint Actors with Store URLs", () => {
+test("CLI --list renders all 14 StructMint Actors with Store URLs", () => {
 	const out = [];
 	const cli = new StructMintCli({ stdout: (chunk) => out.push(chunk) });
 	const handled = cli.handleCliArgs(["--list"]);
 	assert.equal(handled, true);
 	const rendered = out.join("");
-	assert.match(rendered, /8 launch tools/);
+	assert.match(rendered, /14 launch tools/);
 	assert.match(rendered, /https:\/\/apify\.com\/structmint\/pagespeed-lighthouse-cwv-auditor/);
+	assert.match(rendered, /https:\/\/apify\.com\/structmint\/sitemap-diff-crawl-security-audit/);
 	assert.match(rendered, /ai-image-upscaler-2x-4x-batch/);
 	assert.match(rendered, /structmint_read_run.*read only/);
 	assert.match(rendered, /https:\/\/structmint-mcp\.denkiz-aurora-web\.workers\.dev\/mcp/);
@@ -32,13 +33,20 @@ test("Stdio JSON-RPC initialize and tools/list succeed without APIFY_TOKEN", asy
 	});
 	assert.equal(initResp.id, 1);
 	assert.equal(initResp.result.protocolVersion, "2025-03-26");
+	assert.equal(initResp.result.serverInfo.version, "1.4.0");
 
 	const listResp = await cli.handleRpcRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-	assert.equal(listResp.result.tools.length, 10);
+	assert.equal(listResp.result.tools.length, 16);
+	for (const tool of listResp.result.tools) {
+		assert.equal(tool.outputSchema?.type, "object", `${tool.name} missing outputSchema`);
+		if (tool.name !== "structmint_catalog_preview" && tool.name !== "structmint_read_run") {
+			assert.equal(tool.annotations.readOnlyHint, false, `${tool.name} must have readOnlyHint: false`);
+		}
+	}
 	const reader = listResp.result.tools.find(({ name }) => name === "structmint_read_run");
 	assert.equal(reader.annotations.readOnlyHint, true);
 	assert.deepEqual(reader.inputSchema.required, ["actor", "runId"]);
-	assert.equal(reader.inputSchema.properties.actor.enum.length, 8);
+	assert.equal(reader.inputSchema.properties.actor.enum.length, 14);
 });
 
 test("stdio MCP previews compound catalog keys locally with no Apify requests", async () => {

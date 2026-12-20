@@ -1,0 +1,20 @@
+{
+  "name": "structmint-b2b-automation-kit",
+  "interface": {
+    "displayName": "StructMint Automation Plugins"
+  },
+  "plugins": [
+    {
+      "name": "structmint-automation",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

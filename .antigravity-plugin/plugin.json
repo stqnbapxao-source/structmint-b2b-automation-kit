@@ -1,0 +1,14 @@
+{
+  "name": "sm",
+  "version": "1.4.0",
+  "logo": "assets/icons/structmint-400x400.png",
+  "author": {
+    "name": "StructMint",
+    "url": "https://apify.com/structmint"
+  },
+  "homepage": "https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit"
+  }
+}

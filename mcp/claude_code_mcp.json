@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "structmint": {
+      "type": "http",
+      "url": "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp?profile=vibecoder",
+      "headers": {
+        "Authorization": "Bearer ${APIFY_TOKEN}"
+      }
+    }
+  }
+}

@@ -5,83 +5,28 @@
     "email": "stqn.bapxao@gmail.com"
   },
   "metadata": {
-    "description": "StructMint Agent Skill & MCP gateway for OCR, PDF table diffing, Whisper transcription, bulk media WebP/R2/S3 sync, AI upscaling, dataset dedupe, Google Sheets upsert, and Lighthouse Core Web Vitals audits on Apify",
-    "version": "1.2.0"
+    "description": "StructMint Agent Skills & Streamable HTTP MCP gateway (`v1.4.0`) for webfont CDP checks, sitemap/TLS/OWASP audits, Lighthouse CWV, PDF OCR/table diffs, Whisper RAG, bulk media R2/S3/WebP, AI upscaling, CSV/Excel deduplication, and Google Sheets sync.",
+    "version": "1.4.0"
   },
   "plugins": [
     {
       "name": "structmint-automation",
-      "source": "./skills/structmint-automation",
-      "skills": "./",
-      "description": "Automate document OCR, deterministic PDF table extraction and diffing, Whisper podcast/video transcription, bulk media WebP/R2/S3 downloads, AI image upscaling, CSV/Excel deduplication, Google Sheets upserts, and bulk PageSpeed Core Web Vitals audits via StructMint's zero-dependency MCP server or Remote Streamable HTTP gateway.",
+      "source": "./",
+      "description": "Full StructMint Automation bundle (`v1.4.0`) pairing all 7 progressive-disclosure Agent Skills with the Streamable HTTP MCP server (16 tools, zero-auth discovery, $0 CSV preview, and maxTotalChargeUsd spend guards).",
       "keywords": [
         "apify",
         "mcp",
-        "ocr",
-        "whisper",
-        "google-sheets",
-        "pagespeed",
+        "font-fallback",
+        "sitemap-audit",
         "lighthouse",
-        "web-scraping",
-        "deduplication",
-        "r2-s3"
-      ],
-      "category": "data-extraction",
-      "version": "1.2.5"
-    },
-    {
-      "name": "structmint-pdf-ocr-tables",
-      "source": "./skills/structmint-pdf-ocr-tables",
-      "skills": "./",
-      "description": "Extract structured JSON/CSV tables, line-item price diffs, bounding boxes, and clean Markdown from scanned supplier invoices, receipts, and digital PDFs using RapidOCR ONNX and deterministic table extraction on Apify.",
-      "keywords": [
-        "pdf",
         "ocr",
-        "invoice",
-        "receipt",
-        "tables",
-        "diff",
-        "apify",
-        "mcp"
-      ],
-      "category": "data-extraction",
-      "version": "1.0.0"
-    },
-    {
-      "name": "structmint-bulk-media-upscaler",
-      "source": "./skills/structmint-bulk-media-upscaler",
-      "skills": "./",
-      "description": "Bulk download images and files from URLs/HTML into WebP/AVIF, SHA-256 deduped ZIP, or Cloudflare R2/AWS S3/B2, and batch upscale 2x/4x PNG/JPG assets preserving RGBA alpha for e-commerce catalogs.",
-      "keywords": [
-        "bulk-download",
-        "image-upscaler",
-        "webp",
-        "r2",
-        "s3",
-        "ecommerce",
-        "apify",
-        "mcp"
-      ],
-      "category": "media-processing",
-      "version": "1.0.4"
-    },
-    {
-      "name": "structmint-audio-whisper-rag",
-      "source": "./skills/structmint-audio-whisper-rag",
-      "skills": "./",
-      "description": "Transcribe long MP3/MP4/WAV audio and Podcast RSS feeds into timestamped SRT/VTT captions, Markdown, and RAG chunks with automatic >25 MB chunking and incremental watch deduplication.",
-      "keywords": [
+        "pdf-tables",
         "whisper",
-        "transcription",
-        "podcast",
-        "rss",
-        "rag",
-        "srt",
-        "apify",
-        "mcp"
+        "bulk-media",
+        "deduplication"
       ],
-      "category": "media-processing",
-      "version": "1.0.4"
+      "category": "productivity",
+      "version": "1.4.0"
     }
   ]
 }

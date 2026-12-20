@@ -1,6 +1,8 @@
 import type {
+	JsonSchemaObject,
 	PreparedActorCall,
 	StructMintMcpActorSlug,
+	StructMintToolAnnotations,
 	StructMintToolSpec,
 } from "./types.js";
 
@@ -8,11 +10,6 @@ import type {
  * Raised when a caller supplies malformed or incomplete MCP tool arguments.
  */
 export class ToolInputValidationError extends Error {
-	/**
-	 * Constructs a tool input validation error.
-	 * @param toolName Name of the invoked MCP tool.
-	 * @param message Human-readable validation explanation.
-	 */
 	constructor(
 		public readonly toolName: string,
 		message: string,
@@ -24,115 +21,152 @@ export class ToolInputValidationError extends Error {
 
 const APIFY_STORE_BASE = "https://apify.com/structmint";
 const MAX_ALLOWED_CHARGE_CAP_USD = 50;
+const READ_RUN_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const ACTOR_REF_PATTERN = /^structmint\/([a-z0-9-]+)$/;
 
-/**
- * Checks whether a value is a non-null plain object record.
- * @param value Unknown input value.
- * @returns True when `value` is a non-array object.
- */
+/** Shared MCP `outputSchema` for Actor execution and `structmint_read_run`. */
+export const ACTOR_RUN_OUTPUT_SCHEMA: JsonSchemaObject = {
+	type: "object",
+	properties: {
+		runId: { type: "string" },
+		status: { type: "string" },
+		outputState: { type: "string" },
+		runUrl: { type: "string" },
+		itemCount: { type: "integer" },
+		items: { type: "array" },
+	},
+	required: ["runId", "status", "outputState", "runUrl", "itemCount", "items"],
+};
+
+/** Read-only run inspection tool preventing duplicate billed launches. */
+export const READ_RUN_TOOL = {
+	name: "structmint_read_run",
+	description:
+		"Read status, compact OUTPUT summary, and Dataset items of an existing StructMint Apify run without launching a new run.",
+	inputSchema: {
+		type: "object" as const,
+		additionalProperties: false,
+		properties: {
+			runId: {
+				type: "string",
+				pattern: "^[A-Za-z0-9_-]{1,64}$",
+				description: "Existing Apify run ID from a previous receipt.",
+			},
+			actor: {
+				type: "string",
+				description: "Optional Actor slug (e.g. structmint/sitemap-diff-crawl-security-audit).",
+			},
+			limit: {
+				type: "integer",
+				minimum: 1,
+				maximum: 100,
+				default: 25,
+				description: "Max Dataset items to return (1-100).",
+			},
+		},
+		required: ["runId"],
+	},
+	outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+	annotations: {
+		title: "Read an existing StructMint run",
+		readOnlyHint: true,
+		destructiveHint: false,
+		idempotentHint: true,
+		openWorldHint: true,
+	},
+};
+
+/** Validates arguments for `structmint_read_run`. */
+export function validateReadRunArgs(
+	rawArgs: Record<string, unknown>,
+	knownSlugs: ReadonlySet<string>,
+): { runId: string; actorSlug: string; limit: number } {
+	if (Object.keys(rawArgs).some((k) => !Object.hasOwn(READ_RUN_TOOL.inputSchema.properties, k))) {
+		throw new ToolInputValidationError(
+			READ_RUN_TOOL.name,
+			"Use only runId, optional actor, and optional limit (1-100).",
+		);
+	}
+	const { runId, actor, limit = 25 } = rawArgs;
+	if (typeof runId !== "string" || !READ_RUN_ID_PATTERN.test(runId)) {
+		throw new ToolInputValidationError(
+			READ_RUN_TOOL.name,
+			'Field "runId" must be 1-64 alphanumeric, dash, or underscore characters.',
+		);
+	}
+	let actorSlug = "unknown";
+	if (actor !== undefined) {
+		const match = typeof actor === "string" ? ACTOR_REF_PATTERN.exec(actor) : null;
+		if (!match || !knownSlugs.has(match[1])) {
+			throw new ToolInputValidationError(
+				READ_RUN_TOOL.name,
+				`Unknown actor "${String(actor)}". Omit actor or pass a valid structmint/<slug>.`,
+			);
+		}
+		actorSlug = match[1];
+	}
+	if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+		throw new ToolInputValidationError(
+			READ_RUN_TOOL.name,
+			'Field "limit" must be an integer between 1 and 100.',
+		);
+	}
+	return { runId, actorSlug, limit };
+}
+
+/** Public Apify Store page URL for a StructMint Actor slug. */
+export function getActorStoreUrl(slug: string): string {
+	return `${APIFY_STORE_BASE}/${slug}`;
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * Checks whether a value is a non-empty string after trimming.
- * @param value Unknown input value.
- * @returns True when `value` is a non-empty string.
- */
 function isNonEmptyString(value: unknown): value is string {
 	return typeof value === "string" && value.trim().length > 0;
 }
 
-/**
- * Checks whether a value is an array with at least one element.
- * @param value Unknown input value.
- * @returns True when `value` is a non-empty array.
- */
 function isNonEmptyArray(value: unknown): value is unknown[] {
 	return Array.isArray(value) && value.length > 0;
 }
 
-/**
- * Validates that every entry in a URL list is an HTTP or HTTPS URL.
- * @param toolName MCP tool name for error context.
- * @param fieldName Argument field name being validated.
- * @param value Raw argument value.
- * @returns Validated array of trimmed URL strings.
- * @throws {ToolInputValidationError} when any item is not a valid http/https URL.
- */
-function validateHttpUrlArray(
-	toolName: string,
-	fieldName: string,
-	value: unknown,
-): string[] {
+function validateHttpUrlArray(toolName: string, fieldName: string, value: unknown): string[] {
 	if (!Array.isArray(value)) {
-		throw new ToolInputValidationError(
-			toolName,
-			`Field "${fieldName}" must be an array of HTTP(S) URLs.`,
-		);
+		throw new ToolInputValidationError(toolName, `Field "${fieldName}" must be an array of HTTP(S) URLs.`);
 	}
 	const urls: string[] = [];
 	for (const item of value) {
 		if (!isNonEmptyString(item)) {
-			throw new ToolInputValidationError(
-				toolName,
-				`Every entry in "${fieldName}" must be a non-empty URL string.`,
-			);
+			throw new ToolInputValidationError(toolName, `Every entry in "${fieldName}" must be a non-empty URL string.`);
 		}
 		const trimmed = item.trim();
 		let parsed: URL;
 		try {
 			parsed = new URL(trimmed);
 		} catch {
-			throw new ToolInputValidationError(
-				toolName,
-				`Invalid URL in "${fieldName}": "${trimmed}".`,
-			);
+			throw new ToolInputValidationError(toolName, `Invalid URL in "${fieldName}": "${trimmed}".`);
 		}
 		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-			throw new ToolInputValidationError(
-				toolName,
-				`URL in "${fieldName}" must use http:// or https:// protocol: "${trimmed}".`,
-			);
+			throw new ToolInputValidationError(toolName, `URL in "${fieldName}" must use http:// or https:// protocol: "${trimmed}".`);
 		}
 		urls.push(trimmed);
 	}
 	return urls;
 }
 
-/**
- * Validates a single HTTP(S) URL string.
- * @param toolName MCP tool name for error context.
- * @param fieldName Argument field name being validated.
- * @param value Raw argument value.
- * @param requireHttps When true, rejects plain `http://` URLs.
- * @returns Trimmed URL string.
- */
-function validateSingleHttpUrl(
-	toolName: string,
-	fieldName: string,
-	value: unknown,
-	requireHttps = false,
-): string {
+function validateSingleHttpUrl(toolName: string, fieldName: string, value: unknown, requireHttps = false): string {
 	if (!isNonEmptyString(value)) {
-		throw new ToolInputValidationError(
-			toolName,
-			`Field "${fieldName}" must be a non-empty URL string.`,
-		);
+		throw new ToolInputValidationError(toolName, `Field "${fieldName}" must be a non-empty URL string.`);
 	}
 	const trimmed = value.trim();
 	let parsed: URL;
 	try {
 		parsed = new URL(trimmed);
 	} catch {
-		throw new ToolInputValidationError(
-			toolName,
-			`Invalid URL in "${fieldName}": "${trimmed}".`,
-		);
+		throw new ToolInputValidationError(toolName, `Invalid URL in "${fieldName}": "${trimmed}".`);
 	}
-	const validProtocol = requireHttps
-		? parsed.protocol === "https:"
-		: parsed.protocol === "http:" || parsed.protocol === "https:";
+	const validProtocol = requireHttps ? parsed.protocol === "https:" : parsed.protocol === "http:" || parsed.protocol === "https:";
 	if (!validProtocol) {
 		throw new ToolInputValidationError(
 			toolName,
@@ -142,99 +176,40 @@ function validateSingleHttpUrl(
 	return trimmed;
 }
 
-/**
- * Validates newline-separated HTTP(S) URLs (ignoring blank lines and `#` comments).
- * @param toolName MCP tool name for error context.
- * @param fieldName Argument field name being validated.
- * @param value Raw newline-separated URL string.
- * @returns Validated array of trimmed URL strings.
- */
-function validateHttpUrlsText(
-	toolName: string,
-	fieldName: string,
-	value: unknown,
-): string[] {
+function validateHttpUrlsText(toolName: string, fieldName: string, value: unknown): string[] {
 	if (typeof value !== "string") {
-		throw new ToolInputValidationError(
-			toolName,
-			`Field "${fieldName}" must be a newline-separated string of HTTP(S) URLs.`,
-		);
+		throw new ToolInputValidationError(toolName, `Field "${fieldName}" must be a newline-separated string of HTTP(S) URLs.`);
 	}
 	const lines = value
 		.split(/\r?\n/)
 		.map((line) => line.trim())
 		.filter((line) => line.length > 0 && !line.startsWith("#"));
-	if (lines.length === 0) {
-		return [];
-	}
+	if (lines.length === 0) return [];
 	return validateHttpUrlArray(toolName, fieldName, lines);
 }
 
-/**
- * Validates an array of inline base64 file/image objects (`{ filename?, base64 }`).
- * @param toolName MCP tool name for error context.
- * @param fieldName Argument field name being validated.
- * @param value Raw array value.
- * @returns Validated array of plain objects with non-empty `base64`.
- */
-function validateBase64ObjectArray(
-	toolName: string,
-	fieldName: string,
-	value: unknown,
-): Array<Record<string, unknown>> {
+function validateBase64ObjectArray(toolName: string, fieldName: string, value: unknown): Array<Record<string, unknown>> {
 	if (!Array.isArray(value)) {
-		throw new ToolInputValidationError(
-			toolName,
-			`Field "${fieldName}" must be an array of { filename, base64 } objects.`,
-		);
+		throw new ToolInputValidationError(toolName, `Field "${fieldName}" must be an array of { filename, base64 } objects.`);
 	}
 	const validated: Array<Record<string, unknown>> = [];
 	for (let i = 0; i < value.length; i++) {
 		const entry = value[i];
 		if (!isPlainObject(entry) || !isNonEmptyString(entry.base64)) {
-			throw new ToolInputValidationError(
-				toolName,
-				`Entry ${fieldName}[${i}] must be an object with a non-empty "base64" string.`,
-			);
+			throw new ToolInputValidationError(toolName, `Entry ${fieldName}[${i}] must be an object with a non-empty "base64" string.`);
 		}
 		validated.push(entry);
 	}
 	return validated;
 }
 
-/**
- * Validates an optional string enum field against an allowed set.
- * @param toolName MCP tool name for error context.
- * @param fieldName Argument field name being validated.
- * @param value Raw value.
- * @param allowed Accepted enum strings.
- * @returns Validated enum value.
- */
-function validateStringEnum<T extends string>(
-	toolName: string,
-	fieldName: string,
-	value: unknown,
-	allowed: readonly T[],
-): T {
+function validateStringEnum<T extends string>(toolName: string, fieldName: string, value: unknown, allowed: readonly T[]): T {
 	if (typeof value !== "string" || !allowed.includes(value as T)) {
-		throw new ToolInputValidationError(
-			toolName,
-			`Field "${fieldName}" must be one of: ${allowed.join(", ")}.`,
-		);
+		throw new ToolInputValidationError(toolName, `Field "${fieldName}" must be one of: ${allowed.join(", ")}.`);
 	}
 	return value as T;
 }
 
-/**
- * Validates a bounded numeric or integer field when provided.
- * @param toolName MCP tool name for error context.
- * @param fieldName Argument field name being validated.
- * @param value Raw numeric value.
- * @param min Minimum allowed inclusive value.
- * @param max Maximum allowed inclusive value.
- * @param integerOnly Whether to reject non-integers.
- * @returns Validated number.
- */
 function validateBoundedNumber(
 	toolName: string,
 	fieldName: string,
@@ -243,13 +218,7 @@ function validateBoundedNumber(
 	max: number,
 	integerOnly: boolean,
 ): number {
-	if (
-		typeof value !== "number" ||
-		!Number.isFinite(value) ||
-		(integerOnly && !Number.isInteger(value)) ||
-		value < min ||
-		value > max
-	) {
+	if (typeof value !== "number" || !Number.isFinite(value) || (integerOnly && !Number.isInteger(value)) || value < min || value > max) {
 		throw new ToolInputValidationError(
 			toolName,
 			`Field "${fieldName}" must be ${integerOnly ? "an integer" : "a number"} between ${min} and ${max}.`,
@@ -258,1723 +227,196 @@ function validateBoundedNumber(
 	return value;
 }
 
-/**
- * Resolves and validates the per-call `maxTotalChargeUsd` spend guard.
- * @param toolName MCP tool name for error context.
- * @param rawValue Optional caller-provided spend guard.
- * @param defaultUsd Default spend guard for this tool.
- * @returns Validated positive spend cap in USD.
- * @throws {ToolInputValidationError} when the provided cap is not a safe positive number.
- */
-function resolveSpendCapUsd(
-	toolName: string,
-	rawValue: unknown,
-	defaultUsd: number,
-): number {
-	if (rawValue === undefined || rawValue === null) {
-		return defaultUsd;
-	}
-	if (
-		typeof rawValue !== "number" ||
-		!Number.isFinite(rawValue) ||
-		rawValue <= 0 ||
-		rawValue > MAX_ALLOWED_CHARGE_CAP_USD
-	) {
-		throw new ToolInputValidationError(
-			toolName,
-			`Field "maxTotalChargeUsd" must be a finite number greater than 0 and at most ${MAX_ALLOWED_CHARGE_CAP_USD}.`,
-		);
-	}
-	return Number(rawValue.toFixed(6));
-}
-
-/**
- * Merges top-level typed fields and optional `extraInput` while omitting undefined values.
- * @param toolName MCP tool name for error context.
- * @param rawArgs Raw MCP arguments object.
- * @param excludedKeys Meta keys handled outside the Apify Actor input body.
- * @returns Clean Actor input payload.
- */
-function buildActorPayload(
-	toolName: string,
-	rawArgs: Record<string, unknown>,
-	excludedKeys: Set<string>,
-): Record<string, unknown> {
-	const payload: Record<string, unknown> = {};
-
-	if (rawArgs.extraInput !== undefined) {
-		if (!isPlainObject(rawArgs.extraInput)) {
+function resolveSpendCapUsd(toolName: string, rawCap: unknown, extraCap: unknown, defaultUsd: number): number {
+	const provided = [rawCap, extraCap].filter((cap) => cap !== undefined);
+	if (provided.length === 0) return defaultUsd;
+	for (const cap of provided) {
+		if (typeof cap !== "number" || !Number.isFinite(cap) || cap <= 0 || cap > MAX_ALLOWED_CHARGE_CAP_USD) {
 			throw new ToolInputValidationError(
 				toolName,
-				'Field "extraInput" must be a JSON object when provided.',
+				`Field "maxTotalChargeUsd" must be a finite number greater than 0 and at most ${MAX_ALLOWED_CHARGE_CAP_USD}.`,
 			);
 		}
-		for (const [key, val] of Object.entries(rawArgs.extraInput)) {
-			if (val !== undefined) {
-				payload[key] = val;
-			}
-		}
 	}
+	const cap = Math.min(rawCap === undefined ? defaultUsd : MAX_ALLOWED_CHARGE_CAP_USD, ...(provided as number[]));
+	return Number(cap.toFixed(6));
+}
 
-	for (const [key, val] of Object.entries(rawArgs)) {
-		if (key === "extraInput" || excludedKeys.has(key) || val === undefined) {
-			continue;
-		}
-		payload[key] = val;
+function buildActorPayload(rawArgs: Record<string, unknown>, excludedKeys: Set<string>): Record<string, unknown> {
+	const extra = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput : {};
+	const payload: Record<string, unknown> = { ...extra };
+	for (const [key, value] of Object.entries(rawArgs)) {
+		if (key === "extraInput" || excludedKeys.has(key) || value === undefined) continue;
+		payload[key] = value;
 	}
-
 	return payload;
 }
 
-/**
- * Builds the canonical Apify Store URL for a StructMint Actor slug.
- * @param slug StructMint Apify Actor slug.
- * @returns Public Apify Store page URL.
- */
-export function getActorStoreUrl(slug: StructMintMcpActorSlug): string {
-	return `${APIFY_STORE_BASE}/${slug}`;
+function actorAnnotations(title: string, destructive = false): StructMintToolAnnotations {
+	return {
+		title,
+		readOnlyHint: false,
+		destructiveHint: destructive,
+		idempotentHint: false,
+		openWorldHint: true,
+	};
 }
 
 /**
- * Registry containing all 8 StructMint MCP tool definitions and input validators.
+ * Registry holding all 14 live StructMint Apify Actor tools with slim MCP schemas
+ * (`<= 10` properties, `< 120`-char descriptions, `outputSchema`, `readOnlyHint: false`)
+ * and strict input validation.
  */
 export class StructMintToolRegistry {
-	private readonly toolsByName: Map<string, StructMintToolSpec>;
-	private readonly orderedTools: StructMintToolSpec[];
+	private readonly specs: readonly StructMintToolSpec[];
+	private readonly byName: Map<string, StructMintToolSpec>;
+	private readonly slugs: Set<string>;
 
-	/**
-	 * Initializes the registry with the 8 canonical StructMint Apify tools.
-	 */
 	constructor() {
-		this.orderedTools = this.createToolSpecs();
-		this.toolsByName = new Map(
-			this.orderedTools.map((tool) => [tool.name, tool]),
-		);
+		this.specs = this.createSpecs();
+		this.byName = new Map(this.specs.map((spec) => [spec.name, spec]));
+		this.slugs = new Set(this.specs.map((spec) => spec.actorSlug));
 	}
 
-	/**
-	 * Returns all registered tools formatted for the MCP `tools/list` response.
-	 * @returns Array of MCP tool descriptors with JSON schemas and annotations.
-	 */
+	/** Returns all Actor launch tools formatted for `tools/list`. */
 	public listMcpTools(): Array<{
 		name: string;
 		description: string;
-		inputSchema: StructMintToolSpec["inputSchema"];
-		annotations: StructMintToolSpec["annotations"];
+		inputSchema: JsonSchemaObject;
+		outputSchema: JsonSchemaObject;
+		annotations: StructMintToolAnnotations;
 	}> {
-		return this.orderedTools.map((spec) => ({
+		return this.specs.map((spec) => ({
 			name: spec.name,
 			description: spec.description,
 			inputSchema: spec.inputSchema,
+			outputSchema: spec.outputSchema,
 			annotations: spec.annotations,
 		}));
 	}
 
-	/**
-	 * Returns serializable tool metadata including Actor slugs and default spend caps
-	 * for the zero-dependency root `npx` CLI.
-	 * @returns Array of tool catalog entries without imperative `prepareCall` hooks.
-	 */
-	public listToolCatalog(): Array<Omit<StructMintToolSpec, "prepareCall">> {
-		return this.orderedTools.map(({ prepareCall: _prepareCall, ...meta }) => meta);
+	/** Finds a tool spec by exact MCP tool name. */
+	public getTool(toolName: string): StructMintToolSpec | undefined {
+		return this.byName.get(toolName);
 	}
 
-	/**
-	 * Looks up a tool specification by its exact MCP tool name.
-	 * @param name MCP tool name.
-	 * @returns Tool specification or `undefined` if unknown.
-	 */
-	public getTool(name: string): StructMintToolSpec | undefined {
-		return this.toolsByName.get(name);
+	/** Returns the set of valid live StructMint Actor slugs. */
+	public getKnownSlugs(): ReadonlySet<string> {
+		return this.slugs;
 	}
 
-	/**
-	 * Validates caller arguments and returns a ready-to-run Apify Actor call.
-	 * @param toolName Exact MCP tool name.
-	 * @param rawArgs Raw argument value received in `tools/call`.
-	 * @returns Validated Apify Actor invocation payload.
-	 * @throws {ToolInputValidationError} when the tool is unknown or arguments are invalid.
-	 */
-	public validateAndPrepareCall(
-		toolName: string,
-		rawArgs: unknown,
-	): PreparedActorCall {
-		const spec = this.toolsByName.get(toolName);
+	/** Validates caller arguments and transforms them into an Apify Actor call. */
+	public validateAndPrepareCall(toolName: string, rawArgs: unknown): PreparedActorCall {
+		const spec = this.byName.get(toolName);
 		if (!spec) {
-			throw new ToolInputValidationError(
-				toolName,
-				`Unknown tool "${toolName}". Available tools: ${this.orderedTools.map((t) => t.name).join(", ")}.`,
-			);
+			throw new ToolInputValidationError(toolName, `Unknown StructMint MCP tool: "${toolName}".`);
 		}
-		if (rawArgs !== undefined && !isPlainObject(rawArgs)) {
-			throw new ToolInputValidationError(
-				toolName,
-				"Tool arguments must be a JSON object.",
-			);
+		if (!isPlainObject(rawArgs)) {
+			throw new ToolInputValidationError(toolName, "Tool arguments must be a JSON object.");
 		}
-		return spec.prepareCall(rawArgs ?? {});
+		return spec.prepareCall(rawArgs);
 	}
 
-	/**
-	 * Declares all 8 flagship StructMint Apify MCP tools.
-	 * @returns Ordered list of StructMint tool specifications.
-	 */
-	private createToolSpecs(): StructMintToolSpec[] {
+	private createSpecs(): StructMintToolSpec[] {
 		return [
 			{
-				name: "structmint_bulk_media_download",
-				actorSlug: "bulk-file-media-downloader",
-				defaultMaxTotalChargeUsd: 0.25,
+				name: "structmint_localized_font_fallback_map",
+				actorSlug: "localized-font-fallback-map",
+				defaultMaxTotalChargeUsd: 2.5,
 				defaultTimeoutMs: 180_000,
 				description:
-					"Download images, PDFs, and media from URLs or an Apify Dataset. Convert images to WebP or AVIF, skip previously seen files with Watch Mode, and deliver a ZIP or upload to S3 or R2 with structmint/bulk-file-media-downloader. Actor start, downloads, conversion, storage, and uploads have separate charges. The default run cap is $0.25.",
-				annotations: {
-					title: "StructMint Bulk Media Downloader (WebP/AVIF, ZIP, S3/R2)",
-					readOnlyHint: false,
-					destructiveHint: true,
-					idempotentHint: false,
-					openWorldHint: true,
-				},
+					"Audit live webfont rendering & unicode-range fallback via Chromium CDP (CSS.getPlatformFontsForNode). $0 demoMode.",
+				annotations: actorAnnotations("Audit live webfont fallback (Chromium CDP)"),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
 				inputSchema: {
 					type: "object",
 					additionalProperties: false,
 					properties: {
-						urls: {
-							type: "array",
-							items: { type: "string" },
-							description:
-								"Direct HTTP(S) image, PDF, or media file URLs to download.",
-						},
-						sourceDatasetId: {
-							type: "string",
-							description:
-								"Optional Apify Dataset ID to read media URLs from.",
-						},
-						sourceDatasetUrl: {
-							type: "string",
-							description:
-								"Optional public JSON dataset URL containing media URLs.",
-						},
-						urlFieldPaths: {
-							type: "array",
-							items: { type: "string" },
-							description:
-								"Dot-paths inside dataset items that contain file URLs (e.g. ['imageUrl', 'images.0']).",
-						},
-						maxFiles: {
-							type: "integer",
-							minimum: 1,
-							description: "Maximum number of files to process in this run.",
-						},
-						concurrency: {
-							type: "integer",
-							minimum: 1,
-							maximum: 20,
-							description: "Parallel download workers (default: 6).",
-						},
-						optimizeImages: {
-							type: "boolean",
-							description:
-								"Enable raster image conversion and resizing.",
-						},
-						imageFormat: {
-							type: "string",
-							enum: ["webp", "avif", "jpeg", "png", "original"],
-							description: "Target image format when optimizeImages is enabled.",
-						},
-						imageQuality: {
-							type: "integer",
-							minimum: 1,
-							maximum: 100,
-							description: "Output image quality (1-100, e.g. 82).",
-						},
-						maxWidth: {
-							type: "integer",
-							minimum: 1,
-							description: "Optional maximum image width in pixels.",
-						},
-						maxHeight: {
-							type: "integer",
-							minimum: 1,
-							description: "Optional maximum image height in pixels.",
-						},
-						stripMetadata: {
-							type: "boolean",
-							description: "Strip EXIF/camera metadata from optimized images.",
-						},
-						storeInKvs: {
-							type: "boolean",
-							description: "Save individual downloaded files to Apify Key-Value Store.",
-						},
-						createZipArchive: {
-							type: "boolean",
-							description: "Bundle downloaded assets into a streaming ARCHIVE.zip.",
-						},
-						uploadToS3: {
-							type: "boolean",
-							description: "Upload files directly to an S3-compatible bucket (AWS S3, Cloudflare R2, B2).",
-						},
-						s3Endpoint: {
-							type: "string",
-							description: "Custom S3-compatible endpoint URL (e.g. Cloudflare R2 endpoint).",
-						},
-						s3Region: {
-							type: "string",
-							description: "Target bucket region (e.g. 'auto' for R2 or 'us-east-1').",
-						},
-						s3Bucket: {
-							type: "string",
-							description: "Target S3/R2 bucket name.",
-						},
-						s3Prefix: {
-							type: "string",
-							description: "Optional object key prefix/folder inside the bucket.",
-						},
-						accessKeyId: {
-							type: "string",
-							description: "Optional S3/R2 access key ID when uploadToS3 is true.",
-						},
-						secretAccessKey: {
-							type: "string",
-							description: "Optional S3/R2 secret access key when uploadToS3 is true.",
-						},
-						deduplicateByHash: {
-							type: "boolean",
-							description: "Deduplicate identical files by SHA-256 content hash.",
-						},
-						watchMode: {
-							type: "boolean",
-							description: "Enable incremental Watch Mode across scheduled runs.",
-						},
-						onlyNew: {
-							type: "boolean",
-							description: "Skip previously seen files in Watch Mode. A launch can still incur an Actor start fee.",
-						},
-						watchStateKey: {
-							type: "string",
-							description: "Named Watch Mode state namespace key.",
-						},
-						maxTotalChargeUsd: {
-							type: "number",
-							minimum: 0.01,
-							maximum: MAX_ALLOWED_CHARGE_CAP_USD,
-							default: 0.25,
-							description:
-								"Hard Apify spend guard passed as ?maxTotalChargeUsd=... (default: 0.25 USD).",
-						},
-						extraInput: {
-							type: "object",
-							description:
-								"Optional additional Actor input fields passed straight to structmint/bulk-file-media-downloader.",
-						},
+						demoMode: { type: "boolean", default: true, description: "$0 offline demo fixture" },
+						targets: { type: "array", maxItems: 20, items: { type: "string" }, description: "HTTPS URLs to audit" },
+						verifyRepair: { type: "boolean", default: true, description: "Verify suggested @font-face fix in Chromium" },
+						includeCleanSelectors: { type: "boolean", default: false, description: "Include passing selectors too" },
+						maxPages: { type: "integer", default: 20, minimum: 1, maximum: 20, description: "Max page-locale checks (1-20)" },
+						maxTotalChargeUsd: { type: "number", default: 2.5, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "Optional Actor input overrides" },
 					},
 				},
-				prepareCall(rawArgs: Record<string, unknown>): PreparedActorCall {
-					const toolName = "structmint_bulk_media_download";
-					const maxTotalChargeUsd = resolveSpendCapUsd(
-						toolName,
-						rawArgs.maxTotalChargeUsd,
-						0.25,
-					);
-					const payload = buildActorPayload(toolName, rawArgs, new Set());
-					if (payload.urls !== undefined) {
-						payload.urls = validateHttpUrlArray(toolName, "urls", payload.urls).map((url) => ({ url }));
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 2.5);
+					const payload = buildActorPayload(rawArgs, new Set());
+					if (payload.demoMode === undefined) payload.demoMode = true;
+					if (payload.demoMode === false && !isNonEmptyArray(payload.targets)) {
+						throw new ToolInputValidationError(this.name, 'Provide non-empty "targets" URLs or set demoMode=true.');
 					}
-					if (
-						payload.sourceDatasetUrl !== undefined &&
-						isNonEmptyString(payload.sourceDatasetUrl)
-					) {
-						payload.sourceDatasetUrl = validateHttpUrlArray(
-							toolName,
-							"sourceDatasetUrl",
-							[payload.sourceDatasetUrl],
-						)[0];
+					if (payload.targets !== undefined) {
+						payload.targets = validateHttpUrlArray(this.name, "targets", payload.targets);
 					}
-					const hasSource =
-						isNonEmptyArray(payload.urls) ||
-						isNonEmptyString(payload.sourceDatasetId) ||
-						isNonEmptyString(payload.sourceDatasetUrl);
-					if (!hasSource) {
-						throw new ToolInputValidationError(
-							toolName,
-							'Provide at least one media source: non-empty "urls", "sourceDatasetId", or "sourceDatasetUrl".',
-						);
+					if (payload.maxPages !== undefined) {
+						validateBoundedNumber(this.name, "maxPages", payload.maxPages, 1, 20, true);
 					}
 					payload.maxTotalChargeUsd = maxTotalChargeUsd;
 					return {
-						toolName,
-						actorSlug: "bulk-file-media-downloader",
-						actorUrl: getActorStoreUrl("bulk-file-media-downloader"),
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
 						actorInput: payload,
 						maxTotalChargeUsd,
-						timeoutMs: 180_000,
+						timeoutMs: this.defaultTimeoutMs,
 					};
 				},
 			},
 			{
-				name: "structmint_dedupe_merge_dataset",
-				actorSlug: "dataset-lead-dedupe-normalizer",
-				defaultMaxTotalChargeUsd: 0.25,
+				name: "structmint_sitemap_diff_security_audit",
+				actorSlug: "sitemap-diff-crawl-security-audit",
+				defaultMaxTotalChargeUsd: 0.15,
 				defaultTimeoutMs: 180_000,
 				description:
-					"Merge, normalize, and deduplicate Apify Datasets, inline JSON records, CSV, or JSONL via exact canonical keys or Jaro-Winkler fuzzy lead matching, and export clean OUTPUT.csv + native Excel OUTPUT.xlsx (Actor: structmint/dataset-lead-dedupe-normalizer). Transparent PPE pricing: $0.00005 start + $0.30 / 1,000 clean rows ($1.80 / 6,000 rows). Default spend guard: maxTotalChargeUsd=0.25.",
-				annotations: {
-					title: "StructMint Dataset Merger, Deduplicator & CSV/XLSX Exporter",
-					readOnlyHint: false,
-					destructiveHint: false,
-					idempotentHint: false,
-					openWorldHint: true,
-				},
+					"Audit XML sitemaps, redirects, TLS expiry, 6 OWASP security headers & JSON-LD/canonical SEO ($0.0045/URL).",
+				annotations: actorAnnotations("Audit sitemap diffs, TLS & OWASP headers"),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
 				inputSchema: {
 					type: "object",
 					additionalProperties: false,
+					required: ["targets"],
 					properties: {
-						records: {
-							type: "array",
-							items: { type: "object" },
-							description: "Inline JSON record objects to deduplicate and normalize.",
-						},
-						sourceDatasetIds: {
-							type: "array",
-							items: { type: "string" },
-							description: "One or more Apify Dataset IDs to merge and deduplicate.",
-						},
-						sourceUrls: {
-							type: "array",
-							items: { type: "string" },
-							description: "Public HTTP(S) URLs pointing to JSON, JSONL, or CSV files.",
-						},
-						csvText: {
-							type: "string",
-							description: "Inline CSV text to parse, deduplicate, and export.",
-						},
-						jsonlText: {
-							type: "string",
-							description: "Inline JSON or JSONL text to parse and deduplicate.",
-						},
-						mode: {
-							type: "string",
-							enum: ["auto", "generic", "lead"],
-							description: "Deduplication engine mode ('auto', 'generic', or fuzzy 'lead').",
-						},
-						dedupeKeys: {
-							type: "array",
-							items: { type: "string" },
-							description: "Field names used as composite deduplication keys in generic mode.",
-						},
-						survivorship: {
-							type: "string",
-							enum: ["most-complete", "first-seen", "last-seen"],
-							description: "Rule for choosing or merging fields across duplicate records.",
-						},
-						exportFormat: {
-							type: "string",
-							enum: ["dataset", "csv", "xlsx", "both"],
-							description: "Output export format (dataset items plus optional OUTPUT.csv / OUTPUT.xlsx).",
-						},
-						flattenNested: {
-							type: "boolean",
-							description: "Flatten nested JSON objects into dot-notation columns.",
-						},
-						includeFields: {
-							type: "array",
-							items: { type: "string" },
-							description: "Optional allowlist of fields to keep in output rows.",
-						},
-						excludeFields: {
-							type: "array",
-							items: { type: "string" },
-							description: "Optional denylist of fields to drop from output rows.",
-						},
-						removeEmptyFields: {
-							type: "boolean",
-							description: "Remove null or empty-string fields from normalized output.",
-						},
-						normalizeUrls: {
-							type: "boolean",
-							description: "Canonicalize URLs (case, trailing slash, tracking params) during deduplication.",
-						},
-						caseSensitive: {
-							type: "boolean",
-							description: "Enable case-sensitive deduplication key matching.",
-						},
-						sortBy: {
-							type: "string",
-							description: "Optional field name used to sort deduplicated output.",
-						},
-						sortDirection: {
-							type: "string",
-							enum: ["asc", "desc"],
-							description: "Sort direction when sortBy is specified.",
-						},
-						similarityThreshold: {
-							type: "number",
-							minimum: 0.5,
-							maximum: 1,
-							description: "Jaro-Winkler similarity threshold (0.5-1.0, e.g. 0.88) in lead mode.",
-						},
-						sheetName: {
-							type: "string",
-							description: "Worksheet name inside generated OUTPUT.xlsx.",
-						},
-						maxInputRows: {
-							type: "integer",
-							minimum: 1,
-							description: "Safety cap on maximum input rows ingested.",
-						},
-						maxTotalChargeUsd: {
-							type: "number",
-							minimum: 0.01,
-							maximum: MAX_ALLOWED_CHARGE_CAP_USD,
-							default: 0.25,
-							description:
-								"Hard Apify spend guard passed as ?maxTotalChargeUsd=... (default: 0.25 USD).",
-						},
-						extraInput: {
-							type: "object",
-							description:
-								"Optional additional Actor input fields passed straight to structmint/dataset-lead-dedupe-normalizer.",
-						},
+						targets: { type: "array", minItems: 1, maxItems: 15, items: { type: "string" }, description: "Domains, URLs, or sitemap.xml URLs" },
+						mode: { type: "string", enum: ["full_audit", "sitemap_only"], default: "full_audit", description: "full_audit or sitemap_only" },
+						maxUrlsToAudit: { type: "integer", default: 10, minimum: 1, maximum: 500, description: "Max URLs audited (1-500)" },
+						watchMode: { type: "boolean", default: false, description: "Detect added/removed/changed URLs" },
+						onlyChanges: { type: "boolean", default: true, description: "Emit only changed URLs in watchMode" },
+						checkTls: { type: "boolean", default: true, description: "Check TLS version & cert expiry" },
+						extractSeo: { type: "boolean", default: true, description: "Extract canonical, robots & JSON-LD" },
+						maxTotalChargeUsd: { type: "number", default: 0.15, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "watchNamespace, concurrency, respectRobotsTxt" },
 					},
 				},
-				prepareCall(rawArgs: Record<string, unknown>): PreparedActorCall {
-					const toolName = "structmint_dedupe_merge_dataset";
-					const maxTotalChargeUsd = resolveSpendCapUsd(
-						toolName,
-						rawArgs.maxTotalChargeUsd,
-						0.25,
-					);
-					const payload = buildActorPayload(
-						toolName,
-						rawArgs,
-						new Set(["maxTotalChargeUsd"]),
-					);
-					if (payload.sourceUrls !== undefined) {
-						payload.sourceUrls = validateHttpUrlArray(
-							toolName,
-							"sourceUrls",
-							payload.sourceUrls,
-						);
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 0.15);
+					const payload = buildActorPayload(rawArgs, new Set());
+					if (!Array.isArray(payload.targets) || payload.targets.length === 0) {
+						throw new ToolInputValidationError(this.name, 'Field "targets" must be a non-empty array of domains or URLs.');
 					}
-					const hasSource =
-						isNonEmptyArray(payload.records) ||
-						isNonEmptyArray(payload.sourceDatasetIds) ||
-						isNonEmptyArray(payload.sourceUrls) ||
-						isNonEmptyString(payload.csvText) ||
-						isNonEmptyString(payload.jsonlText);
-					if (!hasSource) {
-						throw new ToolInputValidationError(
-							toolName,
-							'Provide at least one dataset source: non-empty "records", "sourceDatasetIds", "sourceUrls", "csvText", or "jsonlText".',
-						);
-					}
-					return {
-						toolName,
-						actorSlug: "dataset-lead-dedupe-normalizer",
-						actorUrl: getActorStoreUrl("dataset-lead-dedupe-normalizer"),
-						actorInput: payload,
-						maxTotalChargeUsd,
-						timeoutMs: 180_000,
-					};
-				},
-			},
-			{
-				name: "structmint_transcribe_audio_podcast",
-				actorSlug: "audio-podcast-transcriber",
-				defaultMaxTotalChargeUsd: 0.25,
-				defaultTimeoutMs: 240_000,
-				description:
-					"Transcribe MP3/MP4/WAV/OGG audio/video URLs, Podcast RSS feeds (with onlyNew Watch Mode), or Apify Datasets into structured text, SRT/VTT captions, timestamped Markdown, and token-bounded RAG chunks using pre-baked local Whisper INT8 + Silero VAD or BYOK Groq/OpenAI/Deepgram (Actor: structmint/audio-podcast-transcriber). Transparent PPE pricing: $0.00005 start + $0.45/60 min local Whisper or $0.15/60 min BYOK ($0 on failed/silent/unchanged). Default spend guard: maxTotalChargeUsd=0.25.",
-				annotations: {
-					title: "StructMint Audio & Podcast Whisper Transcriber (Text, SRT/VTT, RAG)",
-					readOnlyHint: false,
-					destructiveHint: false,
-					idempotentHint: false,
-					openWorldHint: true,
-				},
-				inputSchema: {
-					type: "object",
-					additionalProperties: false,
-					properties: {
-						mediaUrls: {
-							type: "array",
-							items: { type: "string" },
-							description: "Direct public HTTP(S) audio or video URLs (MP3, MP4, WAV, OGG, M4A).",
-						},
-						rssFeedUrls: {
-							type: "array",
-							items: { type: "string" },
-							description: "Podcast RSS or Atom feed URLs to discover and transcribe episodes from.",
-						},
-						maxEpisodesPerFeed: {
-							type: "integer",
-							minimum: 1,
-							description: "Maximum recent episodes to process per RSS feed (default: 3).",
-						},
-						sourceDatasetId: {
-							type: "string",
-							description: "Optional Apify Dataset ID containing audio/media URLs.",
-						},
-						audioUrlField: {
-							type: "string",
-							description: "Optional dataset item field name holding the audio URL.",
-						},
-						modelSize: {
-							type: "string",
-							enum: ["tiny", "base", "small"],
-							description: "Local CPU Whisper INT8 model size (default: 'base').",
-						},
-						byokProvider: {
-							type: "string",
-							enum: ["none", "groq", "openai", "deepgram"],
-							description: "Optional BYOK cloud transcription provider for ultra-low rate.",
-						},
-						byokApiKey: {
-							type: "string",
-							description: "Optional API key for the chosen BYOK provider.",
-						},
-						byokModel: {
-							type: "string",
-							description: "Optional BYOK model override.",
-						},
-						language: {
-							type: "string",
-							description: "Optional ISO-639-1 spoken language hint (e.g. 'en', 'de', 'vi').",
-						},
-						initialPrompt: {
-							type: "string",
-							description: "Optional vocabulary or domain glossary prompt to improve accuracy.",
-						},
-						includeSrt: {
-							type: "boolean",
-							description: "Generate SRT subtitle captions.",
-						},
-						includeVtt: {
-							type: "boolean",
-							description: "Generate WebVTT subtitle captions.",
-						},
-						includeMarkdown: {
-							type: "boolean",
-							description: "Generate timestamped Markdown transcript.",
-						},
-						includeRagChunks: {
-							type: "boolean",
-							description: "Generate token-bounded RAG chunks with timestamps.",
-						},
-						ragMaxTokens: {
-							type: "integer",
-							minimum: 50,
-							description: "Target max tokens per RAG chunk (e.g. 300).",
-						},
-						saveFilesToKvs: {
-							type: "boolean",
-							description: "Save .srt, .vtt, and .md files into Apify Key-Value Store.",
-						},
-						watchMode: {
-							type: "boolean",
-							description: "Enable Watch Mode to avoid re-transcribing seen episodes.",
-						},
-						onlyNew: {
-							type: "boolean",
-							description: "Skip already-transcribed items in Watch Mode ($0 charge on skipped).",
-						},
-						watchStateKey: {
-							type: "string",
-							description: "Watch Mode state namespace key.",
-						},
-						vadFilter: {
-							type: "boolean",
-							description: "Enable Silero VAD silence filtering (default: true).",
-						},
-						maxTotalChargeUsd: {
-							type: "number",
-							minimum: 0.01,
-							maximum: MAX_ALLOWED_CHARGE_CAP_USD,
-							default: 0.25,
-							description:
-								"Hard Apify spend guard passed as ?maxTotalChargeUsd=... (default: 0.25 USD).",
-						},
-						extraInput: {
-							type: "object",
-							description:
-								"Optional additional Actor input fields passed straight to structmint/audio-podcast-transcriber.",
-						},
-					},
-				},
-				prepareCall(rawArgs: Record<string, unknown>): PreparedActorCall {
-					const toolName = "structmint_transcribe_audio_podcast";
-					const maxTotalChargeUsd = resolveSpendCapUsd(
-						toolName,
-						rawArgs.maxTotalChargeUsd,
-						0.25,
-					);
-					const payload = buildActorPayload(
-						toolName,
-						rawArgs,
-						new Set(["maxTotalChargeUsd"]),
-					);
-					if (payload.mediaUrls !== undefined) {
-						payload.mediaUrls = validateHttpUrlArray(
-							toolName,
-							"mediaUrls",
-							payload.mediaUrls,
-						);
-					}
-					if (payload.rssFeedUrls !== undefined) {
-						payload.rssFeedUrls = validateHttpUrlArray(
-							toolName,
-							"rssFeedUrls",
-							payload.rssFeedUrls,
-						);
-					}
-					const hasSource =
-						isNonEmptyArray(payload.mediaUrls) ||
-						isNonEmptyArray(payload.rssFeedUrls) ||
-						isNonEmptyString(payload.sourceDatasetId);
-					if (!hasSource) {
-						throw new ToolInputValidationError(
-							toolName,
-							'Provide at least one audio source: non-empty "mediaUrls", "rssFeedUrls", or "sourceDatasetId".',
-						);
-					}
-					return {
-						toolName,
-						actorSlug: "audio-podcast-transcriber",
-						actorUrl: getActorStoreUrl("audio-podcast-transcriber"),
-						actorInput: payload,
-						maxTotalChargeUsd,
-						timeoutMs: 240_000,
-					};
-				},
-			},
-			{
-				name: "structmint_extract_diff_pdf_tables",
-				actorSlug: "pdf-structured-tables-watch",
-				defaultMaxTotalChargeUsd: 0.15,
-				defaultTimeoutMs: 120_000,
-				description:
-					"Extract structured JSON/CSV tables (including rotated Form XObjects, RTL scripts, and merged banners), page-cited RAG chunks, and cell-level report-change diffs from public PDFs (Actor: structmint/pdf-structured-tables-watch). Transparent PPE pricing: $0.00005 start + $0.004-$0.006/PDF ($0.01 min cap; $0 item fee when unchanged in Watch Mode). Default spend guard: maxTotalChargeUsd=0.15.",
-				annotations: {
-					title: "StructMint PDF Structured Tables & Report-Change Diff",
-					readOnlyHint: false,
-					destructiveHint: false,
-					idempotentHint: false,
-					openWorldHint: true,
-				},
-				inputSchema: {
-					type: "object",
-					additionalProperties: false,
-					required: ["pdfUrls"],
-					properties: {
-						pdfUrls: {
-							type: "array",
-							items: { type: "string" },
-							minItems: 1,
-							description: "Required array of public HTTP(S) PDF URLs to extract and optionally diff.",
-						},
-						watchMode: {
-							type: "boolean",
-							description: "Enable Report-Change Watch Mode to compare against previous snapshots.",
-						},
-						onlyChanged: {
-							type: "boolean",
-							description: "Emit items only when PDF tables or content changed ($0 item fee if unchanged).",
-						},
-						watchStateKey: {
-							type: "string",
-							description: "Watch Mode baseline state key (e.g. 'cloud-fee-schedule').",
-						},
-						matchBaselineByWatchKey: {
-							type: "boolean",
-							description: "Match baseline across versioned URLs (Series Mode) using watchStateKey.",
-						},
-						storeCellValuesForDiff: {
-							type: "boolean",
-							description: "Store normalized cell values in Watch state for exact cell-level diffs.",
-						},
-						rowKeyColumns: {
-							type: "array",
-							items: { type: "string" },
-							description: "Optional composite row key columns for stable row matching during diffs.",
-						},
-						tableStrategy: {
-							type: "string",
-							enum: ["auto", "lines", "text"],
-							description: "Table boundary detection strategy (default: 'auto').",
-						},
-						includeMarkdown: {
-							type: "boolean",
-							description: "Include full document Markdown alongside extracted tables.",
-						},
-						includeRagChunks: {
-							type: "boolean",
-							description: "Include page-cited RAG text chunks.",
-						},
-						ragChunkMaxChars: {
-							type: "integer",
-							minimum: 200,
-							description: "Target character length per RAG chunk.",
-						},
-						maxPagesPerPdf: {
-							type: "integer",
-							minimum: 1,
-							description: "Maximum pages to parse per PDF.",
-						},
-						maxFileSizeMb: {
-							type: "integer",
-							minimum: 1,
-							description: "Maximum allowed PDF size in MB.",
-						},
-						maxTotalChargeUsd: {
-							type: "number",
-							minimum: 0.01,
-							maximum: MAX_ALLOWED_CHARGE_CAP_USD,
-							default: 0.15,
-							description:
-								"Hard Apify spend guard passed as ?maxTotalChargeUsd=... (default: 0.15 USD).",
-						},
-						extraInput: {
-							type: "object",
-							description:
-								"Optional additional Actor input fields passed straight to structmint/pdf-structured-tables-watch.",
-						},
-					},
-				},
-				prepareCall(rawArgs: Record<string, unknown>): PreparedActorCall {
-					const toolName = "structmint_extract_diff_pdf_tables";
-					const maxTotalChargeUsd = resolveSpendCapUsd(
-						toolName,
-						rawArgs.maxTotalChargeUsd,
-						0.15,
-					);
-					const payload = buildActorPayload(
-						toolName,
-						rawArgs,
-						new Set(["maxTotalChargeUsd"]),
-					);
-					if (!isNonEmptyArray(payload.pdfUrls)) {
-						throw new ToolInputValidationError(
-							toolName,
-							'Field "pdfUrls" is required and must be a non-empty array of HTTP(S) PDF URLs.',
-						);
-					}
-					payload.pdfUrls = validateHttpUrlArray(
-						toolName,
-						"pdfUrls",
-						payload.pdfUrls,
-					);
-					return {
-						toolName,
-						actorSlug: "pdf-structured-tables-watch",
-						actorUrl: getActorStoreUrl("pdf-structured-tables-watch"),
-						actorInput: payload,
-						maxTotalChargeUsd,
-						timeoutMs: 120_000,
-					};
-				},
-			},
-			{
-				name: "structmint_sync_google_sheets",
-				actorSlug: "google-sheets-dataset-sync",
-				defaultMaxTotalChargeUsd: 0.15,
-				defaultTimeoutMs: 120_000,
-				description:
-					"Import public or private Google Sheets into typed Apify Datasets, or export Apify Datasets, inline JSON records, or public JSON/NDJSON/CSV URLs into Google Sheets (append, replace, or upsert by primaryKeyColumn) using Service Account RS256 OAuth2 or 1-click Apps Script with nested JSON flattening, Watch Mode, and automatic 429 backoff (Actor: structmint/google-sheets-dataset-sync). Transparent PPE pricing: $0.00005 start + $0.005/sync + $0.0001/row ($0 on failed, dryRun, or unchanged watch/upsert rows). Default spend guard: maxTotalChargeUsd=0.15.",
-				annotations: {
-					title: "StructMint Google Sheets & Apify Dataset Sync",
-					readOnlyHint: false,
-					destructiveHint: true,
-					idempotentHint: false,
-					openWorldHint: true,
-				},
-				inputSchema: {
-					type: "object",
-					additionalProperties: false,
-					properties: {
-						operationMode: {
-							type: "string",
-							enum: [
-								"import_public",
-								"export_service_account",
-								"import_service_account",
-								"export_apps_script",
-							],
-							default: "import_public",
-							description:
-								"Select import_public (zero-auth public import), export_service_account or import_service_account (Google Service Account OAuth2), or export_apps_script (zero-GCP webhook export).",
-						},
-						spreadsheetUrlOrId: {
-							type: "string",
-							description:
-								"Full Google Sheets URL (https://docs.google.com/spreadsheets/d/<ID>/edit) or raw Spreadsheet ID. Required for import_public, import_service_account, and export_service_account (unless dryRun=true). Optional for export_apps_script.",
-						},
-						sheetName: {
-							type: "string",
-							default: "",
-							description:
-								"Target worksheet tab name (auto-created on export if missing; empty uses first sheet or gid).",
-						},
-						gid: {
-							type: "string",
-							default: "",
-							description:
-								"Optional numeric tab GID (e.g. '0') used for import_public when sheetName is empty.",
-						},
-						writeMode: {
-							type: "string",
-							enum: ["append", "replace", "upsert"],
-							default: "append",
-							description:
-								"Export write strategy: 'append', 'replace', or 'upsert' (updates matching primaryKeyColumn rows in-place + appends new).",
-						},
-						dryRun: {
-							type: "boolean",
-							default: false,
-							description:
-								"When true on export modes, validates sources, flattens JSON, and builds OUTPUT.csv without writing to Google Sheets ($0 sync/row charges).",
-						},
-						sourceDatasetId: {
-							type: "string",
-							description:
-								"Apify Dataset ID to export into Google Sheets (READ-only under LIMITED_PERMISSIONS).",
-						},
-						records: {
-							type: "array",
-							items: { type: "object" },
-							description:
-								"Optional inline JSON array of objects to export directly into Google Sheets.",
-						},
-						sourceUrl: {
-							type: "string",
-							description:
-								"Optional public HTTP(S) URL returning JSON, NDJSON, or CSV/TSV rows to export.",
-						},
-						maxRows: {
-							type: "integer",
-							minimum: 1,
-							maximum: 250000,
-							default: 50000,
-							description:
-								"Maximum number of rows to import or export in a single run (1 to 250,000).",
-						},
-						serviceAccountJson: {
-							type: "string",
-							description:
-								"Google Cloud Service Account JSON key (required for import_service_account and export_service_account unless dryRun=true).",
-						},
-						appsScriptUrl: {
-							type: "string",
-							description:
-								"Deployed HTTPS Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec) for export_apps_script mode.",
-						},
-						webhookSecret: {
-							type: "string",
-							description:
-								"Optional shared secret sent in the JSON body to your Apps Script Web App.",
-						},
-						primaryKeyColumn: {
-							type: "string",
-							default: "",
-							description:
-								"Column name used to match existing rows when writeMode is 'upsert' (e.g. 'id', 'sku', 'url').",
-						},
-						deduplicateByColumn: {
-							type: "string",
-							default: "",
-							description:
-								"Optional column name used to remove duplicate rows within this run before syncing.",
-						},
-						flattenNestedObjects: {
-							type: "boolean",
-							default: true,
-							description:
-								"Recursively flatten nested JSON objects into dot-notation columns (default: true).",
-						},
-						arrayJoinDelimiter: {
-							type: "string",
-							default: ", ",
-							description:
-								"Delimiter used when joining primitive arrays into a single cell (default: ', ').",
-						},
-						columns: {
-							type: "array",
-							items: { type: "string" },
-							default: [],
-							description:
-								"Optional ordered list of column names to keep (empty keeps all discovered columns).",
-						},
-						excludeColumns: {
-							type: "array",
-							items: { type: "string" },
-							default: [],
-							description:
-								"Optional list of column names to drop before syncing.",
-						},
-						valueInputOption: {
-							type: "string",
-							enum: ["USER_ENTERED", "RAW"],
-							default: "USER_ENTERED",
-							description:
-								"Google Sheets cell parsing mode: USER_ENTERED (parse numbers/dates/formulas) or RAW (literal strings).",
-						},
-						inferTypes: {
-							type: "boolean",
-							default: true,
-							description:
-								"Automatically infer numeric and boolean types on public Google Sheet imports (default: true).",
-						},
-						chunkSize: {
-							type: "integer",
-							minimum: 50,
-							maximum: 5000,
-							default: 5000,
-							description:
-								"Rows written per Google Sheets API batch request (50 to 5,000; auto-capped at 1,000 for Apps Script).",
-						},
-						maxRetries: {
-							type: "integer",
-							minimum: 0,
-							maximum: 8,
-							default: 4,
-							description:
-								"Maximum exponential-backoff retry attempts on HTTP 429 or 5xx errors (0 to 8).",
-						},
-						watchMode: {
-							type: "boolean",
-							default: false,
-							description:
-								"Persist synced row fingerprints in Named Key-Value Store (structmint-gsheets-watch-v1).",
-						},
-						onlyNew: {
-							type: "boolean",
-							default: true,
-							description:
-								"Skip unchanged previously synced rows when watchMode is enabled ($0 row charge).",
-						},
-						watchStateKey: {
-							type: "string",
-							default: "default-gsheets-watch",
-							description:
-								"Namespace key separating watch checkpoints across spreadsheets or schedules.",
-						},
-						maxTotalChargeUsd: {
-							type: "number",
-							minimum: 0.01,
-							maximum: MAX_ALLOWED_CHARGE_CAP_USD,
-							default: 0.15,
-							description:
-								"Hard Apify spend guard passed as ?maxTotalChargeUsd=... (default: 0.15 USD).",
-						},
-						extraInput: {
-							type: "object",
-							description:
-								"Optional additional Actor input fields passed straight to structmint/google-sheets-dataset-sync.",
-						},
-					},
-				},
-				prepareCall(rawArgs: Record<string, unknown>): PreparedActorCall {
-					const toolName = "structmint_sync_google_sheets";
-					const maxTotalChargeUsd = resolveSpendCapUsd(
-						toolName,
-						rawArgs.maxTotalChargeUsd,
-						0.15,
-					);
-					const payload = buildActorPayload(toolName, rawArgs, new Set());
-					const operationMode =
-						payload.operationMode !== undefined
-							? validateStringEnum(toolName, "operationMode", payload.operationMode, [
-									"import_public",
-									"export_service_account",
-									"import_service_account",
-									"export_apps_script",
-								] as const)
-							: "import_public";
-					const writeMode =
-						payload.writeMode !== undefined
-							? validateStringEnum(toolName, "writeMode", payload.writeMode, [
-									"append",
-									"replace",
-									"upsert",
-								] as const)
-							: "append";
-					if (payload.valueInputOption !== undefined) {
-						validateStringEnum(
-							toolName,
-							"valueInputOption",
-							payload.valueInputOption,
-							["USER_ENTERED", "RAW"] as const,
-						);
-					}
-					const dryRun = payload.dryRun === true;
-					if (
-						isNonEmptyString(payload.spreadsheetUrlOrId) &&
-						/^https?:\/\//i.test(payload.spreadsheetUrlOrId.trim())
-					) {
-						payload.spreadsheetUrlOrId = validateSingleHttpUrl(
-							toolName,
-							"spreadsheetUrlOrId",
-							payload.spreadsheetUrlOrId,
-						);
-					}
-					if (payload.sourceUrl !== undefined && isNonEmptyString(payload.sourceUrl)) {
-						payload.sourceUrl = validateSingleHttpUrl(
-							toolName,
-							"sourceUrl",
-							payload.sourceUrl,
-						);
-					}
-					if (
-						payload.appsScriptUrl !== undefined &&
-						isNonEmptyString(payload.appsScriptUrl)
-					) {
-						payload.appsScriptUrl = validateSingleHttpUrl(
-							toolName,
-							"appsScriptUrl",
-							payload.appsScriptUrl,
-							true,
-						);
-					}
-					if (payload.gid !== undefined && isNonEmptyString(payload.gid)) {
-						if (!/^\d+$/.test(payload.gid.trim())) {
-							throw new ToolInputValidationError(
-								toolName,
-								'Field "gid" must be a numeric worksheet ID (for example "0").',
-							);
-						}
-					}
-					if (payload.maxRows !== undefined) {
-						validateBoundedNumber(toolName, "maxRows", payload.maxRows, 1, 250000, true);
-					}
-					if (payload.chunkSize !== undefined) {
-						validateBoundedNumber(toolName, "chunkSize", payload.chunkSize, 50, 5000, true);
-					}
-					if (payload.maxRetries !== undefined) {
-						validateBoundedNumber(toolName, "maxRetries", payload.maxRetries, 0, 8, true);
-					}
-
-					const isExportMode =
-						operationMode === "export_service_account" ||
-						operationMode === "export_apps_script";
-					const isServiceAccountMode =
-						operationMode === "export_service_account" ||
-						operationMode === "import_service_account";
-					const needsSpreadsheet =
-						operationMode === "import_public" ||
-						operationMode === "import_service_account" ||
-						(operationMode === "export_service_account" && !dryRun);
-
-					if (needsSpreadsheet && !isNonEmptyString(payload.spreadsheetUrlOrId)) {
-						throw new ToolInputValidationError(
-							toolName,
-							`Field "spreadsheetUrlOrId" is required for operationMode "${operationMode}".`,
-						);
-					}
-					if (isExportMode) {
-						const hasWriteSource =
-							isNonEmptyString(payload.sourceDatasetId) ||
-							isNonEmptyArray(payload.records) ||
-							isNonEmptyString(payload.sourceUrl) ||
-							isPlainObject(rawArgs.extraInput);
-						if (!hasWriteSource) {
-							throw new ToolInputValidationError(
-								toolName,
-								`Operation mode "${operationMode}" requires "sourceDatasetId", non-empty "records", or "sourceUrl".`,
-							);
-						}
-						if (writeMode === "upsert" && !isNonEmptyString(payload.primaryKeyColumn)) {
-							throw new ToolInputValidationError(
-								toolName,
-								'Field "primaryKeyColumn" is required when writeMode is "upsert".',
-							);
-						}
-					}
-					if (
-						isServiceAccountMode &&
-						!(operationMode === "export_service_account" && dryRun) &&
-						!isNonEmptyString(payload.serviceAccountJson)
-					) {
-						throw new ToolInputValidationError(
-							toolName,
-							`Field "serviceAccountJson" is required for operationMode "${operationMode}".`,
-						);
-					}
-					if (
-						operationMode === "export_apps_script" &&
-						!dryRun &&
-						!isNonEmptyString(payload.appsScriptUrl)
-					) {
-						throw new ToolInputValidationError(
-							toolName,
-							'Field "appsScriptUrl" is required for operationMode "export_apps_script".',
-						);
-					}
-
-					payload.maxTotalChargeUsd = maxTotalChargeUsd;
-					return {
-						toolName,
-						actorSlug: "google-sheets-dataset-sync",
-						actorUrl: getActorStoreUrl("google-sheets-dataset-sync"),
-						actorInput: payload,
-						maxTotalChargeUsd,
-						timeoutMs: 120_000,
-					};
-				},
-			},
-			{
-				name: "structmint_pdf_image_ocr_text_extractor",
-				actorSlug: "pdf-image-ocr-text-extractor",
-				defaultMaxTotalChargeUsd: 0.25,
-				defaultTimeoutMs: 180_000,
-				description:
-					"Extract accurate text, page-headed Markdown, optional 4-point line bounding boxes, and token-bounded RAG chunks from scanned PDFs, receipts, invoices, screenshots, and rotated images using pre-baked local RapidOCR (ONNX) with a fast hybrid path for digital PDF text layers (Actor: structmint/pdf-image-ocr-text-extractor). Transparent PPE pricing: $0.00005 start + $0.0025/OCR page or $0.0005/text-layer page ($0 on failed files; OUTPUT.md, OUTPUT.txt, boxes & RAG chunks free). Default spend guard: maxTotalChargeUsd=0.25.",
-				annotations: {
-					title: "StructMint PDF & Image OCR Text Extractor (Local RapidOCR ONNX)",
-					readOnlyHint: false,
-					destructiveHint: false,
-					idempotentHint: false,
-					openWorldHint: true,
-				},
-				inputSchema: {
-					type: "object",
-					additionalProperties: false,
-					properties: {
-						urlsText: {
-							type: "string",
-							description:
-								"Public HTTP(S) PDF or image URLs, one per line (.pdf, .png, .jpg, .jpeg, .webp, .bmp, .tiff, .gif). Blank lines and # comments are ignored.",
-						},
-						urls: {
-							type: "array",
-							items: { type: "string" },
-							description:
-								"Optional array of public HTTP(S) PDF or image URLs (combined and deduplicated with urlsText).",
-						},
-						sourceDatasetId: {
-							type: "string",
-							description:
-								"Optional Apify Dataset ID to read PDF or image URLs from (READ-only LIMITED_PERMISSIONS).",
-						},
-						urlField: {
-							type: "string",
-							default: "",
-							description:
-								"Optional field name or dot/bracket path inside dataset items (e.g. 'pdfUrl', 'images[].url'). Blank enables auto-discovery.",
-						},
-						base64Files: {
-							type: "array",
-							items: {
-								type: "object",
-								properties: {
-									filename: { type: "string" },
-									base64: { type: "string" },
-								},
-								required: ["base64"],
-							},
-							default: [],
-							description:
-								"Optional inline base64 files ([{\"filename\": \"receipt.png\", \"base64\": \"...\"}]) for private documents without public hosting.",
-						},
-						ocrMode: {
-							type: "string",
-							enum: ["auto", "force_ocr", "text_only"],
-							default: "auto",
-							description:
-								"OCR routing mode: 'auto' (hybrid fast text-layer + RapidOCR for scans), 'force_ocr' (rasterize every page), or 'text_only'.",
-						},
-						minTextCharsPerPage: {
-							type: "integer",
-							minimum: 0,
-							maximum: 2000,
-							default: 50,
-							description:
-								"In 'auto' mode, minimum embedded characters per PDF page to use the fast $0.0005 text-layer path (0 to 2000).",
-						},
-						dpi: {
-							type: "integer",
-							minimum: 120,
-							maximum: 350,
-							default: 220,
-							description:
-								"PDF rasterization DPI for RapidOCR (120 to 350, default: 220).",
-						},
-						autoRotate: {
-							type: "boolean",
-							default: true,
-							description:
-								"Apply EXIF orientation transposition and RapidOCR angle classification for rotated text (default: true).",
-						},
-						minConfidence: {
-							type: "number",
-							minimum: 0,
-							maximum: 0.99,
-							default: 0,
-							description:
-								"Optional minimum line confidence filter (0.0 to 0.99; default: 0 keeps all lines).",
-						},
-						includeMarkdown: {
-							type: "boolean",
-							default: true,
-							description:
-								"Include page-headed Markdown (## Page 1, ...) in each dataset item (default: true).",
-						},
-						includeBoundingBoxes: {
-							type: "boolean",
-							default: false,
-							description:
-								"Include per-line 4-point polygon bounding boxes, text, and confidence inside pages[] (default: false).",
-						},
-						includeRagChunks: {
-							type: "boolean",
-							default: false,
-							description:
-								"Include page-cited, token-bounded RAG chunks ready for LLM/vector indexing (default: false).",
-						},
-						ragMaxTokens: {
-							type: "integer",
-							minimum: 50,
-							maximum: 2000,
-							default: 400,
-							description:
-								"Soft estimated token ceiling per RAG chunk when includeRagChunks is enabled (50 to 2000, default: 400).",
-						},
-						saveFilesToKvs: {
-							type: "boolean",
-							default: true,
-							description:
-								"Save consolidated downloadable OUTPUT.md and OUTPUT.txt files to Key-Value Store free (default: true).",
-						},
-						maxFileSizeMb: {
-							type: "integer",
-							minimum: 1,
-							maximum: 150,
-							default: 50,
-							description:
-								"Maximum allowed file size per PDF or image in MB (1 to 150, default: 50).",
-						},
-						maxPagesPerPdf: {
-							type: "integer",
-							minimum: 1,
-							maximum: 500,
-							default: 50,
-							description:
-								"Maximum pages processed per PDF or multi-page TIFF (1 to 500, default: 50).",
-						},
-						maxFiles: {
-							type: "integer",
-							minimum: 1,
-							maximum: 500,
-							default: 100,
-							description:
-								"Maximum unique files processed per run (1 to 500, default: 100).",
-						},
-						requestTimeoutSecs: {
-							type: "integer",
-							minimum: 5,
-							maximum: 180,
-							default: 45,
-							description:
-								"Per-file HTTP download timeout in seconds (5 to 180, default: 45).",
-						},
-						maxTotalChargeUsd: {
-							type: "number",
-							minimum: 0.01,
-							maximum: MAX_ALLOWED_CHARGE_CAP_USD,
-							default: 0.25,
-							description:
-								"Hard Apify spend guard passed as ?maxTotalChargeUsd=... (default: 0.25 USD).",
-						},
-						extraInput: {
-							type: "object",
-							description:
-								"Optional additional Actor input fields passed straight to structmint/pdf-image-ocr-text-extractor.",
-						},
-					},
-				},
-				prepareCall(rawArgs: Record<string, unknown>): PreparedActorCall {
-					const toolName = "structmint_pdf_image_ocr_text_extractor";
-					const maxTotalChargeUsd = resolveSpendCapUsd(
-						toolName,
-						rawArgs.maxTotalChargeUsd,
-						0.25,
-					);
-					const payload = buildActorPayload(
-						toolName,
-						rawArgs,
-						new Set(["maxTotalChargeUsd"]),
-					);
-					let urlsFromText: string[] = [];
-					if (payload.urlsText !== undefined) {
-						urlsFromText = validateHttpUrlsText(toolName, "urlsText", payload.urlsText);
-						if (urlsFromText.length > 0) {
-							payload.urlsText = urlsFromText.join("\n");
-						}
-					}
-					if (payload.urls !== undefined) {
-						payload.urls = validateHttpUrlArray(toolName, "urls", payload.urls);
-					}
-					if (payload.base64Files !== undefined) {
-						payload.base64Files = validateBase64ObjectArray(
-							toolName,
-							"base64Files",
-							payload.base64Files,
-						);
-					}
-					if (payload.ocrMode !== undefined) {
-						validateStringEnum(toolName, "ocrMode", payload.ocrMode, [
-							"auto",
-							"force_ocr",
-							"text_only",
-						] as const);
-					}
-					if (payload.minTextCharsPerPage !== undefined) {
-						validateBoundedNumber(
-							toolName,
-							"minTextCharsPerPage",
-							payload.minTextCharsPerPage,
-							0,
-							2000,
-							true,
-						);
-					}
-					if (payload.dpi !== undefined) {
-						validateBoundedNumber(toolName, "dpi", payload.dpi, 120, 350, true);
-					}
-					if (payload.minConfidence !== undefined) {
-						validateBoundedNumber(
-							toolName,
-							"minConfidence",
-							payload.minConfidence,
-							0,
-							0.99,
-							false,
-						);
-					}
-					if (payload.ragMaxTokens !== undefined) {
-						validateBoundedNumber(
-							toolName,
-							"ragMaxTokens",
-							payload.ragMaxTokens,
-							50,
-							2000,
-							true,
-						);
-					}
-					if (payload.maxFileSizeMb !== undefined) {
-						validateBoundedNumber(
-							toolName,
-							"maxFileSizeMb",
-							payload.maxFileSizeMb,
-							1,
-							150,
-							true,
-						);
-					}
-					if (payload.maxPagesPerPdf !== undefined) {
-						validateBoundedNumber(
-							toolName,
-							"maxPagesPerPdf",
-							payload.maxPagesPerPdf,
-							1,
-							500,
-							true,
-						);
-					}
-					if (payload.maxFiles !== undefined) {
-						validateBoundedNumber(toolName, "maxFiles", payload.maxFiles, 1, 500, true);
-					}
-					if (payload.requestTimeoutSecs !== undefined) {
-						validateBoundedNumber(
-							toolName,
-							"requestTimeoutSecs",
-							payload.requestTimeoutSecs,
-							5,
-							180,
-							true,
-						);
-					}
-
-					const hasSource =
-						urlsFromText.length > 0 ||
-						isNonEmptyArray(payload.urls) ||
-						isNonEmptyString(payload.sourceDatasetId) ||
-						isNonEmptyArray(payload.base64Files);
-					if (!hasSource) {
-						throw new ToolInputValidationError(
-							toolName,
-							'Provide at least one document source: non-empty "urlsText", "urls", "sourceDatasetId", or "base64Files".',
-						);
-					}
-					return {
-						toolName,
-						actorSlug: "pdf-image-ocr-text-extractor",
-						actorUrl: getActorStoreUrl("pdf-image-ocr-text-extractor"),
-						actorInput: payload,
-						maxTotalChargeUsd,
-						timeoutMs: 180_000,
-					};
-				},
-			},
-			{
-				name: "structmint_ai_image_upscaler_2x_4x",
-				actorSlug: "ai-image-upscaler-2x-4x-batch",
-				defaultMaxTotalChargeUsd: 0.25,
-				defaultTimeoutMs: 240_000,
-				description:
-					"Upscale product photos, logos, thumbnails, and illustrations 2x or 4x in bulk using pre-baked local Real-ESRGAN-General-x4v3 ONNX super-resolution (or fast_sharpen) with tiled zero-OOM processing, RGBA alpha preservation, WebP/PNG/JPEG encoding, and optional 1-click ARCHIVE.zip (Actor: structmint/ai-image-upscaler-2x-4x-batch). Transparent PPE pricing: $0.00005 start + $0.008/upscaled image ($0 on failed downloads; alpha preservation & ARCHIVE.zip free). Default spend guard: maxTotalChargeUsd=0.25.",
-				annotations: {
-					title: "StructMint AI Image Upscaler 2x / 4x Batch (Real-ESRGAN ONNX)",
-					readOnlyHint: false,
-					destructiveHint: false,
-					idempotentHint: false,
-					openWorldHint: true,
-				},
-				inputSchema: {
-					type: "object",
-					additionalProperties: false,
-					properties: {
-						urlsText: {
-							type: "string",
-							description:
-								"Public HTTP(S) image URLs, one per line (.png, .jpg, .jpeg, .webp, .bmp, .tiff, .gif). Blank lines and # comments are ignored.",
-						},
-						urls: {
-							type: "array",
-							items: { type: "string" },
-							description:
-								"Optional array of public HTTP(S) image URLs (combined and deduplicated with urlsText).",
-						},
-						sourceDatasetId: {
-							type: "string",
-							description:
-								"Optional Apify Dataset ID to read image URLs from (READ-only LIMITED_PERMISSIONS).",
-						},
-						imageUrlField: {
-							type: "string",
-							default: "",
-							description:
-								"Optional field name or dot/bracket path inside dataset items (e.g. 'imageUrl', 'images[].url'). Blank enables auto-discovery.",
-						},
-						base64Images: {
-							type: "array",
-							items: {
-								type: "object",
-								properties: {
-									filename: { type: "string" },
-									base64: { type: "string" },
-								},
-								required: ["base64"],
-							},
-							default: [],
-							description:
-								"Optional inline base64 images ([{\"filename\": \"logo.png\", \"base64\": \"...\"}]) for private assets without public hosting.",
-						},
-						scale: {
-							type: "integer",
-							enum: [2, 4],
-							minimum: 2,
-							maximum: 4,
-							default: 2,
-							description:
-								"Target super-resolution multiplier: 2 (2x anti-aliased neural, fastest) or 4 (native 4x Real-ESRGAN).",
-						},
-						mode: {
-							type: "string",
-							enum: ["ai_neural", "fast_sharpen"],
-							default: "ai_neural",
-							description:
-								"Upscaling engine: 'ai_neural' (local Real-ESRGAN-General-x4v3 ONNX) or 'fast_sharpen' (Lanczos3 + Unsharp Mask).",
-						},
-						preserveAlpha: {
-							type: "boolean",
-							default: true,
-							description:
-								"Preserve RGBA alpha transparency on PNG/WebP logos and cutouts (default: true).",
-						},
-						autoOrient: {
-							type: "boolean",
-							default: true,
-							description:
-								"Automatically apply EXIF orientation transposition for rotated photos (default: true).",
-						},
-						outputFormat: {
-							type: "string",
-							enum: ["webp", "png", "jpeg"],
-							default: "webp",
-							description:
-								"Output encoding saved to Apify Key-Value Store: 'webp', 'png', or 'jpeg' (default: 'webp').",
-						},
-						quality: {
-							type: "integer",
-							minimum: 50,
-							maximum: 100,
-							default: 90,
-							description:
-								"Compression quality for WebP and JPEG output (50 to 100, default: 90).",
-						},
-						stripMetadata: {
-							type: "boolean",
-							default: true,
-							description:
-								"Strip camera EXIF, GPS, and ancillary metadata from outputs (default: true).",
-						},
-						createZipArchive: {
-							type: "boolean",
-							default: false,
-							description:
-								"Bundle all successfully upscaled images into a single downloadable ARCHIVE.zip free (default: false).",
-						},
-						maxInputDimension: {
-							type: "integer",
-							minimum: 256,
-							maximum: 2048,
-							default: 2048,
-							description:
-								"Maximum input width or height in pixels before tiling (256 to 2048, default: 2048).",
-						},
-						maxFileSizeMb: {
-							type: "integer",
-							minimum: 1,
-							maximum: 100,
-							default: 25,
-							description:
-								"Maximum allowed download or base64 size per image in MB (1 to 100, default: 25).",
-						},
-						maxImages: {
-							type: "integer",
-							minimum: 1,
-							maximum: 500,
-							default: 100,
-							description:
-								"Maximum unique images processed per run (1 to 500, default: 100).",
-						},
-						requestTimeoutSecs: {
-							type: "integer",
-							minimum: 5,
-							maximum: 120,
-							default: 45,
-							description:
-								"Per-image HTTP download timeout in seconds (5 to 120, default: 45).",
-						},
-						maxTotalChargeUsd: {
-							type: "number",
-							minimum: 0.01,
-							maximum: MAX_ALLOWED_CHARGE_CAP_USD,
-							default: 0.25,
-							description:
-								"Hard Apify spend guard passed as ?maxTotalChargeUsd=... (default: 0.25 USD).",
-						},
-						extraInput: {
-							type: "object",
-							description:
-								"Optional additional Actor input fields passed straight to structmint/ai-image-upscaler-2x-4x-batch.",
-						},
-					},
-				},
-				prepareCall(rawArgs: Record<string, unknown>): PreparedActorCall {
-					const toolName = "structmint_ai_image_upscaler_2x_4x";
-					const maxTotalChargeUsd = resolveSpendCapUsd(
-						toolName,
-						rawArgs.maxTotalChargeUsd,
-						0.25,
-					);
-					const payload = buildActorPayload(
-						toolName,
-						rawArgs,
-						new Set(["maxTotalChargeUsd"]),
-					);
-					let urlsFromText: string[] = [];
-					if (payload.urlsText !== undefined) {
-						urlsFromText = validateHttpUrlsText(toolName, "urlsText", payload.urlsText);
-						if (urlsFromText.length > 0) {
-							payload.urlsText = urlsFromText.join("\n");
-						}
-					}
-					if (payload.urls !== undefined) {
-						payload.urls = validateHttpUrlArray(toolName, "urls", payload.urls);
-					}
-					if (payload.base64Images !== undefined) {
-						payload.base64Images = validateBase64ObjectArray(
-							toolName,
-							"base64Images",
-							payload.base64Images,
-						);
-					}
-					if (payload.scale !== undefined) {
-						if (payload.scale !== 2 && payload.scale !== 4) {
-							throw new ToolInputValidationError(
-								toolName,
-								'Field "scale" must be integer 2 or 4.',
-							);
+					for (const t of payload.targets) {
+						if (!isNonEmptyString(t)) {
+							throw new ToolInputValidationError(this.name, 'Every entry in "targets" must be a non-empty string.');
 						}
 					}
 					if (payload.mode !== undefined) {
-						validateStringEnum(toolName, "mode", payload.mode, [
-							"ai_neural",
-							"fast_sharpen",
-						] as const);
+						validateStringEnum(this.name, "mode", payload.mode, ["full_audit", "sitemap_only"] as const);
 					}
-					if (payload.outputFormat !== undefined) {
-						validateStringEnum(toolName, "outputFormat", payload.outputFormat, [
-							"webp",
-							"png",
-							"jpeg",
-						] as const);
+					if (payload.maxUrlsToAudit !== undefined) {
+						validateBoundedNumber(this.name, "maxUrlsToAudit", payload.maxUrlsToAudit, 1, 500, true);
 					}
-					if (payload.quality !== undefined) {
-						validateBoundedNumber(toolName, "quality", payload.quality, 50, 100, true);
-					}
-					if (payload.maxInputDimension !== undefined) {
-						validateBoundedNumber(
-							toolName,
-							"maxInputDimension",
-							payload.maxInputDimension,
-							256,
-							2048,
-							true,
-						);
-					}
-					if (payload.maxFileSizeMb !== undefined) {
-						validateBoundedNumber(
-							toolName,
-							"maxFileSizeMb",
-							payload.maxFileSizeMb,
-							1,
-							100,
-							true,
-						);
-					}
-					if (payload.maxImages !== undefined) {
-						validateBoundedNumber(toolName, "maxImages", payload.maxImages, 1, 500, true);
-					}
-					if (payload.requestTimeoutSecs !== undefined) {
-						validateBoundedNumber(
-							toolName,
-							"requestTimeoutSecs",
-							payload.requestTimeoutSecs,
-							5,
-							120,
-							true,
-						);
-					}
-
-					const hasSource =
-						urlsFromText.length > 0 ||
-						isNonEmptyArray(payload.urls) ||
-						isNonEmptyString(payload.sourceDatasetId) ||
-						isNonEmptyArray(payload.base64Images);
-					if (!hasSource) {
-						throw new ToolInputValidationError(
-							toolName,
-							'Provide at least one image source: non-empty "urlsText", "urls", "sourceDatasetId", or "base64Images".',
-						);
-					}
+					payload.maxTotalChargeUsd = maxTotalChargeUsd;
 					return {
-						toolName,
-						actorSlug: "ai-image-upscaler-2x-4x-batch",
-						actorUrl: getActorStoreUrl("ai-image-upscaler-2x-4x-batch"),
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
 						actorInput: payload,
 						maxTotalChargeUsd,
-						timeoutMs: 240_000,
+						timeoutMs: this.defaultTimeoutMs,
 					};
 				},
 			},
@@ -1984,246 +426,675 @@ export class StructMintToolRegistry {
 				defaultMaxTotalChargeUsd: 0.25,
 				defaultTimeoutMs: 240_000,
 				description:
-					"Audit webpage URLs, XML sitemaps, or Apify Datasets in bulk with official Google Lighthouse & Core Web Vitals (LCP, CLS, TBT, FCP, TTFB, Performance, Accessibility, Best Practices, SEO) on Mobile and Desktop, optional Google PSI v5 28-day CrUX real-user field data, agency regression watch diffing, and CSV export (Actor: structmint/pagespeed-lighthouse-cwv-auditor). Transparent PPE pricing: $0.00005 start + $0.0035/URL strategy audit ($0 on bot-blocked, SSRF-rejected, or failed URLs; OUTPUT.csv free). Default spend guard: maxTotalChargeUsd=0.25.",
-				annotations: {
-					title: "StructMint PageSpeed & Lighthouse Core Web Vitals Auditor",
-					readOnlyHint: false,
-					destructiveHint: false,
-					idempotentHint: false,
-					openWorldHint: true,
-				},
+					"Audit Core Web Vitals (LCP, CLS, TBT, INP) & Lighthouse 12 scores across URLs or sitemaps ($0.0035/audit).",
+				annotations: actorAnnotations("Audit Core Web Vitals & Lighthouse 12"),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
 				inputSchema: {
 					type: "object",
 					additionalProperties: false,
 					properties: {
-						urlsText: {
-							type: "string",
-							description:
-								"Public HTTP(S) webpage URLs (or root domains when discoverFromSitemap=true), one per line. Blank lines and # comments are ignored.",
-						},
-						urls: {
-							type: "array",
-							items: { type: "string" },
-							description:
-								"Optional array of public HTTP(S) webpage URLs (combined and deduplicated with urlsText, sourceDatasetId, and sitemapUrl).",
-						},
-						sourceDatasetId: {
-							type: "string",
-							description:
-								"Optional upstream Apify Dataset ID to read webpage URLs from (READ-only LIMITED_PERMISSIONS).",
-						},
-						urlField: {
-							type: "string",
-							description:
-								"Optional field name or dot path inside dataset items (e.g. 'page.url'). Blank enables auto-discovery.",
-						},
-						sitemapUrl: {
-							type: "string",
-							description:
-								"Optional direct XML sitemap or sitemap index URL (.xml or .xml.gz) to auto-discover pages up to maxUrls.",
-						},
-						discoverFromSitemap: {
-							type: "boolean",
-							default: false,
-							description:
-								"Auto-inspect robots.txt and /sitemap.xml for pasted root domains or XML URLs up to maxUrls (default: false).",
-						},
-						maxUrls: {
-							type: "integer",
-							minimum: 1,
-							maximum: 200,
-							default: 25,
-							description:
-								"Maximum unique URLs audited in a single run (1 to 200, default: 25).",
-						},
-						strategy: {
-							type: "string",
-							enum: ["mobile", "desktop", "both"],
-							default: "mobile",
-							description:
-								"Device emulation profile: 'mobile' (default), 'desktop', or 'both' (2 audits per URL).",
-						},
-						engine: {
-							type: "string",
-							enum: ["lighthouse_local", "psi_api", "hybrid"],
-							default: "lighthouse_local",
-							description:
-								"Audit engine: 'lighthouse_local' (default, zero PSI API key/quota limits), 'psi_api' (PSI v5 + CrUX), or 'hybrid' (local lab + CrUX).",
-						},
-						psiApiKey: {
-							type: "string",
-							description:
-								"Optional Google Cloud PSI v5 API key for higher rate limits in 'psi_api' or 'hybrid' engines.",
-						},
-						categories: {
-							type: "array",
-							items: {
-								type: "string",
-								enum: ["performance", "accessibility", "best-practices", "seo"],
-							},
-							default: ["performance", "accessibility", "best-practices", "seo"],
-							description:
-								"Lighthouse audit categories to evaluate (default: all four).",
-						},
-						locale: {
-							type: "string",
-							default: "en",
-							description:
-								"BCP-47 locale for Lighthouse audit titles and opportunity labels (default: 'en').",
-						},
-						timeoutSecs: {
-							type: "integer",
-							minimum: 15,
-							maximum: 180,
-							default: 60,
-							description:
-								"Per-audit timeout in seconds for a single URL strategy (15 to 180, default: 60).",
-						},
-						watchMode: {
-							type: "boolean",
-							default: false,
-							description:
-								"Persist per-URL Lighthouse baselines in Named KVS (structmint-cwv-watch-v1) and emit scoreDelta with regressionDetected (default: false).",
-						},
-						watchStateKey: {
-							type: "string",
-							default: "default-cwv-watch",
-							description:
-								"Logical namespace separating saved baselines across websites or recurring schedules.",
-						},
-						regressionThresholdPoints: {
-							type: "integer",
-							minimum: 1,
-							maximum: 50,
-							default: 5,
-							description:
-								"Minimum Performance score drop (1 to 50 points, default: 5) that sets scoreDelta.regressionDetected=true.",
-						},
-						exportCsv: {
-							type: "boolean",
-							default: true,
-							description:
-								"Write downloadable Excel/Sheets-ready OUTPUT.csv report into Key-Value Store free (default: true).",
-						},
-						includeRawOpportunities: {
-							type: "boolean",
-							default: true,
-							description:
-								"Include topOpportunities (savingsMs, savingsBytes) and compact failingAudits on each dataset item (default: true).",
-						},
-						maxTotalChargeUsd: {
-							type: "number",
-							minimum: 0.01,
-							maximum: MAX_ALLOWED_CHARGE_CAP_USD,
-							default: 0.25,
-							description:
-								"Hard Apify spend guard passed as ?maxTotalChargeUsd=... (default: 0.25 USD).",
-						},
-						extraInput: {
-							type: "object",
-							description:
-								"Optional additional Actor input fields passed straight to structmint/pagespeed-lighthouse-cwv-auditor.",
-						},
+						urlsText: { type: "string", description: "Newline HTTP(S) URLs to audit" },
+						urls: { type: "array", items: { type: "string" }, description: "Array of HTTP(S) URLs to audit" },
+						sitemapUrl: { type: "string", description: "XML sitemap URL to discover pages" },
+						strategy: { type: "string", enum: ["mobile", "desktop", "both"], default: "mobile", description: "mobile, desktop, or both" },
+						engine: { type: "string", enum: ["lighthouse_local", "psi_api", "hybrid"], default: "lighthouse_local", description: "lighthouse_local, psi_api, or hybrid" },
+						maxUrls: { type: "integer", default: 25, minimum: 1, maximum: 500, description: "Max URLs audited per run" },
+						watchMode: { type: "boolean", default: false, description: "Track score regressions vs prior runs" },
+						exportCsv: { type: "boolean", default: true, description: "Save OUTPUT.csv to Key-Value Store" },
+						maxTotalChargeUsd: { type: "number", default: 0.25, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "sourceDatasetId, categories, psiApiKey, watchNamespace" },
 					},
 				},
-				prepareCall(rawArgs: Record<string, unknown>): PreparedActorCall {
-					const toolName = "structmint_pagespeed_lighthouse_cwv_auditor";
-					const maxTotalChargeUsd = resolveSpendCapUsd(
-						toolName,
-						rawArgs.maxTotalChargeUsd,
-						0.25,
-					);
-					const payload = buildActorPayload(toolName, rawArgs, new Set());
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 0.25);
+					const payload = buildActorPayload(rawArgs, new Set());
 					let urlsFromText: string[] = [];
 					if (payload.urlsText !== undefined) {
-						urlsFromText = validateHttpUrlsText(toolName, "urlsText", payload.urlsText);
-						if (urlsFromText.length > 0) {
-							payload.urlsText = urlsFromText.join("\n");
-						}
+						urlsFromText = validateHttpUrlsText(this.name, "urlsText", payload.urlsText);
+						if (urlsFromText.length > 0) payload.urlsText = urlsFromText.join("\n");
 					}
-					if (payload.urls !== undefined) {
-						payload.urls = validateHttpUrlArray(toolName, "urls", payload.urls);
-					}
+					if (payload.urls !== undefined) payload.urls = validateHttpUrlArray(this.name, "urls", payload.urls);
 					if (payload.sitemapUrl !== undefined && isNonEmptyString(payload.sitemapUrl)) {
-						payload.sitemapUrl = validateSingleHttpUrl(
-							toolName,
-							"sitemapUrl",
-							payload.sitemapUrl,
-						);
+						payload.sitemapUrl = validateSingleHttpUrl(this.name, "sitemapUrl", payload.sitemapUrl);
 					}
-					if (payload.strategy !== undefined) {
-						validateStringEnum(toolName, "strategy", payload.strategy, [
-							"mobile",
-							"desktop",
-							"both",
-						] as const);
-					}
-					if (payload.engine !== undefined) {
-						validateStringEnum(toolName, "engine", payload.engine, [
-							"lighthouse_local",
-							"psi_api",
-							"hybrid",
-						] as const);
-					}
+					if (payload.strategy !== undefined) validateStringEnum(this.name, "strategy", payload.strategy, ["mobile", "desktop", "both"] as const);
+					if (payload.engine !== undefined) validateStringEnum(this.name, "engine", payload.engine, ["lighthouse_local", "psi_api", "hybrid"] as const);
 					if (payload.categories !== undefined) {
 						if (!Array.isArray(payload.categories) || payload.categories.length === 0) {
-							throw new ToolInputValidationError(
-								toolName,
-								'Field "categories" must be a non-empty array of Lighthouse categories.',
-							);
+							throw new ToolInputValidationError(this.name, 'Field "categories" must be a non-empty array.');
 						}
-						for (const category of payload.categories) {
-							validateStringEnum(toolName, "categories", category, [
-								"performance",
-								"accessibility",
-								"best-practices",
-								"seo",
-							] as const);
-						}
+						for (const c of payload.categories) validateStringEnum(this.name, "categories", c, ["performance", "accessibility", "best-practices", "seo"] as const);
 					}
-					if (payload.maxUrls !== undefined) {
-						validateBoundedNumber(toolName, "maxUrls", payload.maxUrls, 1, 200, true);
-					}
-					if (payload.timeoutSecs !== undefined) {
-						validateBoundedNumber(
-							toolName,
-							"timeoutSecs",
-							payload.timeoutSecs,
-							15,
-							180,
-							true,
-						);
-					}
+					if (payload.maxUrls !== undefined) validateBoundedNumber(this.name, "maxUrls", payload.maxUrls, 1, 500, true);
+					if (payload.timeoutSecs !== undefined) validateBoundedNumber(this.name, "timeoutSecs", payload.timeoutSecs, 15, 180, true);
 					if (payload.regressionThresholdPoints !== undefined) {
-						validateBoundedNumber(
-							toolName,
-							"regressionThresholdPoints",
-							payload.regressionThresholdPoints,
-							1,
-							50,
-							true,
-						);
+						validateBoundedNumber(this.name, "regressionThresholdPoints", payload.regressionThresholdPoints, 1, 50, true);
 					}
-
 					const hasSource =
 						urlsFromText.length > 0 ||
 						isNonEmptyArray(payload.urls) ||
 						isNonEmptyString(payload.sourceDatasetId) ||
 						isNonEmptyString(payload.sitemapUrl);
 					if (!hasSource) {
-						throw new ToolInputValidationError(
-							toolName,
-							'Provide at least one target source: non-empty "urlsText", "urls", "sitemapUrl", or "sourceDatasetId".',
-						);
+						throw new ToolInputValidationError(this.name, 'Provide non-empty "urlsText", "urls", "sitemapUrl", or "sourceDatasetId".');
 					}
 					payload.maxTotalChargeUsd = maxTotalChargeUsd;
 					return {
-						toolName,
-						actorSlug: "pagespeed-lighthouse-cwv-auditor",
-						actorUrl: getActorStoreUrl("pagespeed-lighthouse-cwv-auditor"),
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
 						actorInput: payload,
 						maxTotalChargeUsd,
-						timeoutMs: 240_000,
+						timeoutMs: this.defaultTimeoutMs,
+					};
+				},
+			},
+			{
+				name: "structmint_pdf_image_ocr_text_extractor",
+				actorSlug: "pdf-image-ocr-text-extractor",
+				defaultMaxTotalChargeUsd: 0.25,
+				defaultTimeoutMs: 180_000,
+				description:
+					"Extract text, Markdown & RAG chunks from scanned PDFs/images via RapidOCR ONNX + auto-rotate ($0.0025/OCR page).",
+				annotations: actorAnnotations("Extract OCR text & Markdown from scanned PDFs"),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+				inputSchema: {
+					type: "object",
+					additionalProperties: false,
+					properties: {
+						urlsText: { type: "string", description: "Newline PDF/PNG/JPG/WebP URLs" },
+						urls: { type: "array", items: { type: "string" }, description: "Array of PDF/image URLs" },
+						base64Files: { type: "array", items: { type: "object" }, description: "Base64 files [{filename, base64}]" },
+						ocrMode: { type: "string", enum: ["auto", "force_ocr", "text_only"], default: "auto", description: "auto, force_ocr, or text_only" },
+						dpi: { type: "integer", default: 220, minimum: 100, maximum: 300, description: "PDF rasterization DPI (100-300)" },
+						autoRotate: { type: "boolean", default: true, description: "Fix EXIF & 90/180/270 scan rotation" },
+						includeMarkdown: { type: "boolean", default: true, description: "Include page-headed Markdown" },
+						maxTotalChargeUsd: { type: "number", default: 0.25, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "sourceDatasetId, includeBoundingBoxes, includeRagChunks" },
+					},
+				},
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 0.25);
+					const payload = buildActorPayload(rawArgs, new Set(["maxTotalChargeUsd"]));
+					let urlsFromText: string[] = [];
+					if (payload.urlsText !== undefined) {
+						urlsFromText = validateHttpUrlsText(this.name, "urlsText", payload.urlsText);
+						if (urlsFromText.length > 0) payload.urlsText = urlsFromText.join("\n");
+					}
+					if (payload.urls !== undefined) payload.urls = validateHttpUrlArray(this.name, "urls", payload.urls);
+					if (payload.base64Files !== undefined) payload.base64Files = validateBase64ObjectArray(this.name, "base64Files", payload.base64Files);
+					if (payload.ocrMode !== undefined) validateStringEnum(this.name, "ocrMode", payload.ocrMode, ["auto", "force_ocr", "text_only"] as const);
+					if (payload.dpi !== undefined) validateBoundedNumber(this.name, "dpi", payload.dpi, 100, 300, true);
+					if (payload.maxFileSizeMb !== undefined) validateBoundedNumber(this.name, "maxFileSizeMb", payload.maxFileSizeMb, 1, 200, true);
+					if (payload.maxPagesPerPdf !== undefined) validateBoundedNumber(this.name, "maxPagesPerPdf", payload.maxPagesPerPdf, 1, 500, true);
+					if (payload.maxFiles !== undefined) validateBoundedNumber(this.name, "maxFiles", payload.maxFiles, 1, 500, true);
+					const hasSource =
+						urlsFromText.length > 0 ||
+						isNonEmptyArray(payload.urls) ||
+						isNonEmptyString(payload.sourceDatasetId) ||
+						isNonEmptyArray(payload.base64Files);
+					if (!hasSource) {
+						throw new ToolInputValidationError(this.name, 'Provide non-empty "urlsText", "urls", "sourceDatasetId", or "base64Files".');
+					}
+					return {
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
+						actorInput: payload,
+						maxTotalChargeUsd,
+						timeoutMs: this.defaultTimeoutMs,
+					};
+				},
+			},
+			{
+				name: "structmint_extract_diff_pdf_tables",
+				actorSlug: "pdf-structured-tables-watch",
+				defaultMaxTotalChargeUsd: 0.15,
+				defaultTimeoutMs: 120_000,
+				description:
+					"Extract deterministic PDF tables (JSON/CSV/MD) and diff cells across PDF editions ($0.006/PDF).",
+				annotations: actorAnnotations("Extract & diff digital PDF tables"),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+				inputSchema: {
+					type: "object",
+					additionalProperties: false,
+					required: ["pdfUrls"],
+					properties: {
+						pdfUrls: { type: "array", minItems: 1, items: { type: "string" }, description: "HTTPS PDF URLs (chronological for diff)" },
+						tableStrategy: { type: "string", enum: ["auto", "lines", "text"], default: "auto", description: "auto, lines, or text grid" },
+						watchMode: { type: "boolean", default: false, description: "Diff tables vs watchStateKey baseline" },
+						onlyChanged: { type: "boolean", default: true, description: "Skip output when tables are unchanged" },
+						watchStateKey: { type: "string", description: "Watch namespace per PDF series" },
+						rowKeyColumns: { type: "array", items: { type: "string" }, description: "Composite key columns for cell diffs" },
+						includeRagChunks: { type: "boolean", default: false, description: "Emit table chunks for RAG" },
+						maxTotalChargeUsd: { type: "number", default: 0.15, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "matchBaselineByWatchKey, storeCellValuesForDiff" },
+					},
+				},
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 0.15);
+					const payload = buildActorPayload(rawArgs, new Set());
+					const pdfUrls = validateHttpUrlArray(this.name, "pdfUrls", payload.pdfUrls);
+					if (pdfUrls.length === 0) {
+						throw new ToolInputValidationError(this.name, 'Field "pdfUrls" must contain at least one HTTP(S) PDF URL.');
+					}
+					payload.pdfUrls = pdfUrls;
+					if (payload.tableStrategy !== undefined) validateStringEnum(this.name, "tableStrategy", payload.tableStrategy, ["auto", "lines", "text"] as const);
+					payload.maxTotalChargeUsd = maxTotalChargeUsd;
+					return {
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
+						actorInput: payload,
+						maxTotalChargeUsd,
+						timeoutMs: this.defaultTimeoutMs,
+					};
+				},
+			},
+			{
+				name: "structmint_transcribe_audio_podcast",
+				actorSlug: "audio-podcast-transcriber",
+				defaultMaxTotalChargeUsd: 0.25,
+				defaultTimeoutMs: 240_000,
+				description:
+					"Transcribe MP3/MP4/WAV & Podcast RSS via Whisper INT8 or BYOK into SRT/VTT/MD/RAG chunks ($0.0055/min).",
+				annotations: actorAnnotations("Transcribe audio & podcast RSS feeds"),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+				inputSchema: {
+					type: "object",
+					additionalProperties: false,
+					properties: {
+						mediaUrls: { type: "array", items: { type: "string" }, description: "Direct MP3/MP4/WAV/M4A/OGG URLs" },
+						rssFeedUrls: { type: "array", items: { type: "string" }, description: "Podcast RSS/Atom feed URLs" },
+						maxEpisodesPerFeed: { type: "integer", default: 5, minimum: 1, maximum: 200, description: "Max episodes per RSS feed" },
+						modelSize: { type: "string", enum: ["tiny", "base", "small"], default: "base", description: "Whisper INT8: tiny, base, or small" },
+						byokProvider: { type: "string", enum: ["none", "groq", "openai", "deepgram"], default: "none", description: "Optional BYOK: groq, openai, deepgram" },
+						includeSrt: { type: "boolean", default: true, description: "Generate SRT timestamped captions" },
+						includeRagChunks: { type: "boolean", default: false, description: "Emit token-bounded RAG chunks" },
+						watchMode: { type: "boolean", default: false, description: "Skip already transcribed RSS episodes" },
+						maxTotalChargeUsd: { type: "number", default: 0.25, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "sourceDatasetId, byokApiKey, language, onlyNew, watchStateKey" },
+					},
+				},
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 0.25);
+					const payload = buildActorPayload(rawArgs, new Set());
+					if (payload.mediaUrls !== undefined) payload.mediaUrls = validateHttpUrlArray(this.name, "mediaUrls", payload.mediaUrls);
+					if (payload.rssFeedUrls !== undefined) payload.rssFeedUrls = validateHttpUrlArray(this.name, "rssFeedUrls", payload.rssFeedUrls);
+					if (payload.modelSize !== undefined) validateStringEnum(this.name, "modelSize", payload.modelSize, ["tiny", "base", "small"] as const);
+					if (payload.byokProvider !== undefined) validateStringEnum(this.name, "byokProvider", payload.byokProvider, ["none", "groq", "openai", "deepgram"] as const);
+					const hasSource =
+						isNonEmptyArray(payload.mediaUrls) ||
+						isNonEmptyArray(payload.rssFeedUrls) ||
+						isNonEmptyString(payload.sourceDatasetId);
+					if (!hasSource) {
+						throw new ToolInputValidationError(this.name, 'Provide non-empty "mediaUrls", "rssFeedUrls", or "sourceDatasetId".');
+					}
+					payload.maxTotalChargeUsd = maxTotalChargeUsd;
+					return {
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
+						actorInput: payload,
+						maxTotalChargeUsd,
+						timeoutMs: this.defaultTimeoutMs,
+					};
+				},
+			},
+			{
+				name: "structmint_bulk_media_download",
+				actorSlug: "bulk-file-media-downloader",
+				defaultMaxTotalChargeUsd: 0.25,
+				defaultTimeoutMs: 180_000,
+				description:
+					"Bulk download media/HTML assets with WebP/AVIF conversion, SHA-256 dedupe, ZIP & R2/S3 sync ($0.0018/file).",
+				annotations: actorAnnotations("Bulk download media, WebP ZIP & R2/S3 sync", true),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+				inputSchema: {
+					type: "object",
+					additionalProperties: false,
+					properties: {
+						urls: { type: "array", items: { type: "string" }, description: "File or webpage URLs to download" },
+						urlsText: { type: "string", description: "Newline HTTP(S) URLs" },
+						sourceDatasetId: { type: "string", description: "Source Apify Dataset ID" },
+						urlFieldPaths: { type: "array", items: { type: "string" }, description: "Dataset paths (e.g. images[].url or images[])" },
+						optimizeImages: { type: "boolean", default: false, description: "Resize/convert images with Sharp" },
+						imageFormat: { type: "string", enum: ["webp", "avif", "jpeg", "png", "original"], default: "webp", description: "Target format: webp, avif, jpeg, png" },
+						createZipArchive: { type: "boolean", default: false, description: "Bundle files into ARCHIVE.zip" },
+						uploadToS3: { type: "boolean", default: false, description: "Stream straight to R2, S3, or B2" },
+						maxTotalChargeUsd: { type: "number", default: 0.25, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "maxFiles, maxWidth, s3Endpoint, s3Bucket, accessKeyId" },
+					},
+				},
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 0.25);
+					const payload = buildActorPayload(rawArgs, new Set());
+					if (payload.urls !== undefined) {
+						if (!Array.isArray(payload.urls)) {
+							throw new ToolInputValidationError(this.name, 'Field "urls" must be an array of HTTP(S) URLs.');
+						}
+						const stringUrls: string[] = [];
+						const objectUrls: Array<Record<string, unknown>> = [];
+						for (const entry of payload.urls) {
+							if (typeof entry === "string") {
+								stringUrls.push(entry);
+							} else if (isPlainObject(entry) && isNonEmptyString(entry.url)) {
+								validateSingleHttpUrl(this.name, "urls[].url", entry.url);
+								objectUrls.push(entry);
+							} else {
+								throw new ToolInputValidationError(this.name, 'Each entry in "urls" must be a URL string or { url } object.');
+							}
+						}
+						const normalizedStrings = validateHttpUrlArray(this.name, "urls", stringUrls).map((url) => ({ url }));
+						payload.urls = [...normalizedStrings, ...objectUrls];
+					}
+					if (payload.urlsText !== undefined) {
+						const lines = validateHttpUrlsText(this.name, "urlsText", payload.urlsText);
+						if (lines.length > 0) payload.urlsText = lines.join("\n");
+					}
+					if (payload.imageFormat !== undefined) {
+						validateStringEnum(this.name, "imageFormat", payload.imageFormat, ["webp", "avif", "jpeg", "png", "original"] as const);
+					}
+					const hasSource =
+						isNonEmptyArray(payload.urls) ||
+						isNonEmptyString(payload.urlsText) ||
+						isNonEmptyString(payload.sourceDatasetId) ||
+						isNonEmptyString(payload.sourceDatasetUrl);
+					if (!hasSource) {
+						throw new ToolInputValidationError(this.name, 'Provide non-empty "urls", "urlsText", "sourceDatasetId", or "sourceDatasetUrl".');
+					}
+					payload.maxTotalChargeUsd = maxTotalChargeUsd;
+					return {
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
+						actorInput: payload,
+						maxTotalChargeUsd,
+						timeoutMs: this.defaultTimeoutMs,
+					};
+				},
+			},
+			{
+				name: "structmint_ai_image_upscaler_2x_4x",
+				actorSlug: "ai-image-upscaler-2x-4x-batch",
+				defaultMaxTotalChargeUsd: 0.25,
+				defaultTimeoutMs: 240_000,
+				description:
+					"Upscale images 2x/4x in batch via Real-ESRGAN ONNX preserving RGBA alpha transparency ($0.008/image).",
+				annotations: actorAnnotations("Batch 2x/4x AI image upscaler"),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+				inputSchema: {
+					type: "object",
+					additionalProperties: false,
+					properties: {
+						urlsText: { type: "string", description: "Newline PNG/JPG/WebP/AVIF URLs" },
+						urls: { type: "array", items: { type: "string" }, description: "Array of image URLs to upscale" },
+						base64Images: { type: "array", items: { type: "object" }, description: "Base64 images [{filename, base64}]" },
+						scale: { type: "integer", enum: [2, 4], default: 2, description: "Upscale factor: 2 or 4" },
+						mode: { type: "string", enum: ["ai_neural", "fast_sharpen"], default: "ai_neural", description: "ai_neural (Real-ESRGAN) or fast_sharpen" },
+						preserveAlpha: { type: "boolean", default: true, description: "Keep RGBA alpha transparency" },
+						outputFormat: { type: "string", enum: ["webp", "png", "jpeg"], default: "webp", description: "Output format: webp, png, or jpeg" },
+						maxTotalChargeUsd: { type: "number", default: 0.25, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "sourceDatasetId, quality, autoOrient, createZipArchive" },
+					},
+				},
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 0.25);
+					const payload = buildActorPayload(rawArgs, new Set(["maxTotalChargeUsd"]));
+					let urlsFromText: string[] = [];
+					if (payload.urlsText !== undefined) {
+						urlsFromText = validateHttpUrlsText(this.name, "urlsText", payload.urlsText);
+						if (urlsFromText.length > 0) payload.urlsText = urlsFromText.join("\n");
+					}
+					if (payload.urls !== undefined) payload.urls = validateHttpUrlArray(this.name, "urls", payload.urls);
+					if (payload.base64Images !== undefined) payload.base64Images = validateBase64ObjectArray(this.name, "base64Images", payload.base64Images);
+					if (payload.scale !== undefined && payload.scale !== 2 && payload.scale !== 4) {
+						throw new ToolInputValidationError(this.name, 'Field "scale" must be integer 2 or 4.');
+					}
+					if (payload.mode !== undefined) validateStringEnum(this.name, "mode", payload.mode, ["ai_neural", "fast_sharpen"] as const);
+					if (payload.outputFormat !== undefined) validateStringEnum(this.name, "outputFormat", payload.outputFormat, ["webp", "png", "jpeg"] as const);
+					if (payload.quality !== undefined) validateBoundedNumber(this.name, "quality", payload.quality, 50, 100, true);
+					if (payload.maxInputDimension !== undefined) validateBoundedNumber(this.name, "maxInputDimension", payload.maxInputDimension, 256, 2048, true);
+					if (payload.maxFileSizeMb !== undefined) validateBoundedNumber(this.name, "maxFileSizeMb", payload.maxFileSizeMb, 1, 100, true);
+					if (payload.maxImages !== undefined) validateBoundedNumber(this.name, "maxImages", payload.maxImages, 1, 500, true);
+					const hasSource =
+						urlsFromText.length > 0 ||
+						isNonEmptyArray(payload.urls) ||
+						isNonEmptyString(payload.sourceDatasetId) ||
+						isNonEmptyArray(payload.base64Images);
+					if (!hasSource) {
+						throw new ToolInputValidationError(this.name, 'Provide non-empty "urlsText", "urls", "sourceDatasetId", or "base64Images".');
+					}
+					return {
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
+						actorInput: payload,
+						maxTotalChargeUsd,
+						timeoutMs: this.defaultTimeoutMs,
+					};
+				},
+			},
+			{
+				name: "structmint_dedupe_merge_dataset",
+				actorSlug: "dataset-lead-dedupe-normalizer",
+				defaultMaxTotalChargeUsd: 0.25,
+				defaultTimeoutMs: 180_000,
+				description:
+					"Merge & deduplicate CSV/JSON/Apify datasets keeping leading-zero SKUs as text; exports CSV + .xlsx ($0.30/1k rows).",
+				annotations: actorAnnotations("Merge & dedupe CSV/JSON/Datasets to Excel"),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+				inputSchema: {
+					type: "object",
+					additionalProperties: false,
+					properties: {
+						records: { type: "array", items: { type: "object" }, description: "Inline JSON rows to dedupe" },
+						csvText: { type: "string", description: "Inline CSV text to dedupe/export" },
+						sourceDatasetIds: { type: "array", items: { type: "string" }, description: "Apify Dataset IDs to merge" },
+						dedupeKeys: { type: "array", items: { type: "string" }, description: 'Exact key columns (e.g. ["sku"])' },
+						priorityField: { type: "string", description: "Field ranking preferred rows" },
+						priorityOrder: { type: "array", items: { type: "string" }, description: "Preferred priorityField values first" },
+						exportFormat: { type: "string", enum: ["csv", "xlsx", "both"], default: "both", description: "csv, xlsx, or both" },
+						mode: { type: "string", enum: ["auto", "generic", "lead"], default: "auto", description: "auto, generic, or lead matching" },
+						maxTotalChargeUsd: { type: "number", default: 0.25, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "sourceUrls, jsonlText, caseSensitive, normalizeUrls" },
+					},
+				},
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 0.25);
+					const payload = buildActorPayload(rawArgs, new Set());
+					if (payload.exportFormat !== undefined) validateStringEnum(this.name, "exportFormat", payload.exportFormat, ["csv", "xlsx", "both"] as const);
+					if (payload.mode !== undefined) validateStringEnum(this.name, "mode", payload.mode, ["auto", "generic", "lead"] as const);
+					const hasSource =
+						isNonEmptyArray(payload.records) ||
+						isNonEmptyArray(payload.sourceDatasetIds) ||
+						isNonEmptyArray(payload.sourceUrls) ||
+						isNonEmptyString(payload.csvText) ||
+						isNonEmptyString(payload.jsonlText);
+					if (!hasSource) {
+						throw new ToolInputValidationError(this.name, 'Provide "records", "csvText", "jsonlText", "sourceDatasetIds", or "sourceUrls".');
+					}
+					payload.maxTotalChargeUsd = maxTotalChargeUsd;
+					return {
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
+						actorInput: payload,
+						maxTotalChargeUsd,
+						timeoutMs: this.defaultTimeoutMs,
+					};
+				},
+			},
+			{
+				name: "structmint_sync_google_sheets",
+				actorSlug: "google-sheets-dataset-sync",
+				defaultMaxTotalChargeUsd: 0.15,
+				defaultTimeoutMs: 120_000,
+				description:
+					"Import, append, replace, or upsert Apify Datasets & JSON with Google Sheets via Service Account or Apps Script.",
+				annotations: actorAnnotations("Sync Datasets & JSON with Google Sheets", true),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+				inputSchema: {
+					type: "object",
+					additionalProperties: false,
+					required: ["operationMode"],
+					properties: {
+						operationMode: {
+							type: "string",
+							enum: ["export_service_account", "export_apps_script", "import_public", "import_service_account"],
+							description: "Sync direction and auth mode",
+						},
+						spreadsheetUrlOrId: { type: "string", description: "Google Sheets URL or ID" },
+						sheetName: { type: "string", description: "Target worksheet tab name" },
+						writeMode: { type: "string", enum: ["append", "replace", "upsert"], default: "append", description: "append, replace, or upsert" },
+						sourceDatasetId: { type: "string", description: "Source Apify Dataset ID" },
+						records: { type: "array", items: { type: "object" }, description: "Inline JSON rows to export" },
+						primaryKeyColumn: { type: "string", description: "Unique key column for upsert" },
+						serviceAccountJson: { type: "string", description: "Google Service Account JSON" },
+						maxTotalChargeUsd: { type: "number", default: 0.15, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "appsScriptUrl, gid, dryRun, inferTypes, watchMode" },
+					},
+				},
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 0.15);
+					const payload = buildActorPayload(rawArgs, new Set());
+					const operationMode = validateStringEnum(this.name, "operationMode", payload.operationMode, [
+						"export_service_account",
+						"export_apps_script",
+						"import_public",
+						"import_service_account",
+					] as const);
+					if (payload.writeMode !== undefined) {
+						validateStringEnum(this.name, "writeMode", payload.writeMode, ["append", "replace", "upsert"] as const);
+					}
+					if (operationMode === "import_public" || operationMode === "import_service_account" || operationMode === "export_service_account") {
+						if (!isNonEmptyString(payload.spreadsheetUrlOrId)) {
+							throw new ToolInputValidationError(this.name, `Field "spreadsheetUrlOrId" is required for operationMode="${operationMode}".`);
+						}
+					}
+					if (operationMode === "import_service_account" || operationMode === "export_service_account") {
+						if (!isNonEmptyString(payload.serviceAccountJson)) {
+							throw new ToolInputValidationError(this.name, `Field "serviceAccountJson" is required for operationMode="${operationMode}".`);
+						}
+						let parsed: Record<string, unknown>;
+						try {
+							const raw = JSON.parse(payload.serviceAccountJson);
+							if (!isPlainObject(raw)) throw new Error("not object");
+							parsed = raw;
+						} catch {
+							throw new ToolInputValidationError(this.name, 'Field "serviceAccountJson" must be valid JSON.');
+						}
+						if (!isNonEmptyString(parsed.client_email) || !isNonEmptyString(parsed.private_key)) {
+							throw new ToolInputValidationError(this.name, 'Field "serviceAccountJson" must contain "client_email" and "private_key".');
+						}
+					}
+					if (operationMode === "export_apps_script") {
+						if (!isNonEmptyString(payload.appsScriptUrl)) {
+							throw new ToolInputValidationError(this.name, 'Field "appsScriptUrl" is required for operationMode="export_apps_script".');
+						}
+						payload.appsScriptUrl = validateSingleHttpUrl(this.name, "appsScriptUrl", payload.appsScriptUrl, true);
+					}
+					if (operationMode === "export_service_account" || operationMode === "export_apps_script") {
+						const hasExportSource =
+							isNonEmptyString(payload.sourceDatasetId) ||
+							isNonEmptyArray(payload.records) ||
+							isNonEmptyString(payload.sourceUrl);
+						if (!hasExportSource) {
+							throw new ToolInputValidationError(this.name, 'Provide "sourceDatasetId", "records", or "sourceUrl" for export.');
+						}
+						if (payload.writeMode === "upsert" && !isNonEmptyString(payload.primaryKeyColumn)) {
+							throw new ToolInputValidationError(this.name, 'Field "primaryKeyColumn" is required when writeMode="upsert".');
+						}
+					}
+					payload.maxTotalChargeUsd = maxTotalChargeUsd;
+					return {
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
+						actorInput: payload,
+						maxTotalChargeUsd,
+						timeoutMs: this.defaultTimeoutMs,
+					};
+				},
+			},
+			{
+				name: "structmint_apparel_size_chart_parity",
+				actorSlug: "apparel-size-chart-parity",
+				defaultMaxTotalChargeUsd: 1.5,
+				defaultTimeoutMs: 180_000,
+				description:
+					"Audit localized apparel size charts (cm/in, US/EU/UK/JP parity) across storefront URLs before export. $0 demoMode.",
+				annotations: actorAnnotations("Audit apparel size-chart localization parity"),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+				inputSchema: {
+					type: "object",
+					additionalProperties: false,
+					properties: {
+						demoMode: { type: "boolean", default: true, description: "$0 offline demo fixture" },
+						chartPairs: { type: "array", items: { type: "object" }, description: "Pairs [{sourceUrl, localizedUrl}]" },
+						datasetId: { type: "string", description: "Dataset ID of chart pairs" },
+						referenceMarket: { type: "string", default: "US", description: "Baseline market (US, EU, UK, JP)" },
+						toleranceCm: { type: "number", default: 0.5, description: "Allowed cm tolerance" },
+						maxPairs: { type: "integer", default: 50, description: "Max chart pairs per run" },
+						maxTotalChargeUsd: { type: "number", default: 1.5, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "demoScenario, includeCleanPairs, maxTotalDownloadMb" },
+					},
+				},
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 1.5);
+					const payload = buildActorPayload(rawArgs, new Set());
+					if (payload.demoMode === undefined) payload.demoMode = true;
+					if (payload.demoMode === false && !isNonEmptyArray(payload.chartPairs) && !isNonEmptyString(payload.datasetId)) {
+						throw new ToolInputValidationError(this.name, 'Provide "chartPairs" or "datasetId", or keep demoMode=true.');
+					}
+					payload.maxTotalChargeUsd = maxTotalChargeUsd;
+					return {
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
+						actorInput: payload,
+						maxTotalChargeUsd,
+						timeoutMs: this.defaultTimeoutMs,
+					};
+				},
+			},
+			{
+				name: "structmint_contract_defined_terms_audit",
+				actorSlug: "contract-defined-terms-crossref-auditor",
+				defaultMaxTotalChargeUsd: 21,
+				defaultTimeoutMs: 180_000,
+				description:
+					"Cross-check defined terms, orphan clauses, and schedule references across PDF/DOCX contracts. $0 demoMode.",
+				annotations: actorAnnotations("Audit contract defined terms & schedules"),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+				inputSchema: {
+					type: "object",
+					additionalProperties: false,
+					properties: {
+						demoMode: { type: "boolean", default: true, description: "$0 offline demo fixture" },
+						mainDocumentUrl: { type: "string", description: "HTTPS URL of PDF/DOCX contract" },
+						schedules: { type: "array", items: { type: "object" }, description: "Schedules [{name, url}] to check" },
+						includeOrphanDefinitions: { type: "boolean", default: true, description: "Report unused defined terms" },
+						maxPdfPages: { type: "integer", default: 150, description: "Max PDF pages per document" },
+						maxTotalChargeUsd: { type: "number", default: 21, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "includeResolved" },
+					},
+				},
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 21);
+					const payload = buildActorPayload(rawArgs, new Set());
+					if (payload.demoMode === undefined) payload.demoMode = true;
+					if (payload.mainDocumentUrl !== undefined) {
+						payload.mainDocumentUrl = validateSingleHttpUrl(this.name, "mainDocumentUrl", payload.mainDocumentUrl);
+					} else if (payload.demoMode === false) {
+						throw new ToolInputValidationError(this.name, 'Provide "mainDocumentUrl" or keep demoMode=true.');
+					}
+					payload.maxTotalChargeUsd = maxTotalChargeUsd;
+					return {
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
+						actorInput: payload,
+						maxTotalChargeUsd,
+						timeoutMs: this.defaultTimeoutMs,
+					};
+				},
+			},
+			{
+				name: "structmint_drawing_reference_closure",
+				actorSlug: "drawing-reference-closure",
+				defaultMaxTotalChargeUsd: 26,
+				defaultTimeoutMs: 180_000,
+				description:
+					"Verify sheet-reference closure and cover-index parity across architectural PDF drawings and addenda. $0 demoMode.",
+				annotations: actorAnnotations("Audit architectural drawing reference closure"),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+				inputSchema: {
+					type: "object",
+					additionalProperties: false,
+					properties: {
+						demoMode: { type: "boolean", default: true, description: "$0 offline demo fixture" },
+						baseDrawingUrls: { type: "array", items: { type: "string" }, description: "HTTPS URLs of PDF drawing sets" },
+						addenda: { type: "array", items: { type: "object" }, description: "Addenda [{name, url}] to cross-check" },
+						checkCoverIndex: { type: "boolean", default: true, description: "Compare cover index vs sheet IDs" },
+						maxPages: { type: "integer", default: 100, description: "Max PDF pages inspected" },
+						maxTotalChargeUsd: { type: "number", default: 26, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "includeResolved, includeOrphanDetails" },
+					},
+				},
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 26);
+					const payload = buildActorPayload(rawArgs, new Set());
+					if (payload.demoMode === undefined) payload.demoMode = true;
+					if (payload.baseDrawingUrls !== undefined) {
+						payload.baseDrawingUrls = validateHttpUrlArray(this.name, "baseDrawingUrls", payload.baseDrawingUrls);
+					} else if (payload.demoMode === false) {
+						throw new ToolInputValidationError(this.name, 'Provide "baseDrawingUrls" or keep demoMode=true.');
+					}
+					payload.maxTotalChargeUsd = maxTotalChargeUsd;
+					return {
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
+						actorInput: payload,
+						maxTotalChargeUsd,
+						timeoutMs: this.defaultTimeoutMs,
+					};
+				},
+			},
+			{
+				name: "structmint_expo_floor_team_allocator",
+				actorSlug: "expo-floor-team-allocator",
+				defaultMaxTotalChargeUsd: 26,
+				defaultTimeoutMs: 180_000,
+				description:
+					"Cluster trade-show booths from ExpoFP/SVG/PDF floorplans into balanced rep territory walk routes. $0 demoMode.",
+				annotations: actorAnnotations("Allocate trade-show booth walk routes"),
+				outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+				inputSchema: {
+					type: "object",
+					additionalProperties: false,
+					properties: {
+						demoMode: { type: "boolean", default: true, description: "$0 offline demo fixture" },
+						floorplanUrl: { type: "string", description: "HTTPS URL to ExpoFP/SVG/PDF floorplan" },
+						sourceType: { type: "string", enum: ["auto", "expofp", "svg", "pdf"], default: "auto", description: "auto, expofp, svg, or pdf" },
+						repCount: { type: "integer", default: 3, description: "Number of sales reps to balance" },
+						maxBooths: { type: "integer", default: 500, description: "Max booths parsed" },
+						targetDatasetId: { type: "string", description: "Dataset ID of target exhibitors" },
+						maxTotalChargeUsd: { type: "number", default: 26, minimum: 0.01, maximum: 50, description: "USD spend cap" },
+						extraInput: { type: "object", description: "metersPerUnit, inlineExhibitors, targetBoothIds" },
+					},
+				},
+				prepareCall(rawArgs) {
+					const extraCap = isPlainObject(rawArgs.extraInput) ? rawArgs.extraInput.maxTotalChargeUsd : undefined;
+					const maxTotalChargeUsd = resolveSpendCapUsd(this.name, rawArgs.maxTotalChargeUsd, extraCap, 26);
+					const payload = buildActorPayload(rawArgs, new Set());
+					if (payload.demoMode === undefined) payload.demoMode = true;
+					if (payload.floorplanUrl !== undefined) {
+						payload.floorplanUrl = validateSingleHttpUrl(this.name, "floorplanUrl", payload.floorplanUrl);
+					} else if (payload.demoMode === false) {
+						throw new ToolInputValidationError(this.name, 'Provide "floorplanUrl" or keep demoMode=true.');
+					}
+					if (payload.sourceType !== undefined) validateStringEnum(this.name, "sourceType", payload.sourceType, ["auto", "expofp", "svg", "pdf"] as const);
+					payload.maxTotalChargeUsd = maxTotalChargeUsd;
+					return {
+						toolName: this.name,
+						actorSlug: this.actorSlug,
+						actorUrl: getActorStoreUrl(this.actorSlug),
+						actorInput: payload,
+						maxTotalChargeUsd,
+						timeoutMs: this.defaultTimeoutMs,
 					};
 				},
 			},

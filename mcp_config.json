@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "mcp": {
+      "url": "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp"
+    }
+  }
+}

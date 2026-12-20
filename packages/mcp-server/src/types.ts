@@ -1,15 +1,21 @@
 /**
- * Canonical Apify Actor slugs exposed by the StructMint stdio MCP bridge.
+ * Canonical live Apify Actor slugs exposed by the StructMint stdio MCP server.
  */
 export type StructMintMcpActorSlug =
-	| "bulk-file-media-downloader"
-	| "dataset-lead-dedupe-normalizer"
-	| "audio-podcast-transcriber"
-	| "pdf-structured-tables-watch"
-	| "google-sheets-dataset-sync"
+	| "localized-font-fallback-map"
+	| "sitemap-diff-crawl-security-audit"
+	| "pagespeed-lighthouse-cwv-auditor"
 	| "pdf-image-ocr-text-extractor"
+	| "pdf-structured-tables-watch"
+	| "audio-podcast-transcriber"
+	| "bulk-file-media-downloader"
 	| "ai-image-upscaler-2x-4x-batch"
-	| "pagespeed-lighthouse-cwv-auditor";
+	| "dataset-lead-dedupe-normalizer"
+	| "google-sheets-dataset-sync"
+	| "apparel-size-chart-parity"
+	| "contract-defined-terms-crossref-auditor"
+	| "drawing-reference-closure"
+	| "expo-floor-team-allocator";
 
 /**
  * JSON Schema object compatible with MCP `tools/list` definitions.
@@ -45,7 +51,7 @@ export interface PreparedActorCall {
 }
 
 /**
- * Full specification of a StructMint MCP tool.
+ * Full specification of a StructMint MCP Actor launch tool.
  */
 export interface StructMintToolSpec {
 	name: string;
@@ -55,6 +61,7 @@ export interface StructMintToolSpec {
 	description: string;
 	annotations: StructMintToolAnnotations;
 	inputSchema: JsonSchemaObject;
+	outputSchema: JsonSchemaObject;
 	/**
 	 * Validates caller arguments and transforms them into an Apify Actor input payload.
 	 * @param rawArgs Raw MCP `tools/call` arguments object.
@@ -72,17 +79,21 @@ export type FetchLike = (
 ) => Promise<Response>;
 
 /**
- * Structured output and receipt returned by the stdio Actor runner.
+ * Structured output and receipt returned by the stdio Actor runner and `structmint_read_run`.
  */
 export interface ApifyRunResult {
-	actorSlug: StructMintMcpActorSlug;
+	actorSlug: string;
 	runId: string;
 	runUrl: string;
 	datasetItemsUrl: string;
+	outputSummaryUrl?: string;
 	status: string;
 	outputState: "PENDING" | "COMPLETE" | "FAILED" | "STATUS_UNAVAILABLE" | "RESULT_UNAVAILABLE";
 	readError?: string;
-	maxTotalChargeUsd: number;
+	maxTotalChargeUsd?: number;
 	itemCount: number;
 	items: unknown[];
+	output?: unknown;
+	itemsTruncated?: boolean;
+	nextAction?: string;
 }

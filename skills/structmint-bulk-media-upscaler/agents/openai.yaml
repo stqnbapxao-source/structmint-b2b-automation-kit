@@ -1,0 +1,13 @@
+interface:
+  display_name: "StructMint Bulk Media & Upscaler"
+  short_description: "WebP/AVIF ZIP, R2/S3 sync & 2x/4x Real-ESRGAN upscaling"
+  default_prompt: "Convert product URLs to WebP ZIP or upscale 2x/4x under a $0.01 cap"
+policy:
+  allow_implicit_invocation: true
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "structmint"
+      description: "StructMint Streamable HTTP MCP gateway"
+      transport: "streamable_http"
+      url: "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp"

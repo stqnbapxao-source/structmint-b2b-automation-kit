@@ -2,17 +2,25 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
 	CallToolRequestSchema,
+	ErrorCode,
+	GetPromptRequestSchema,
+	ListPromptsRequestSchema,
 	ListToolsRequestSchema,
+	McpError,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
 	ApifyActorRunner,
 	ApifyApiRequestError,
 	MissingApifyTokenError,
 } from "./apifyClient.js";
+import { CSV_PREVIEW_TOOL, runCatalogPreviewTool } from "./catalogPreview.js";
+import { getMcpPrompt, listMcpPrompts } from "./mcpPrompts.js";
 import {
+	READ_RUN_TOOL,
 	StructMintToolRegistry,
 	ToolInputValidationError,
 	getActorStoreUrl,
+	validateReadRunArgs,
 } from "./tools.js";
 import type { ApifyRunResult } from "./types.js";
 import { SERVER_VERSION } from "./version.js";
@@ -33,9 +41,10 @@ export interface StructMintMcpServerOptions {
 }
 
 /**
- * Stdio-compatible MCP server exposing 8 StructMint Apify automation tools.
- * Starts cleanly and serves `initialize` + `tools/list` with zero credentials so
- * automated MCP inspectors (such as Glama) can inspect schemas without `APIFY_TOKEN`.
+ * Stdio-compatible MCP server exposing 16 StructMint tools (14 Apify Actors +
+ * local `$0` `structmint_catalog_preview` + read-only `structmint_read_run`) and 4 guided prompts.
+ * Starts cleanly and serves `initialize`, `tools/list`, `prompts/list`, and `structmint_catalog_preview`
+ * with zero credentials.
  */
 export class StructMintMcpServer {
 	private readonly server: Server;
@@ -43,14 +52,12 @@ export class StructMintMcpServer {
 	private readonly runner: ApifyActorRunner;
 
 	/**
-	 * Constructs and wires MCP request handlers for `tools/list` and `tools/call`.
+	 * Constructs and wires MCP request handlers for `tools/list`, `tools/call`, `prompts/list`, and `prompts/get`.
 	 * @param options Optional custom registry and Apify runner instances.
 	 */
 	constructor(options: StructMintMcpServerOptions = {}) {
 		this.registry = options.registry ?? new StructMintToolRegistry();
-		this.runner =
-			options.runner ??
-			new ApifyActorRunner({ serverVersion: SERVER_VERSION });
+		this.runner = options.runner ?? new ApifyActorRunner({ serverVersion: SERVER_VERSION });
 
 		this.server = new Server(
 			{
@@ -60,6 +67,7 @@ export class StructMintMcpServer {
 			{
 				capabilities: {
 					tools: {},
+					prompts: { listChanged: false },
 				},
 			},
 		);
@@ -84,10 +92,9 @@ export class StructMintMcpServer {
 
 	/**
 	 * Executes a single tool invocation and converts results or errors into an MCP response.
-	 * Exposed for direct unit testing alongside full stdio subprocess tests.
 	 * @param toolName Requested MCP tool name.
 	 * @param rawArgs Raw MCP tool argument map.
-	 * @returns MCP `tools/call` response object (`isError` set on failures; never throws).
+	 * @returns MCP `tools/call` response object with `content` and matching `structuredContent`.
 	 */
 	public async handleToolCall(
 		toolName: string,
@@ -95,25 +102,62 @@ export class StructMintMcpServer {
 	): Promise<{
 		isError?: boolean;
 		content: Array<{ type: "text"; text: string }>;
+		structuredContent?: Record<string, unknown>;
 	}> {
-		const spec = this.registry.getTool(toolName);
-		if (!spec) {
-			const available = this.registry
-				.listMcpTools()
-				.map((t) => t.name)
-				.join(", ");
+		const argsObject =
+			rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs)
+				? (rawArgs as Record<string, unknown>)
+				: {};
+
+		if (toolName === CSV_PREVIEW_TOOL.name) {
+			const preview = runCatalogPreviewTool(argsObject);
 			return {
-				isError: true,
-				content: [
-					{
-						type: "text",
-						text: `Unknown tool "${toolName}". Available StructMint tools: ${available}.`,
-					},
-				],
+				...(preview.isError ? { isError: true } : {}),
+				content: preview.content,
+				...(preview.structuredContent ? { structuredContent: { ...preview.structuredContent } } : {}),
 			};
 		}
 
-		// Return clear, actionable setup guidance when APIFY_TOKEN is unset without crashing.
+		if (toolName === READ_RUN_TOOL.name) {
+			try {
+				const { runId, actorSlug, limit } = validateReadRunArgs(argsObject, this.registry.getKnownSlugs());
+				if (!this.runner.resolveToken()) {
+					const missingErr = new MissingApifyTokenError(
+						READ_RUN_TOOL.name,
+						actorSlug,
+						"https://apify.com/structmint",
+						0,
+					);
+					return { isError: true, content: [{ type: "text", text: missingErr.message }] };
+				}
+				const result = await this.runner.readRun(runId, actorSlug, limit);
+				return this.buildRunResponse(READ_RUN_TOOL.name, result);
+			} catch (error) {
+				if (
+					error instanceof ToolInputValidationError ||
+					error instanceof MissingApifyTokenError ||
+					error instanceof ApifyApiRequestError
+				) {
+					return { isError: true, content: [{ type: "text", text: error.message }] };
+				}
+				const message = error instanceof Error ? error.message : String(error);
+				return { isError: true, content: [{ type: "text", text: `Unexpected error executing "${toolName}": ${message}` }] };
+			}
+		}
+
+		const spec = this.registry.getTool(toolName);
+		if (!spec) {
+			const available = [
+				...this.registry.listMcpTools().map((t) => t.name),
+				CSV_PREVIEW_TOOL.name,
+				READ_RUN_TOOL.name,
+			].join(", ");
+			return {
+				isError: true,
+				content: [{ type: "text", text: `Unknown tool "${toolName}". Available StructMint tools: ${available}.` }],
+			};
+		}
+
 		if (!this.runner.resolveToken()) {
 			const missingErr = new MissingApifyTokenError(
 				spec.name,
@@ -130,10 +174,7 @@ export class StructMintMcpServer {
 		try {
 			const prepared = this.registry.validateAndPrepareCall(toolName, rawArgs);
 			const result = await this.runner.run(prepared);
-			return {
-				...(result.outputState === "FAILED" ? { isError: true } : {}),
-				content: [{ type: "text", text: this.formatRunPayload(spec.name, result) }],
-			};
+			return this.buildRunResponse(spec.name, result);
 		} catch (error) {
 			if (
 				error instanceof ToolInputValidationError ||
@@ -148,62 +189,76 @@ export class StructMintMcpServer {
 			const message = error instanceof Error ? error.message : String(error);
 			return {
 				isError: true,
-				content: [
-					{
-						type: "text",
-						text: `Unexpected error executing "${toolName}": ${message}`,
-					},
-				],
+				content: [{ type: "text", text: `Unexpected error executing "${toolName}": ${message}` }],
 			};
 		}
 	}
 
-	/**
-	 * Registers `tools/list` and `tools/call` handlers on the MCP `Server`.
-	 */
 	private registerHandlers(): void {
 		this.server.setRequestHandler(ListToolsRequestSchema, async () => {
 			return {
-				tools: this.registry.listMcpTools(),
+				tools: [...this.registry.listMcpTools(), CSV_PREVIEW_TOOL, READ_RUN_TOOL],
 			};
 		});
 
 		this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
-			return this.handleToolCall(
-				request.params.name,
-				request.params.arguments,
-			);
+			return this.handleToolCall(request.params.name, request.params.arguments);
+		});
+
+		this.server.setRequestHandler(ListPromptsRequestSchema, async () => {
+			return {
+				prompts: listMcpPrompts(),
+			};
+		});
+
+		this.server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+			try {
+				return getMcpPrompt(request.params.name, request.params.arguments ?? {});
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				throw new McpError(ErrorCode.InvalidParams, message);
+			}
 		});
 	}
 
-	/**
-	 * Serializes Apify Actor output and retains its receipt even for truncated responses.
-	 * @param toolName Executed MCP tool name.
-	 * @param result Status and data for the launched run.
-	 * @returns Formatted JSON string.
-	 */
-	private formatRunPayload(toolName: string, result: ApifyRunResult): string {
+	private buildRunResponse(
+		toolName: string,
+		result: ApifyRunResult,
+	): {
+		isError?: boolean;
+		content: Array<{ type: "text"; text: string }>;
+		structuredContent: Record<string, unknown>;
+	} {
 		const { actorSlug, items, ...receipt } = result;
-		const metadata = {
+		const metadata: Record<string, unknown> = {
 			tool: toolName,
 			actor: `structmint/${actorSlug}`,
 			...receipt,
-			...(result.outputState !== "COMPLETE" ? { nextAction: "Open this run in Apify Console to check its status and output before starting another." } : {}),
+			...(result.outputState !== "COMPLETE" && !result.nextAction
+				? { nextAction: "Call structmint_read_run with the same runId or open this run in Apify Console to check its status and output before starting another." }
+				: {}),
 		};
-		const serialized = JSON.stringify({ ...metadata, items }, null, 2);
+		const fullPayload = { ...metadata, items };
+		const serialized = JSON.stringify(fullPayload, null, 2);
 		if (serialized.length <= MAX_RESPONSE_CHARS) {
-			return serialized;
+			return {
+				...(result.outputState === "FAILED" ? { isError: true } : {}),
+				content: [{ type: "text", text: serialized }],
+				structuredContent: fullPayload,
+			};
 		}
-		return JSON.stringify(
-			{
-				...metadata,
-				truncated: true,
-				note: `Output exceeded ${MAX_RESPONSE_CHARS} characters; showing a safe prefix.`,
-				nextAction: "Download the full dataset from the existing run.",
-				preview: serialized.slice(0, MAX_RESPONSE_CHARS),
-			},
-			null,
-			2,
-		);
+		const truncatedPayload = {
+			...metadata,
+			items: [],
+			truncated: true,
+			note: `Output exceeded ${MAX_RESPONSE_CHARS} characters; showing a safe summary.`,
+			nextAction: "Download the full dataset from the existing run.",
+			preview: serialized.slice(0, MAX_RESPONSE_CHARS),
+		};
+		return {
+			...(result.outputState === "FAILED" ? { isError: true } : {}),
+			content: [{ type: "text", text: JSON.stringify(truncatedPayload, null, 2) }],
+			structuredContent: truncatedPayload,
+		};
 	}
 }

@@ -6,7 +6,7 @@ import { buildShopifyArchiveMap, prepareShopifyBulkInput, setupShopifyBulkInput 
 
 test('Shopify size review leads to the capped single-image upscaling trial', () => {
   const page = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../docs/workflows-and-examples.md', import.meta.url), 'utf8');
   const sizeReview = page.split('id="shopify-map-size-help"')[1]?.split('<div class="cta-row">')[0];
   const guide = readme.split('#### Shopify product images from CSV')[1]?.split('### ')[0];
   const example = 'https://apify.com/structmint/ai-image-upscaler-2x-4x-batch/examples/ai-image-upscaler-2x-ecommerce-photos';

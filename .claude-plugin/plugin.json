@@ -1,0 +1,15 @@
+{
+  "name": "structmint-automation",
+  "version": "1.4.0",
+  "description": "StructMint Automation MCP & Agent Skills for webfont CDP audit, sitemap/TLS/OWASP security audit, CWV Lighthouse, RapidOCR, PDF table diff, Whisper RAG, bulk media R2/S3/WebP, 2x/4x upscaler, CSV/Excel dedupe, and Google Sheets sync.",
+  "author": {
+    "name": "StructMint",
+    "email": "stqn.bapxao@gmail.com",
+    "url": "https://apify.com/structmint"
+  },
+  "homepage": "https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/",
+  "repository": "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit",
+  "license": "MIT",
+  "mcpServers": "./.mcp.json",
+  "skills": "./skills/"
+}

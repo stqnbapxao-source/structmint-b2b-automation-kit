@@ -1,0 +1,29 @@
+{
+  "name": "structmint-automation",
+  "version": "1.4.0",
+  "description": "StructMint Automation MCP & Agent Skills for webfont CDP, sitemap/TLS/OWASP audit, CWV Lighthouse, PDF OCR/table diff, Whisper RAG, bulk media R2/S3/WebP, AI upscaling, and CSV/Excel dedupe.",
+  "author": {
+    "name": "StructMint",
+    "url": "https://apify.com/structmint"
+  },
+  "homepage": "https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/",
+  "repository": "https://github.com/stqnbapxao-source/structmint-b2b-automation-kit",
+  "license": "MIT",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "StructMint Automation MCP",
+    "shortDescription": "Webfont CDP, sitemap/TLS/OWASP audit, CWV, PDF OCR/diff, Whisper RAG & R2 media MCP",
+    "longDescription": "Zero-auth discovery MCP server and progressive Agent Skills with $0 local CSV preview, $0 demoMode fixtures, read-only structmint_read_run recovery, and hard maxTotalChargeUsd spend caps.",
+    "developerName": "StructMint",
+    "category": "Developer Tools",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "websiteURL": "https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/",
+    "logo": "./assets/icons/structmint-400x400.png",
+    "defaultPrompt": [
+      "Audit webfonts and sitemap security headers on my deployed app with a $0.01 cap",
+      "Preview matching SKU keys locally on my CSV before running Excel deduplication",
+      "Extract tables or OCR text from a scanned invoice PDF with $0.01 cap"
+    ]
+  }
+}

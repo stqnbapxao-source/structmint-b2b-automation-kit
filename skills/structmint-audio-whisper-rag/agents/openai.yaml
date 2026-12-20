@@ -1,0 +1,13 @@
+interface:
+  display_name: "StructMint Audio Whisper RAG"
+  short_description: "Whisper INT8/BYOK audio & RSS transcription to SRT/RAG"
+  default_prompt: "Chunk local SRT/VTT first, or transcribe audio/RSS via StructMint MCP"
+policy:
+  allow_implicit_invocation: true
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "structmint"
+      description: "StructMint Streamable HTTP MCP gateway"
+      transport: "streamable_http"
+      url: "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp"

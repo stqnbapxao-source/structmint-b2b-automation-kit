@@ -33,6 +33,38 @@
     }
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Does StructMint MCP discovery require an Apify API token?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Connecting to https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp for initialize, tools/list, prompts/list, /.well-known/mcp/server-card.json, and running structmint_catalog_preview or demoMode: true fixtures requires zero credentials and incurs $0.00."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "When should coding agents use local MIT CLIs instead of paid cloud Apify Actors?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Use StructMint's $0 MIT local CLIs first for workspace files: pdf-table-diff (digital PDFs), csv-sku-guard (CSV SKU checks), font-fallback-audit (static CSS/font files), and podcast-rag-chunker (existing SRT/VTT). Escalate to StructMint MCP only for live Chromium CDP webfont checks, external clean-IP sitemap/TLS/OWASP/CWV audits, RapidOCR scans, Whisper transcription, or Watch baselines."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does StructMint prevent accidental cloud charges and duplicate runs?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "All 14 billed Actor launch tools declare readOnlyHint: false and enforce a maxTotalChargeUsd cap ($0.01 trial default). Only structmint_catalog_preview and structmint_read_run declare readOnlyHint: true; PENDING or timed-out runs are recovered safely via structmint_read_run using the returned runId."
+        }
+      }
+    ]
+  }
+  </script>
   <style>
     :root {
       --bg: #fafaf8;
@@ -239,10 +271,10 @@
     <section id="apify-samples" aria-labelledby="apify-samples-title">
       <h2 id="apify-samples-title">Try StructMint on Apify</h2>
       <p><a href="#sample-outputs">Preview the Excel, WebP ZIP and captions</a> &middot; <a href="#request-a-sample">Request a sample run</a> &middot; <a href="#own-run-files">Find files from your run</a> &middot; <a href="#bulk-mixed-sample">Try a ZIP with WebP conversion</a></p>
-      <p>Sign in to Apify when you are ready to run a sample. The Apify Store examples below are saved with a <strong>$0.01</strong> Actor event cap. Confirm <strong>Maximum cost per run</strong> in <strong>Run options</strong>. Use <strong>$0.02</strong> for the two-PDF comparisons. If you change the inputs, estimate the new batch before starting. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#estimate-the-december-8-scale-examples">See event estimates for the larger benchmark runs</a> or <a href="#pricing-comparison-title">check the start and output charges for a small run</a>.</p>
+      <p>Sign in to Apify when you are ready to run a sample. The Apify Store examples below are saved with a <strong>$0.01</strong> Actor event cap. Confirm <strong>Maximum cost per run</strong> in <strong>Run options</strong>. Use <strong>$0.02</strong> for the two-PDF comparisons. If you change the inputs, estimate the new batch before starting. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/benchmarks.md#estimate-the-december-8-scale-examples">See event estimates for the larger benchmark runs</a> or <a href="#pricing-comparison-title">check the start and output charges for a small run</a>.</p>
       <div class="cta-row">
         <a class="btn" href="#catalog-csv">Preview matching catalog rows in your browser</a>
-        <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#preview-catalog-matches-in-local-mcp">Preview matching catalog rows in local MCP</a>
+        <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/mcp-setup.md#preview-catalog-matches-in-local-mcp">Preview matching catalog rows in local MCP</a>
         <a class="btn" href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Merge two catalog rows by SKU</a>
         <a class="btn" href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Resize a product image to WebP</a>
         <a class="btn" href="#bulk-webp-mcp-sample">Try one WebP via MCP ($0.01 cap)</a>
@@ -281,7 +313,7 @@
 }</textarea>
         <div class="cta-row">
           <button type="button" class="btn" data-copy-input="bulk-webp-mcp-input" data-copy-status="bulk-webp-mcp-status" hidden>Copy WebP MCP arguments</button>
-          <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-with-a-run-budget">Set up the Apify connection</a>
+          <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/mcp-setup.md#apify-oauth-with-a-run-budget">Set up the Apify connection</a>
         </div>
         <p id="bulk-webp-mcp-status" role="status"></p>
         <p>Keep the run ID and check it with <code>get-actor-run</code>. Once it is <code>SUCCEEDED</code>, copy <code>storages.keyValueStores.default.id</code> from the run response. Use that ID to call <code>get-key-value-store-record</code> with <code>{"keyValueStoreId":"YOUR_STORE_ID","recordKey":"OUTPUT"}</code> and open <code>zipArchiveUrl</code> from the returned JSON. You can also <a href="#own-run-files">download <code>ARCHIVE.zip</code> from the same run in Apify Console</a>. Keep signed links private. If the launch times out before you get a run ID, check your recent runs before starting again.</p>
@@ -303,7 +335,7 @@
 }</textarea>
         <div class="cta-row">
           <button type="button" class="btn" data-copy-input="bulk-webp-structmint-input" data-copy-status="bulk-webp-structmint-status" hidden>Copy StructMint WebP arguments</button>
-          <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#option-b--one-command-zero-dependency-npx-claude-desktop-cursor--vs-code">Set up local stdio</a>
+          <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/mcp-setup.md#4-stdio-npx--nodejs--docker-v140">Set up local stdio</a>
         </div>
         <p id="bulk-webp-structmint-status" role="status"></p>
         <p>Open the receipt’s <code>runUrl</code> in Apify Console and download <code>ARCHIVE.zip</code> from the finished run. On current stdio, pass the receipt’s <code>actor</code> and <code>runId</code> to <code>structmint_read_run</code>. If an older client returned only rows or timed out, check the Actor’s recent runs before trying again.</p>
@@ -596,7 +628,7 @@
           <div id="pdf-edition-result" hidden>
             <label for="pdf-edition-json">PDF Table Watch input JSON</label>
             <textarea id="pdf-edition-json" name="editionInput" rows="7" readonly spellcheck="false"></textarea>
-            <p>Paste into the Actor’s JSON input and set the maximum cost per run to $0.02 for the two-PDF trial. In Output, inspect the later edition’s <code>reportDiff</code>. For an empty result or an unreadable page, <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#check-a-pdf-watch-result">check the run summary</a>.</p>
+            <p>Paste into the Actor’s JSON input and set the maximum cost per run to $0.02 for the two-PDF trial. In Output, inspect the later edition’s <code>reportDiff</code>. For an empty result or an unreadable page, <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/workflows-and-examples.md#check-a-pdf-watch-result">check the run summary</a>.</p>
             <div class="cta-row">
               <button class="btn" type="button" id="pdf-edition-copy">Copy JSON</button>
               <a class="btn" href="https://console.apify.com/actors/DCkQiVeERzDAvz1VC?addFromActorId=DCkQiVeERzDAvz1VC" target="_blank" rel="noopener">Open PDF Table Watch</a>
@@ -750,12 +782,12 @@
         import { mountSavedRunLink } from './run-result-link.mjs?v=2';
         mountSavedRunLink(document.querySelector('#saved-run-link'));
       </script>
-      <p>Using Apify MCP? <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#recover-an-excel-workbook-or-captions-with-apify-mcp">Recover the Excel workbook or captions from the same run</a>.</p>
+      <p>Using Apify MCP? <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/mcp-setup.md#recover-an-excel-workbook-or-captions-with-apify-mcp">Recover the Excel workbook or captions from the same run</a>.</p>
       <ul class="sample-outputs" aria-labelledby="own-run-files">
         <li><strong>Catalog merge</strong> &middot; Download <code>OUTPUT.xlsx</code> for Excel or <code>OUTPUT.csv</code> for CSV. If the Dataset has fewer rows than expected, open the <code>OUTPUT</code> JSON in the same key-value store and compare <code>data.uniqueCount</code> with the Dataset row count. Use the existing export if it contains the rows you need.</li>
         <li><strong>Catalog images</strong> &middot; Download <code>ARCHIVE.zip</code> if the run saved a ZIP to Apify storage.</li>
         <li><strong>Audio</strong> &middot; In the Dataset row for your episode, open <code>kvsArtifacts</code> to find <code>srtKey</code>, <code>vttKey</code>, or <code>markdownKey</code>. Download the matching files from Key-value store. If a file is missing, check <code>OUTPUT</code> for skipped, silent, or failed episodes.</li>
-        <li><strong>PDF tables</strong> &middot; On the <strong>Output</strong> tab, open the file's result and use the <code>csv</code> field in each entry under <code>tables</code>. For a recurring report, <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#check-a-pdf-watch-result">check the Watch status</a> before using the result.</li>
+        <li><strong>PDF tables</strong> &middot; On the <strong>Output</strong> tab, open the file's result and use the <code>csv</code> field in each entry under <code>tables</code>. For a recurring report, <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/workflows-and-examples.md#check-a-pdf-watch-result">check the Watch status</a> before using the result.</li>
         <li><strong>Scanned PDF OCR</strong> &middot; Download <code>OUTPUT.md</code> or <code>OUTPUT.txt</code> from the key-value store when file output is enabled.</li>
       </ul>
       <details class="sample-json" id="native-sheets-preview">
@@ -777,7 +809,7 @@
         <div class="sample-json-actions">
           <button type="button" class="btn" data-copy-input="native-sheets-input" data-copy-status="native-sheets-status" hidden>Copy preview JSON</button>
           <a class="btn" href="https://console.apify.com/actors/tasks">Open your Apify tasks</a>
-          <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#preview-an-apify-dataset-for-google-sheets">Read the setup guide</a>
+          <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/workflows-and-examples.md#preview-an-apify-dataset-for-google-sheets">Read the setup guide</a>
           <a href="#sheets-url-key">Compare two URL keys</a>
         </div>
         <p id="native-sheets-status" role="status"></p>
@@ -858,7 +890,7 @@
             <p id="sheets-key-column-status" role="status"></p>
           </div>
         </form>
-        <p class="estimate-notes"><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#keep-the-same-google-sheets-row-across-syncs">Resolve the flagged rows and run an upsert preview</a> &middot; <a href="#sheets-support-request">Share a Sheets sync issue</a>.</p>
+        <p class="estimate-notes"><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/workflows-and-examples.md#keep-the-same-google-sheets-row-across-syncs">Resolve the flagged rows and run an upsert preview</a> &middot; <a href="#sheets-support-request">Share a Sheets sync issue</a>.</p>
       </div>
       <script type="module">
         import { mountSheetsUrlKeyComparison } from './sheets-url-key.mjs';
@@ -950,7 +982,7 @@
         <p class="estimate-notes"><strong>Try the sample catalog</strong> uses two synthetic rows when the source fields are empty. Choose <strong>Output Export Format</strong> with both CSV and Excel to download both files. For your own data, add a CSV, URL, or Dataset and set <strong>Deduplication Key Fields</strong> to your columns, such as <code>sku</code>.</p>
         <div class="csv-panel" id="catalog-csv">
           <h3>Prepare a CSV for Excel</h3>
-          <p class="estimate-notes">Try the two sample supplier CSVs to see which keys repeat and how many rows match. The preview runs in your browser and needs no Apify account. For files with different separators, select <strong>Detect separately for each file</strong> and check the columns before copying the workbook input. Submit the resulting JSON in Apify when you want the Excel workbook. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#preview-catalog-matches-in-local-mcp">Use the local MCP preview</a>.</p>
+          <p class="estimate-notes">Try the two sample supplier CSVs to see which keys repeat and how many rows match. The preview runs in your browser and needs no Apify account. For files with different separators, select <strong>Detect separately for each file</strong> and check the columns before copying the workbook input. Submit the resulting JSON in Apify when you want the Excel workbook. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/mcp-setup.md#preview-catalog-matches-in-local-mcp">Use the local MCP preview</a>.</p>
           <p class="estimate-notes">For an Excel workbook, save the worksheet as CSV UTF-8, or copy cells with headers and select <strong>Tab (copied cells)</strong>. Before exporting, <a href="https://support.microsoft.com/en-us/excel/keeping-leading-zeros-and-large-numbers">keep long identifiers and codes with leading zeros as text</a>.</p>
           <form id="catalog-csv-form" hidden>
             <label for="catalog-csv-file">Choose CSV files</label>
@@ -1544,7 +1576,7 @@
                 <option value="deepgram">Deepgram</option>
               </select>
             </label>
-            <p id="audio-openai-retirement" class="estimate-notes" hidden>OpenAI will retire <code>whisper-1</code>, the Actor’s default OpenAI BYOK model, on February 26, 2027. For a recurring job that delivers SRT or VTT, try built-in Whisper Base and verify the captions before switching the schedule. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#switch-an-openai-byok-audio-job-to-built-in-whisper">See the switch checklist</a>.</p>
+            <p id="audio-openai-retirement" class="estimate-notes" hidden>OpenAI will retire <code>whisper-1</code>, the Actor’s default OpenAI BYOK model, on February 26, 2027. For a recurring job that delivers SRT or VTT, try built-in Whisper Base and verify the captions before switching the schedule. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/workflows-and-examples.md#switch-an-openai-byok-audio-job-to-built-in-whisper">See the switch checklist</a>.</p>
             <div class="cta-row"><button class="btn" type="submit">Prepare Audio JSON</button></div>
             <p id="audio-run-status" role="status"></p>
             <div id="audio-run-result" hidden>
@@ -2005,7 +2037,7 @@
           <div>
             <h3>Google Sheets Sync (Export, Upsert &amp; Import)</h3>
             <p>Sync Apify Datasets to Google Sheets reliably without expiring OAuth tokens. Supports Service Account JSON, 1-click Apps Script Webhook, public Sheet import, nested JSON flattening, primary-key upsert, and 429 retry backoff.</p>
-            <div class="metric">At 512 MB on Free, a successful sync costs an estimated <strong>$0.00505</strong> for the start and sync events, plus <strong>$0.10 per 1,000 rows</strong> written or imported. A $0.10 cap admits up to 949 queued rows with the current Actor. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#keep-the-same-google-sheets-row-across-syncs">Set a cap for your batch</a>.</div>
+            <div class="metric">At 512 MB on Free, a successful sync costs an estimated <strong>$0.00505</strong> for the start and sync events, plus <strong>$0.10 per 1,000 rows</strong> written or imported. A $0.10 cap admits up to 949 queued rows with the current Actor. <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/workflows-and-examples.md#keep-the-same-google-sheets-row-across-syncs">Set a cap for your batch</a>.</div>
           </div>
           <div class="card-links">
             <a href="#sheets-example-output">Preview a sample row &rarr;</a>
@@ -2025,7 +2057,7 @@
           <div class="card-links">
             <a href="https://apify.com/structmint/audio-podcast-transcriber/examples/voice-note-ogg-mp3-to-text-and-srt">Try the audio sample &rarr;</a>
             <a href="#audio-cost">Estimate your audio batch &rarr;</a>
-            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#transcribe-a-podcast-episode-from-an-rss-dataset">Use an existing RSS Dataset &rarr;</a>
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/workflows-and-examples.md#transcribe-a-podcast-episode-from-an-rss-dataset">Use an existing RSS Dataset &rarr;</a>
             <a href="https://console.apify.com/actors/Dc3moxoOnHkdwRRAI?addFromActorId=Dc3moxoOnHkdwRRAI">Use your own audio &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/11-podcast-rss-whisper-to-rag-markdown.json">Use the n8n podcast workflow &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/3">Benchmark Issue #3</a>
@@ -2042,8 +2074,8 @@
             <a href="#bulk-media-cost">Estimate a batch &rarr;</a>
             <a href="https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif">Try the WebP sample &rarr;</a>
             <a href="#bulk-mixed-sample">Try a PNG and PDF together &rarr;</a>
-            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#turn-a-catalog-csv-into-a-webp-zip">Convert a catalog CSV &rarr;</a>
-            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#send-one-file-to-s3-r2-or-backblaze-b2">Send a test file to your bucket &rarr;</a>
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/workflows-and-examples.md#turn-a-catalog-csv-into-a-webp-zip">Convert a catalog CSV &rarr;</a>
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/workflows-and-examples.md#send-one-file-to-s3-r2-or-backblaze-b2">Send a test file to your bucket &rarr;</a>
             <a href="https://apify.com/structmint/bulk-file-media-downloader">Run on Apify &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/issues/2">Benchmark Issue #2</a>
           </div>
@@ -2113,9 +2145,9 @@
           </div>
           <div class="card-links">
             <a href="https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx">Try the SKU sample &rarr;</a>
-            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#clean-a-contact-list-in-n8n">Clean a contact list in n8n &rarr;</a>
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/workflows-and-examples.md#clean-a-contact-list-in-n8n">Clean a contact list in n8n &rarr;</a>
             <a href="https://console.apify.com/actors/iWnUQnzjymvDBjVAV?addFromActorId=iWnUQnzjymvDBjVAV">Merge your own files &rarr;</a>
-            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#turn-a-catalog-csv-into-a-webp-zip">Check a Dataset before using it in Bulk Media &rarr;</a>
+            <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/workflows-and-examples.md#turn-a-catalog-csv-into-a-webp-zip">Check a Dataset before using it in Bulk Media &rarr;</a>
             <a href="#dedupe-cost">Estimate a batch</a>
             <a href="#catalog-csv">Prepare your own CSV &rarr;</a>
             <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/n8n/17-catalog-csv-to-excel-dedupe.json">Get the Excel workbook in n8n &rarr;</a>
@@ -2127,20 +2159,22 @@
 
     <section>
       <h2>Connect Directly via Official Dify Plugin, MCP Server &amp; AI Directories</h2>
-      <p><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#install-the-structmint-node-on-self-hosted-n8n">Install the StructMint node on self-hosted n8n</a> or <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/tree/main/workflows/n8n">import a workflow with built-in n8n nodes</a>.</p>
+      <p><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/workflows-and-examples.md#install-the-structmint-node-on-self-hosted-n8n">Install the StructMint node on self-hosted n8n</a> or <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/tree/main/workflows/n8n">import a workflow with built-in n8n nodes</a>.</p>
       <p><a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/dify/product-image-to-webp-zip.md">Convert a product image to a WebP ZIP in Dify</a> &middot; <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/dify/catalog-dedupe-to-excel.md">Merge a catalog CSV in Dify and download Excel</a> &middot; <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/workflows/dify/recover-audio-transcript.md">Recover a long audio transcript in Dify using an existing Apify run</a></p>
       <p class="lead" style="font-size:15px;">Available directly on the <a href="https://marketplace.dify.ai/plugin/structmint/structmint_automation">Official Dify Marketplace</a> (<code>structmint/structmint_automation</code>), the <a href="https://registry.modelcontextprotocol.io/v0/servers?search=structmint">Official MCP Registry</a> (<code>io.github.stqnbapxao-source/structmint-media-pdf-mcp</code>), <a href="https://mcpcatalog.dev/servers/structmint-automation-mcp">MCP Catalog</a>, <a href="https://www.agensi.io/skills/structmint-media-pdf-automation">Agensi Skill Marketplace</a>, <a href="https://huggingface.co/spaces/Structmint/b2b-automation-mcp-playground">Hugging Face Space Playground</a>, <a href="https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit">Glama MCP Servers (Grade A)</a>, <a href="https://www.skills.sh/stqnbapxao-source/structmint-b2b-automation-kit/structmint-automation">skills.sh</a>, and <a href="https://grok-build.directory/plugins/structmint-media-pdf-audio-sheets-mcp">Grok Build Directory</a> (machine-readable SEP-1649 <a href="https://structmint-mcp.denkiz-aurora-web.workers.dev/.well-known/mcp/server-card.json"><code>/.well-known/mcp/server-card.json</code></a>):</p>
       <p style="margin: 0 0 12px;">
         <a href="https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp">
           <img src="https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp/badges/score.svg" alt="StructMint Media, Audio &amp; PDF Automation MCP connector on Glama" height="44" />
         </a>
+        <br />
+        <a href="https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp">View StructMint Media, Audio &amp; PDF Automation MCP Connector on Glama</a> · <a href="https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp?profile=vibecoder">Lean Vibecoder Profile (8 tools)</a>
       </p>
-      <p class="lead" style="font-size:14px; margin-bottom:10px;">Install as an Agent Skill (<code>npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit</code>), <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#install-in-claude-code">install the skill in Claude Code and connect to Apify</a>, list the stdio tools (<code>npx -y https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/refs/heads/main.tar.gz --list</code>), or connect straight to our zero-auth-discovery Streamable HTTP endpoint:</p>
+      <p class="lead" style="font-size:14px; margin-bottom:10px;">Install as an Agent Skill (<code>npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit</code>), run the stdio server (<code>npx -y @structmint/mcp-server</code>), or connect straight to our zero-auth-discovery Streamable HTTP endpoint:</p>
       <div class="cta-row" style="margin-bottom:12px;">
         <button type="button" id="mcp-probe-btn" class="btn primary" style="cursor:pointer;">Check gateway tool list</button>
-        <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-sign-in">Connect with Apify OAuth</a>
-        <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-with-a-run-budget">Set a run budget with Apify OAuth</a>
-        <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#use-a-prepaid-apify-token">Use an Apify prepaid token</a>
+        <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/mcp-setup.md#apify-oauth-sign-in">Connect with Apify OAuth</a>
+        <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/mcp-setup.md#apify-oauth-with-a-run-budget">Set a run budget with Apify OAuth</a>
+        <a class="btn" href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/mcp-setup.md#use-a-prepaid-apify-token">Use an Apify prepaid token</a>
         <button type="button" id="mcp-copy-btn" class="btn" style="cursor:pointer;">Copy Claude Code config</button>
       </div>
       <div id="mcp-probe-out" role="status" hidden style="margin-bottom:12px; padding:12px 14px; border-radius:8px; border:1px solid var(--border); background:var(--surface); font-size:13px;"></div>
@@ -2247,7 +2281,7 @@
     </section>
 
     <footer>
-      <span>MIT Automation Kit &copy; StructMint · Zero Personal PII · All paid execution billed transparently via <a href="https://apify.com/structmint">Apify Store</a>.</span>
+      <span>MIT Automation Kit &copy; StructMint · Zero Personal PII · All paid execution billed transparently via <a href="https://apify.com/structmint">Apify Store</a> · Listed on <a href="https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp">Glama MCP Connectors</a>.</span>
       <span><a href="https://www.kaggle.com/structmint/datasets">Kaggle Benchmarks</a> &middot; <a href="https://huggingface.co/Structmint">Hugging Face</a> &middot; <a href="https://dev.to/structmint">Dev.to</a> &middot; <a href="https://github.com/stqnbapxao-source/structmint-b2b-automation-kit">GitHub</a></span>
     </footer>
   </div>

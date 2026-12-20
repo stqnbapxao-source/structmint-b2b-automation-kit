@@ -25,7 +25,13 @@ export type StructMintActorSlug =
 	| "pdf-image-ocr-text-extractor"
 	| "google-sheets-dataset-sync"
 	| "ai-image-upscaler-2x-4x-batch"
-	| "pagespeed-lighthouse-cwv-auditor";
+	| "pagespeed-lighthouse-cwv-auditor"
+	| "sitemap-diff-crawl-security-audit"
+	| "localized-font-fallback-map"
+	| "apparel-size-chart-parity"
+	| "contract-defined-terms-crossref-auditor"
+	| "drawing-reference-closure"
+	| "expo-floor-team-allocator";
 
 /** Optional per-run execution & spend protection parameters. */
 export interface StructMintRunOptions {

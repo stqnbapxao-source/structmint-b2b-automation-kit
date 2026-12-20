@@ -1,0 +1,86 @@
+# StructMint Complete LLM & Agent Reference (`llms-full.txt` · `v1.4.0`)
+
+> Single-fetch reference for OpenAI Codex, Anthropic Claude Code, Google Antigravity, Cursor, and autonomous research agents.
+
+## 1. Endpoints & Discovery
+
+- **Streamable HTTP MCP (16 tools, zero-auth discovery):** `https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp`
+- **Slim Vibecoder MCP Profile (8 tools, ~12.4 KB JSON):** `https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp?profile=vibecoder`
+- **SEP-1649 Server Card (< 5 KB):** `https://structmint-mcp.denkiz-aurora-web.workers.dev/.well-known/mcp/server-card.json`
+- **Stdio NPM / OCI Docker (`v1.4.0`):** `npx -y @structmint/mcp-server` / `ghcr.io/stqnbapxao-source/structmint-mcp-server:1.4.0`
+- **MCP Registry ID:** `io.github.stqnbapxao-source/structmint-media-pdf-mcp`
+
+## 2. Local `$0` MIT CLIs vs Cloud MCP Routing (`Gate 1`)
+
+Run local MIT CLIs first (`$0.00`) whenever files are already on disk:
+1. `uvx pdf-table-diff` -> digital PDF tables & cell diffs (`0` network). Escalate to `structmint_pdf_image_ocr_text_extractor` when `SCANNED_PDF_UNSUPPORTED` occurs.
+2. `uvx csv-sku-guard` or `structmint_catalog_preview` -> delimiter check, leading-zero SKU safety (`00105`), duplicate preview (`$0.00`, zero auth). Escalate to `structmint_dedupe_merge_dataset` for multi-Dataset merges or native `.xlsx`.
+3. `uvx font-fallback-audit` -> offline CSS & font glyph `unicode-range` audit (`$0.00`). Escalate to `structmint_localized_font_fallback_map` when live CDN/Next.js Chromium CDP (`CSS.getPlatformFontsForNode`) is required (`demoMode: true` is `$0.00`).
+4. `uvx podcast-rag-chunker` -> chunk existing `.srt`/`.vtt` files (`$0.00`). Escalate to `structmint_transcribe_audio_podcast` when audio/RSS needs Whisper transcription.
+
+## 3. Copy-Paste `$0` & `$0.01` Tool Payloads
+
+### A. `$0` Local/Edge CSV Preview (`structmint_catalog_preview`, no APIFY_TOKEN needed)
+```json
+{
+  "csvText": "Supplier,sku,Title\nNorth,00105,Cotton Tee\nNorth,00105,Blue Tee\nSouth,00105,Tee",
+  "dedupeKeys": ["Supplier", "sku"]
+}
+```
+
+### B. `$0` Multilingual Font CDP Demo (`structmint_localized_font_fallback_map`)
+```json
+{
+  "demoMode": true,
+  "verifyRepair": true,
+  "maxPages": 4,
+  "maxTotalChargeUsd": 2.5
+}
+```
+
+### C. `$0.05` Post-Deploy Sitemap Diff, TLS & OWASP Audit (`structmint_sitemap_diff_security_audit`)
+```json
+{
+  "targets": ["https://example.com/sitemap.xml"],
+  "mode": "full_audit",
+  "maxUrlsToAudit": 10,
+  "checkTls": true,
+  "extractSeo": true,
+  "maxTotalChargeUsd": 0.05
+}
+```
+
+### D. `$0.01` Lighthouse CWV Audit (`structmint_pagespeed_lighthouse_cwv_auditor`)
+```json
+{
+  "urlsText": "https://example.com/",
+  "strategy": "both",
+  "engine": "lighthouse_local",
+  "exportCsv": true,
+  "maxTotalChargeUsd": 0.01
+}
+```
+
+### E. Read-Only Existing Run Recovery (`structmint_read_run`, `readOnlyHint: true`)
+```json
+{
+  "runId": "YOUR_EXISTING_RUN_ID",
+  "actor": "structmint/sitemap-diff-crawl-security-audit",
+  "limit": 25
+}
+```
+
+## 4. Verified Benchmark Summary
+
+- **PDF Table Extraction & Diff (`pdf-structured-tables-watch`):** `15/16 PASS` on `pdf-slice` fixtures (Persian RTL `0 -> 100%`, `120p` in `214 ms` / `1.44 MB` heap), `2/2` exact composite-key diffs.
+- **Hybrid RapidOCR (`pdf-image-ocr-text-extractor`):** `99.23%` mean confidence on 3p `scanned.pdf` (`$0.00760` Free @ 2 GB); `92.40%` mean token recall across 5 skewed/EXIF/`180°` fixtures.
+- **Audio & Podcast Transcriber (`audio-podcast-transcriber`):** `59.1-min` LibriVox (`8,678` words, `691` segments, `46` RAG chunks, `755 MB` peak RAM).
+- **Bulk Media (`bulk-file-media-downloader`):** `2.80s` @ `1024 MB`, PNG -> WebP `-96.1%`, `2/2` SHA-256 Watch skip.
+- **Dataset Dedupe (`dataset-lead-dedupe-normalizer`):** `10,000` input rows -> `7,200` deduplicated rows in `OUTPUT.csv` and `OUTPUT.xlsx`.
+- **CWV Auditor (`pagespeed-lighthouse-cwv-auditor`):** `12` live 2026 AI & DevTools homepages benchmarked across mobile & desktop.
+
+## 5. Safety & Consent Policy
+
+1. `readOnlyHint: true` is declared ONLY on `structmint_catalog_preview` and `structmint_read_run`; all 14 Actor launch tools declare `readOnlyHint: false`.
+2. Always confirm target URLs, `maxTotalChargeUsd`, and any external write target (`uploadToS3`, Google Sheets) with the user before calling billed tools.
+3. Never bypass auth walls, CAPTCHAs, or private endpoints; all tools verify public or user-authorized HTTPS sources with SSRF protection.

@@ -1,0 +1,13 @@
+interface:
+  display_name: "StructMint Lighthouse CWV Auditor"
+  short_description: "Bulk Lighthouse 12, LCP/CLS/INP & CrUX regression Watch"
+  default_prompt: "Audit deployed URLs for Mobile/Desktop Core Web Vitals under a $0.01 cap"
+policy:
+  allow_implicit_invocation: true
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "structmint"
+      description: "StructMint Vibecoder MCP profile"
+      transport: "streamable_http"
+      url: "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp?profile=vibecoder"

@@ -1,0 +1,13 @@
+interface:
+  display_name: "StructMint PDF OCR & Tables"
+  short_description: "RapidOCR ONNX scans & deterministic PDF table diffs"
+  default_prompt: "Run pdf-table-diff locally first, then OCR or diff remote PDFs with $0.01 cap"
+policy:
+  allow_implicit_invocation: true
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "structmint"
+      description: "StructMint Streamable HTTP MCP gateway"
+      transport: "streamable_http"
+      url: "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp"

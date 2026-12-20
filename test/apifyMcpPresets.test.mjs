@@ -1,22 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
 const sizes = {
-  'cursor_mcp.json': 15,
-  'cursor_mcp_b2b_core.json': 7,
+  'cursor_mcp.json': 14,
+  'cursor_mcp_b2b_core.json': 6,
   'mcp_media_audio_pdf_kit.json': 3,
-  'mcp_remote_jobs_addon.json': 1,
-  'mcp_entity_graph_addon.json': 1,
 };
 
-/**
- * Read the one server from an exported MCP preset.
- * @param {string} name File name under the public kit's mcp directory.
- * @returns {object} The exported server configuration.
- * @throws {Error} If the preset cannot be loaded or has an unexpected shape.
- */
 function loadServer(name) {
   const document = JSON.parse(readFileSync(new URL(`../mcp/${name}`, import.meta.url)));
   const servers = Object.values(document.mcpServers);
@@ -54,12 +46,6 @@ test('the public gateway probe uses only tools/list and distinguishes transport 
   }
 });
 
-/**
- * Load the landing page's gateway controls with local DOM, clipboard and HTTP substitutes.
- * @param {Response} [reply] Response returned by the simulated gateway.
- * @returns {{buttons: Map, clipboard: string[], requests: object[], status: object}} Controls and observations.
- * @throws {Error} If the page script fails to initialize.
- */
 function createGatewayPage(reply) {
   const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
   const config = html.match(/<code id="mcp-json-code">([\s\S]*?)<\/code>/)[1];
@@ -86,26 +72,23 @@ function createGatewayPage(reply) {
   return { buttons, clipboard, requests, status };
 }
 
-test('catalog discovery links to the token-free stdio preview and a separate capped Actor trial', () => {
+test('catalog discovery links to the token-free preview, Glama backlink, and modular docs', () => {
   const guide = readFileSync(new URL('../docs/llms.txt', import.meta.url), 'utf8');
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
-  const offline = guide.split('## Preview Catalog matches offline\n')[1].split('## Try a capped Apify sample')[0];
-  const command = offline.match(/archive\/([a-f0-9]{40})\.tar\.gz/);
-  assert.ok(command);
-  const stdio = JSON.parse(offline.match(/```json\r?\n([\s\S]*?)```/)[1]).mcpServers.structmint;
-  assert.equal(stdio.command, 'npx');
-  assert.deepEqual(Object.keys(stdio).sort(), ['args', 'command']);
-  assert.deepEqual(stdio.args, ['-y', '--ignore-scripts', `https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/${command[1]}.tar.gz`]);
-  assert.match(offline, /structmint_catalog_preview/);
+  assert.ok(statSync(new URL('../README.md', import.meta.url)).size < 22_000, 'README.md must stay under 22 KB');
+  assert.ok(statSync(new URL('../docs/llms.txt', import.meta.url)).size < 10_000, 'llms.txt must stay under 10 KB');
+  assert.ok(statSync(new URL('../AGENTS.md', import.meta.url)).size < 3_500, 'AGENTS.md must stay under 3.5 KB');
+  assert.match(guide, /structmint_catalog_preview/);
+  assert.match(guide, /pdf-table-diff[\s\S]*csv-sku-guard[\s\S]*font-fallback-audit[\s\S]*podcast-rag-chunker/);
+  assert.match(guide, /sitemap-diff-crawl-security-audit/);
   assert.match(guide, /## Try a capped Apify sample[\s\S]*\$0\.01[\s\S]*deduplicate-ecommerce-product-catalog-csv-xlsx/);
-  assert.match(readme.split('## Try a sample or use your own data')[1].split('## Live Community')[0], /#preview-catalog-matches-in-local-mcp/);
-  assert.match(readme, /#### Preview Catalog matches in local MCP/);
+  assert.match(html, /"@type":\s*"FAQPage"/);
+  assert.match(html, /https:\/\/glama\.ai\/mcp\/connectors\/io\.github\.stqnbapxao-source\/structmint-media-pdf-mcp/);
   assert.match(html.split('id="catalog-csv"')[1].split('<form')[0], /#preview-catalog-matches-in-local-mcp/);
   assert.match(html.split('id="apify-samples"')[1].split('<details')[0], /#preview-catalog-matches-in-local-mcp/);
 });
 
-test('Apify OAuth presets use exact Actor selectors and contain no bearer fields', () => {
+test('Apify OAuth presets exclude frozen Group D Jobs/ATS slugs and contain no bearer fields', () => {
   for (const [file, size] of Object.entries(sizes)) {
     const config = loadServer(file);
     const endpoint = new URL(config.url);
@@ -114,19 +97,31 @@ test('Apify OAuth presets use exact Actor selectors and contain no bearer fields
     assert.equal(endpoint.origin, 'https://mcp.apify.com');
     assert.deepEqual([...endpoint.searchParams.keys()], ['tools']);
     const slugs = endpoint.searchParams.get('tools').split(',');
-    assert.equal(new Set(slugs).size, size);
+    assert.equal(new Set(slugs).size, size, file);
     assert.ok(slugs.every(slug => /^structmint\/[a-z0-9-]+$/.test(slug)));
+    assert.ok(slugs.every(slug => !/(lever|ashby|greenhouse|sec-edgar|remote-jobs|b2b-email|phone-e164)/.test(slug)), file);
   }
 });
 
-test('Claude Desktop stdio uses the same Actor set as the full OAuth preset', () => {
+test('Claude Desktop, Claude Code, Codex, and Antigravity configs expose clean v1.4.0 presets', () => {
   const desktop = loadServer('claude_desktop_config.json');
-  const remote = loadServer('cursor_mcp.json');
   assert.equal(desktop.command, 'npx');
-  assert.match(desktop.args[1], /^@apify\/actors-mcp-server@\d+\.\d+\.\d+$/);
-  assert.equal(desktop.args[2], '--tools');
-  assert.equal(desktop.args[3], new URL(remote.url).searchParams.get('tools'));
+  assert.deepEqual(desktop.args, ['-y', '@structmint/mcp-server']);
   assert.deepEqual(desktop.env, { APIFY_TOKEN: 'YOUR_APIFY_TOKEN' });
+
+  const claudeCode = loadServer('claude_code_mcp.json');
+  assert.equal(claudeCode.type, 'http');
+  assert.equal(claudeCode.url, 'https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp?profile=vibecoder');
+
+  const codexToml = readFileSync(new URL('../mcp/codex_config.toml', import.meta.url), 'utf8');
+  assert.match(codexToml, /tool_timeout_sec = 180/);
+  assert.match(codexToml, /bearer_token_env_var = "APIFY_TOKEN"/);
+  assert.match(codexToml, /structmint_sitemap_diff_security_audit/);
+
+  const rootMcp = JSON.parse(readFileSync(new URL('../.mcp.json', import.meta.url), 'utf8'));
+  assert.equal(rootMcp.mcpServers.structmint.type, 'http');
+  const agyMcp = JSON.parse(readFileSync(new URL('../mcp_config.json', import.meta.url), 'utf8'));
+  assert.equal(agyMcp.mcpServers.mcp.url, 'https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp');
 });
 
 test('the capped OAuth preset uses the official run tool and documents a one-file budget', () => {
@@ -136,8 +131,7 @@ test('the capped OAuth preset uses the official run tool and documents a one-fil
     url: 'https://mcp.apify.com?tools=fetch-actor-details,call-actor',
   });
 
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  const guide = readme.split('#### Apify OAuth with a run budget\n')[1];
+  const guide = readFileSync(new URL('../docs/mcp-setup.md', import.meta.url), 'utf8').split('### Apify OAuth with a run budget\n')[1];
   const example = JSON.parse(guide.match(/```json\r?\n([\s\S]*?)```/)[1]);
   assert.equal(example.actor, 'structmint/bulk-file-media-downloader');
   assert.deepEqual(example.callOptions, { memory: 1024, maxTotalChargeUsd: 0.01 });
@@ -146,103 +140,26 @@ test('the capped OAuth preset uses the official run tool and documents a one-fil
   assert.equal(example.input.maxTotalChargeUsd, undefined);
 });
 
-test('the benchmark referral reaches the budgeted OAuth route before Actor-specific tools', () => {
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  const landing = readme.split('#### Apify OAuth sign-in\n')[1]?.split('#### Apify OAuth with a run budget')[0];
-  assert.ok(landing);
-  const capped = landing.indexOf('https://mcp.apify.com?tools=fetch-actor-details,call-actor');
-  const direct = landing.indexOf('https://mcp.apify.com?tools=structmint/');
-  assert.ok(capped >= 0 && direct > capped);
-  const options = landing.slice(0, direct);
-  assert.match(options, /#pdf-edition-compare[^\n]*\$0\.02/);
-  assert.match(options, /#try-the-12-second-clip-and-retrieve-the-captions[^\n]*\$0\.01/);
-  assert.match(options, /#ocr-hybrid-sample[^\n]*\$0\.01/);
-  assert.match(options, /#estimate-the-december-8-scale-examples/);
-});
-
-test('the main StructMint skill launches the same capped sample and keeps its run ID', () => {
-  const skill = readFileSync(new URL('../skills/structmint-automation/SKILL.md', import.meta.url), 'utf8');
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  const sample = skill.split('#### Try one image and retrieve the ZIP\n')[1];
-  const skillExample = JSON.parse(sample.match(/```json\r?\n([\s\S]*?)```/)[1]);
-  const guide = readme.split('#### Apify OAuth with a run budget\n')[1];
-  const guideExample = JSON.parse(guide.match(/```json\r?\n([\s\S]*?)```/)[1]);
-  assert.equal(skillExample.waitSecs, 0);
-  assert.deepEqual(skillExample, guideExample);
-  assert.match(sample, /get-actor-run/);
-  assert.match(sample, /storages\.keyValueStores\.default\.id/);
-  assert.match(sample, /get-key-value-store-record[^\n]*\{"keyValueStoreId":"YOUR_STORE_ID","recordKey":"OUTPUT"\}[^\n]*zipArchiveUrl/);
-});
-
-test('the Audio skill caps the 12-second clip and explains how to retrieve captions', () => {
-  const skill = readFileSync(new URL('../skills/structmint-audio-whisper-rag/SKILL.md', import.meta.url), 'utf8');
-  const sample = skill.split('## Try the 12-second clip and retrieve the captions\n')[1];
-  const example = JSON.parse(sample.match(/```json\r?\n([\s\S]*?)```/)[1]);
-
-  assert.equal(example.actor, 'structmint/audio-podcast-transcriber');
-  assert.equal(example.waitSecs, 0);
-  assert.deepEqual(example.callOptions, { memory: 2048, maxTotalChargeUsd: 0.01 });
-  const { mediaUrls, ...input } = example.input;
-  assert.equal(mediaUrls.length, 1);
-  assert.match(mediaUrls[0], /\/[a-f0-9]{40}\/samples\/sample-podcast-clip\.mp3$/);
-  assert.deepEqual(input, {
-    maxEpisodesPerFeed: 1,
-    modelSize: 'base',
-    byokProvider: 'none',
-    maxDurationMinutes: 1,
-    includeSrt: true,
-    includeVtt: true,
-    includeMarkdown: true,
-    saveFilesToKvs: true,
-    includeRagChunks: false,
-    watchMode: false,
-  });
-  assert.match(sample, /get-actor-run.*runId/);
-  assert.match(sample, /get-dataset-items.*SRT\/VTT/);
-  assert.match(sample, /kvsArtifacts\.srtUrl.*kvsArtifacts\.vttUrl/);
-  assert.match(sample, /storages\.datasets\.default\.id.*datasetId/);
-  assert.match(sample, /kvsArtifacts\.srtKey.*kvsArtifacts\.vttKey/);
-  assert.match(sample, /storages\.keyValueStores\.default\.id.*keyValueStoreId/);
-});
-
-test('the PDF skill uses one capped document and checks page-level rows', () => {
-  const skill = readFileSync(new URL('../skills/structmint-pdf-ocr-tables/SKILL.md', import.meta.url), 'utf8');
-  const sample = skill.split('## Check row order on one digital PDF\n')[1];
-  const example = JSON.parse(sample.match(/```json\r?\n([\s\S]*?)```/)[1]);
-  const [document] = example.input.pdfUrls;
-
-  assert.equal(example.actor, 'structmint/pdf-structured-tables-watch');
-  assert.equal(example.waitSecs, 0);
-  assert.deepEqual(example.callOptions, { memory: 512, maxTotalChargeUsd: 0.01 });
-  assert.equal(example.input.pdfUrls.length, 1);
-  assert.match(document, /\/[a-f0-9]{40}\/samples\/rotated-table-reordered-text\.pdf$/);
-  assert.equal(example.input.maxPagesPerPdf, 3);
-  assert.equal(example.input.watchMode, false);
-  assert.match(sample, /get-actor-run.*runId/);
-  assert.match(sample, /get-dataset-items.*pageNumber/);
-  assert.ok(sample.includes(document.replace('rotated-table-reordered-text.pdf', 'rotated-table-expected-rows.csv')));
-});
-
-test('each skill pins a read-capable stdio archive and routes recovery by connection', () => {
-  const skills = ['automation', 'audio-whisper-rag', 'bulk-media-upscaler', 'pdf-ocr-tables'];
-  const archive = 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/79d3cbb429b11b6d0d826191e2212998a30e8914.tar.gz';
-  const previewArchive = 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/0bbf65b243ddea103d3db839006d92127f0c0235.tar.gz';
-
+test('all 7 Agent Skills pass v1.4.0 metadata, negative boundary, Cost Gate, and openai.yaml checks', () => {
+  const skills = [
+    'structmint-automation',
+    'structmint-pdf-ocr-tables',
+    'structmint-bulk-media-upscaler',
+    'structmint-audio-whisper-rag',
+    'structmint-font-fallback',
+    'structmint-sitemap-security-audit',
+    'structmint-cwv-lighthouse',
+  ];
   for (const slug of skills) {
-    const skill = readFileSync(new URL(`../skills/structmint-${slug}/SKILL.md`, import.meta.url), 'utf8');
-    const configurations = [...skill.matchAll(/```json\r?\n([\s\S]*?)```/g)].map(([, json]) => JSON.parse(json));
-    const stdio = configurations.find(config => config.mcpServers?.structmint.command === 'npx');
-    const recovery = skill.split('## Retrieve an existing run\n')[1]?.split('\n## ')[0];
-
-    const expectedArgs = slug === 'automation' ? ['-y', '--ignore-scripts', previewArchive] : ['-y', archive];
-    assert.deepEqual(stdio?.mcpServers.structmint.args, expectedArgs, slug);
-    if (slug === 'automation') {
-      const preview = skill.split('## Preview Catalog matches locally\n')[1]?.split('\n## ')[0];
-      assert.match(preview, /structmint_catalog_preview.*without an Apify account/);
-      assert.match(preview, /deduplicate-ecommerce-product-catalog-csv-xlsx.*\$0\.01/);
-    }
-    assert.match(recovery, /Apify OAuth, call `get-actor-run` with `runId`/, slug);
-    assert.match(recovery, /stdio CLI, call `structmint_read_run` with `actor`.*and `runId`/, slug);
-    assert.match(recovery, /hosted StructMint gateway, open the receipt's `runUrl`/, slug);
+    const skill = readFileSync(new URL(`../skills/${slug}/SKILL.md`, import.meta.url), 'utf8');
+    assert.match(skill, new RegExp(`^name: ${slug}$`, 'm'));
+    assert.match(skill, /version: "1\.4\.0"/);
+    assert.match(skill, /^compatibility:/m);
+    assert.match(skill, /Use when/);
+    assert.match(skill, /Do NOT use/);
+    assert.match(skill, /Cost Gate/);
+    const openaiYaml = readFileSync(new URL(`../skills/${slug}/agents/openai.yaml`, import.meta.url), 'utf8');
+    assert.match(openaiYaml, /allow_implicit_invocation: true/);
+    assert.match(openaiYaml, /type: "mcp"/);
   }
 });

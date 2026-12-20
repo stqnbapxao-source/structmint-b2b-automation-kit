@@ -89,7 +89,7 @@ jobs:
               | docker run --rm -i --network none --pull always --platform "$platform" "$image")
             jq -es --arg version "$PACKAGE_VERSION" '
               any(.[]; .id == 1 and .result.serverInfo.version == $version)
-              and any(.[]; .id == 2 and (.result.tools | length) == 8)
+              and any(.[]; .id == 2 and (.result.tools | length) == 16)
             ' <<< "$result"
           done
 

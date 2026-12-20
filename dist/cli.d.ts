@@ -16,6 +16,7 @@ interface ToolResponse {
         type: "text";
         text: string;
     }>;
+    structuredContent?: Record<string, unknown>;
 }
 /** Minimal JSON-RPC 2.0 request envelope over stdio. */
 interface JsonRpcRequest {

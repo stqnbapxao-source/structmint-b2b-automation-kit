@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "structmint-remote-jobs-watch": {
-      "type": "http",
-      "url": "https://mcp.apify.com?tools=structmint/remote-jobs-watch-aggregator"
-    }
-  }
-}

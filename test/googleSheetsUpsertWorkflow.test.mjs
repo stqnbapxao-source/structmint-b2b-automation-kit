@@ -291,7 +291,7 @@ test('checks only the same task history after an unknown launch and leaves run s
 });
 
 test('the documented URL key remains stable across runs while preserving resource parameters', () => {
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../docs/workflows-and-examples.md', import.meta.url), 'utf8');
   const example = readme.match(/```js\n(const source = new URL\(row.url\);[\s\S]+?stableUrlKey: source.href \};)\n```/);
   assert.ok(example);
   const urls = [

@@ -1,70 +1,55 @@
-# StructMint
+# StructMint (`v1.4.0`)
 
-> Pay-per-event Apify Actors, Cloudflare Remote Streamable HTTP MCP gateway (zero-auth discovery), zero-dependency stdio CLI, Agent Skill (`SKILL.md`), Official Dify Marketplace plugin (`structmint/structmint_automation`), and MIT n8n/Make workflows.
+> MIT local coding-agent CLIs (`pdf-table-diff`, `csv-sku-guard`, `font-fallback-audit`, `podcast-rag-chunker`), Cloudflare Streamable HTTP MCP gateway (`16` tools · `4` prompts · zero-auth discovery · `?profile=vibecoder`), `@structmint/mcp-server` stdio server, cross-platform Agent Skills (`Codex`, `Claude Code`, `Antigravity`), Dify Marketplace plugin (`structmint/structmint_automation`), and Pay-Per-Event Apify Actors.
 
 ## Preview Catalog matches offline
 
-Use the free stdio tool `structmint_catalog_preview` to count matching CSV rows and inspect repeated keys before running an Actor. Add this configuration to a local MCP client:
+Use the `$0` tool `structmint_catalog_preview` locally (`npx -y @structmint/mcp-server`) or via the remote edge MCP (`https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp`) with zero credentials and zero outbound requests. Pass `csvText` and `dedupeKeys` to check delimiters, leading-zero SKUs, and repeated groups before any billed run. [MCP Setup & Preview](./mcp-setup.md#preview-catalog-matches-in-local-mcp)
 
-```json
-{"mcpServers":{"structmint":{"command":"npx","args":["-y","--ignore-scripts","https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/archive/0bbf65b243ddea103d3db839006d92127f0c0235.tar.gz"]}}}
-```
+## Try a capped Apify sample (`$0.01` & `$0` demoMode)
 
-Call `structmint_catalog_preview` with inline `csvText` and the matching column names in `dedupeKeys`. It compares keys case-sensitively, keeps leading zeros, and returns the row count and up to five repeated-key examples. The preview runs locally and requires no Apify token. [Try three sample rows](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#preview-catalog-matches-in-local-mcp).
+- [Merge two catalog rows into Excel](https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx): 512 MB, `$0.01` cap, keeps SKU `00105` as text and writes `OUTPUT.xlsx`.
+- [Resize one product image to WebP](https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif): 1 GB, `$0.01` cap, writes one WebP in `ARCHIVE.zip`.
+- [Transcribe the 12-second clip](https://apify.com/structmint/audio-podcast-transcriber/examples/voice-note-ogg-mp3-to-text-and-srt): 2 GB, `$0.01` cap, Whisper Base text and SRT/VTT captions.
 
-The pinned stdio Catalog launcher checks supported standalone CSV keys before sending a billable request. Use `caseSensitive: true` if you want the same grouping by letter case as the local preview. [Supported inputs and how to fix a key conflict](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#preview-catalog-matches-in-local-mcp).
+## MIT Local Coding-Agent CLIs (`$0.00` Offline First)
 
-## Try a capped Apify sample
+- [`pdf-table-diff`](https://github.com/stqnbapxao-source/pdf-table-diff): Deterministic PDF table extraction, RTL support & edition diffs (`uvx pdf-table-diff`).
+- [`csv-sku-guard`](https://github.com/stqnbapxao-source/csv-sku-guard): Leading-zero SKU preservation, delimiter detection & formula guard (`uvx csv-sku-guard`).
+- [`font-fallback-audit`](https://github.com/stqnbapxao-source/font-fallback-audit): Offline CSS & font glyph `unicode-range` audit (`uvx font-fallback-audit`).
+- [`podcast-rag-chunker`](https://github.com/stqnbapxao-source/podcast-rag-chunker): Timestamp-preserving `.srt`/`.vtt` RAG chunker (`uvx podcast-rag-chunker`).
 
-Each sample starts with public fixture data and a $0.01 maximum Actor charge per run. Open the sample, review the input and run options, then start it in your Apify account. Preview an existing output first if you want to check its format.
+## Agent & MCP Quickstart (`v1.4.0`)
 
-- [Merge two catalog rows into Excel](https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/deduplicate-ecommerce-product-catalog-csv-xlsx): 512 MB. The sample returns one row, keeps SKU `00105` as text, and writes `OUTPUT.xlsx` to the run's key-value store. [Preview the workbook](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#catalog-example-output).
-- [Resize one product image to WebP](https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif): 1 GB. The sample writes one WebP in `ARCHIVE.zip`. [Preview the ZIP](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#bulk-store-example-output).
-- [Transcribe the 12-second clip](https://apify.com/structmint/audio-podcast-transcriber/examples/voice-note-ogg-mp3-to-text-and-srt): 2 GB. The sample uses built-in Whisper Base and returns text and captions. [Preview the captions](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#audio-example-output).
+- [Remote Streamable HTTP MCP Endpoint](https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp): `16` tools (`HTTP 200` on `initialize`, `tools/list`, `prompts/list`, and `structmint_catalog_preview` with zero auth)
+- [Slim Vibecoder MCP Profile](https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp?profile=vibecoder): `8` core vibecoder/pipeline tools (`~12.4 KB` JSON)
+- [SEP-1649 Server Card JSON](https://structmint-mcp.denkiz-aurora-web.workers.dev/.well-known/mcp/server-card.json): Lightweight discovery card (`< 5 KB`)
+- [Full Agent Context (`llms-full.txt`)](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/llms-full.txt): Copy-paste schemas, `$0.01` trial recipes & benchmark tables
+- [Official MCP Registry Entry](https://registry.modelcontextprotocol.io/v0/servers?search=structmint): `io.github.stqnbapxao-source/structmint-media-pdf-mcp`
+- [Glama Verified Connector](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp): Healthy Streamable HTTP connector (`100%` profile)
+- [StructMint Automation Kit Repository](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit): Codex, Claude Code, Antigravity plugins & 7 `SKILL.md` skills
 
-Use [Apify OAuth with a run budget](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#apify-oauth-with-a-run-budget) to set `callOptions.maxTotalChargeUsd` on `call-actor`. Save the run ID, then [read the existing result](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#recover-an-excel-workbook-or-captions-with-apify-mcp). For a batch of your own, [request a sample with public input](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#request-a-sample).
+## Live Apify Flagship & Blue Ocean Actors
 
-## Agent & MCP Quickstart
+- [Localized Webfont Fallback Map](https://apify.com/structmint/localized-font-fallback-map): Live Chromium CDP (`CSS.getPlatformFontsForNode`) + verified `@font-face` repair (`$0` `demoMode`, `$0.75/page-locale`)
+- [Sitemap Diff, Crawl & Security Header Audit](https://apify.com/structmint/sitemap-diff-crawl-security-audit): XML sitemap diffs, redirects, TLS expiry, 6 OWASP headers & SEO (`$0.0045/URL`)
+- [PageSpeed & Lighthouse Bulk Auditor](https://apify.com/structmint/pagespeed-lighthouse-cwv-auditor): Bulk Lighthouse 12, CWV, CrUX & regression Watch (`$0.0035/audit`)
+- [PDF & Image OCR Text Extractor](https://apify.com/structmint/pdf-image-ocr-text-extractor): Hybrid RapidOCR ONNX + auto-rotation (`$0.0025/OCR page`, `$0` failed files)
+- [PDF Structured Tables & Watch](https://apify.com/structmint/pdf-structured-tables-watch): Deterministic PDF tables & cell diffs (`$0.006/PDF`)
+- [Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber): Whisper INT8 / BYOK + Podcast RSS Watch (`$0.0055/min`)
+- [Bulk File & Image Downloader](https://apify.com/structmint/bulk-file-media-downloader): WebP/AVIF, SHA-256 ZIP & R2/S3/B2 sync (`$0.0018/file`)
+- [AI Image Upscaler 2x / 4x Batch](https://apify.com/structmint/ai-image-upscaler-2x-4x-batch): Real-ESRGAN ONNX RGBA upscaling (`$0.008/image`)
+- [Dataset Merger & Excel Exporter](https://apify.com/structmint/dataset-lead-dedupe-normalizer): CSV/JSON/Dataset dedupe preserving leading-zero SKUs (`$0.30/1k rows`)
+- [Google Sheets Dataset Sync](https://apify.com/structmint/google-sheets-dataset-sync): RS256 Service Account & Apps Script sync (`$0.005/sync`)
+- [Apparel Size-Chart Parity](https://apify.com/structmint/apparel-size-chart-parity): US/EU/UK/JP sizing audit (`$0` `demoMode`)
+- [Contract Defined-Terms Crossref Auditor](https://apify.com/structmint/contract-defined-terms-crossref-auditor): Contract & schedule closure (`$0` `demoMode`)
+- [Drawing Reference Closure](https://apify.com/structmint/drawing-reference-closure): Architectural PDF sheet-reference closure (`$0` `demoMode`)
+- [Expo Floor Team Allocator](https://apify.com/structmint/expo-floor-team-allocator): ExpoFP/SVG/PDF booth clustering (`$0` `demoMode`)
 
-- [Remote Streamable HTTP MCP Endpoint](https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp): Streamable HTTP MCP endpoint (`HTTP 200` on `initialize` and `tools/list` with zero auth; pass `Authorization: Bearer APIFY_TOKEN` for `tools/call`)
-- [MCP Server Card JSON](https://structmint-mcp.denkiz-aurora-web.workers.dev/.well-known/mcp/server-card.json): SEP-1649 machine-readable MCP server discovery metadata (`HTTP 200`)
-- [Hugging Face MCP Playground](https://huggingface.co/spaces/Structmint/b2b-automation-mcp-playground): Live zero-token browser MCP endpoint playground (`Static` Space)
-- [Gateway Health Check](https://structmint-mcp.denkiz-aurora-web.workers.dev/health): Current deployed version and tool count
-- [Official MCP Registry Entry](https://registry.modelcontextprotocol.io/v0/servers?search=structmint): Published versions for `io.github.stqnbapxao-source/structmint-media-pdf-mcp`
-- [StructMint Automation Kit Repository](https://github.com/stqnbapxao-source/structmint-b2b-automation-kit): Zero-dependency `npx` stdio MCP, `SKILL.md` (`npx -y skills add stqnbapxao-source/structmint-b2b-automation-kit`), and Claude Code `/plugin marketplace add` manifest
-- [skills.sh Skill Page](https://www.skills.sh/stqnbapxao-source/structmint-b2b-automation-kit/structmint-automation): Verified `structmint-automation` Agent Skill page
-- [ClawHub — structmint-automation](https://clawhub.ai/stqnbapxao-source/skills/structmint-automation): Security-clean public ClawHub skill covering all 8 StructMint Pay-Per-Event MCP tools
-- [ClawHub — structmint-pdf-ocr-tables](https://clawhub.ai/stqnbapxao-source/skills/structmint-pdf-ocr-tables): Security-clean public ClawHub skill for scanned PDF OCR and table diffs
-- [ClawHub — structmint-bulk-media-upscaler](https://clawhub.ai/stqnbapxao-source/skills/structmint-bulk-media-upscaler): Security-clean public ClawHub skill for bulk media WebP/R2/S3 downloads and 2x/4x upscaling
-- [ClawHub — structmint-audio-whisper-rag](https://clawhub.ai/stqnbapxao-source/skills/structmint-audio-whisper-rag): Security-clean public ClawHub skill for Whisper podcast/audio transcription and RAG chunks
-- [agentskill.sh Creator Profile](https://agentskill.sh/@stqnbapxao-source): All 4 StructMint skills (`Security 100`) indexed with zero-login `/learn` install
-- [SkillsDirectory — structmint-pdf-ocr-tables](https://www.skillsdirectory.com/skills/stqnbapxao-source-structmint-pdf-ocr-tables): Verified Grade `A` (`100/100`) security analysis listing
-- [Glama Verified Connector](https://glama.ai/mcp/connectors/io.github.stqnbapxao-source/structmint-media-pdf-mcp): `100%` profile completion, healthy endpoint, and `3.9/5` Grade A TDQS across all 8 tools
-- [Glama Server Listing](https://glama.ai/mcp/servers/stqnbapxao-source/structmint-b2b-automation-kit): `92%` discovery score (`v0.1.1`) and `4.0/5` Grade A TDQS
+## Benchmarks & Integrations
 
-## Apify Store Flagship Actors
-
-- [PDF & Image OCR Text Extractor](https://apify.com/structmint/pdf-image-ocr-text-extractor): Hybrid RapidOCR ONNX and digital PDF text layer OCR (`$0.0025/OCR page`, `$0.0005/text page`, `$0` failed files)
-- [PDF Structured Tables & Report-Change Watch](https://apify.com/structmint/pdf-structured-tables-watch): Deterministic PDF table extraction (JSON/CSV/Markdown/RAG chunks) and cell-level diffs (`$0.006/PDF`)
-- [Audio & Podcast Transcriber](https://apify.com/structmint/audio-podcast-transcriber): Local INT8 Whisper and BYOK Groq/OpenAI/Deepgram transcription for MP3/MP4/WAV and Podcast RSS (`onlyNew: true`, SRT/VTT/RAG)
-- [Bulk File & Image Downloader](https://apify.com/structmint/bulk-file-media-downloader): Parallel media and HTML asset extraction with WebP/AVIF optimization, SHA-256 Watch Mode dedup, `ARCHIVE.zip`, and R2/S3/B2 sync
-- [AI Image Upscaler 2x / 4x Batch](https://apify.com/structmint/ai-image-upscaler-2x-4x-batch): 2x/4x Real-ESRGAN ONNX batch super-resolution with RGBA alpha preservation (`$0.008/image`)
-- [Dataset Merger, Deduplicator & CSV/Excel Exporter](https://apify.com/structmint/dataset-lead-dedupe-normalizer): Merge and Jaro-Winkler deduplicate large CSV/JSON/Apify datasets to `OUTPUT.csv` and native `.xlsx` (`$0.30/1k` rows)
-- [Google Sheets Dataset Sync](https://apify.com/structmint/google-sheets-dataset-sync): Export, upsert, and import between Apify Datasets and Google Sheets via RS256 Service Account OAuth2 or Apps Script
-- [PageSpeed & Lighthouse Bulk Auditor](https://apify.com/structmint/pagespeed-lighthouse-cwv-auditor): Bulk Mobile & Desktop Lighthouse and Core Web Vitals auditing with CrUX, regression alerts, and CSV export
-- [All 20 StructMint Apify Actors](https://apify.com/structmint): Full Apify Store catalog
-
-## Integrations & Open Benchmarks
-
-- [Official Dify Marketplace Plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation): Official verified `structmint/structmint_automation` plugin
-- [Scanned PDF & Receipt OCR Benchmark (Hugging Face)](https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark): Open OCR evaluation dataset on Hugging Face
-- [Scanned PDF & Receipt OCR Benchmark (Kaggle)](https://www.kaggle.com/datasets/structmint/scanned-pdf-and-receipt-ocr-benchmark-zero-pii): Open zero-PII OCR benchmark dataset on Kaggle (MIT)
-- [Scanned PDF & Receipt OCR EDA Notebook (Kaggle)](https://www.kaggle.com/code/structmint/scanned-pdf-receipt-ocr-benchmark-eda-zero-pii): Reproducible public Kaggle notebook evaluating orientation and recall metrics
-- [AI DevTools Core Web Vitals 2026 (Hugging Face)](https://huggingface.co/datasets/Structmint/ai-devtools-core-web-vitals-2026): Open Lighthouse & CWV benchmark dataset on Hugging Face
-- [AI & DevTools Core Web Vitals Benchmark (Kaggle)](https://www.kaggle.com/datasets/structmint/ai-and-devtools-core-web-vitals-benchmark-2026): Open Lighthouse & CWV benchmark dataset on Kaggle (MIT)
-- [AI DevTools Core Web Vitals EDA Notebook (Kaggle)](https://www.kaggle.com/code/structmint/2026-ai-devtools-core-web-vitals-benchmark-eda): Reproducible public Kaggle notebook analyzing 12 live 2026 AI & DevTools sites
-- [PDF Tables & Podcast RAG Eval Samples](https://huggingface.co/datasets/Structmint/pdf-tables-and-podcast-rag-eval-samples): Open table diff and Whisper RAG evaluation dataset on Hugging Face
-
-## Optional
-
-- [German Public IT Procurement Sample (CPV 72)](https://huggingface.co/datasets/Structmint/german-public-it-procurement-cpv72-sample): Zero-PII EU TED and GLEIF LEI procurement sample dataset (`CC BY 4.0`)
+- [Font Fallback Audit Guide](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/font-fallback-guide.md)
+- [Verified Benchmarks & Gate 1 Matrix](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/benchmarks.md)
+- [Scanned PDF & Receipt OCR Benchmark (HF)](https://huggingface.co/datasets/Structmint/scanned-pdf-and-receipt-ocr-benchmark) · [Kaggle EDA](https://www.kaggle.com/code/structmint/scanned-pdf-receipt-ocr-benchmark-eda-zero-pii)
+- [AI DevTools Core Web Vitals 2026 (HF)](https://huggingface.co/datasets/Structmint/ai-devtools-core-web-vitals-2026) · [Kaggle EDA](https://www.kaggle.com/code/structmint/2026-ai-devtools-core-web-vitals-benchmark-eda)
+- [Official Dify Marketplace Plugin](https://marketplace.dify.ai/plugin/structmint/structmint_automation)

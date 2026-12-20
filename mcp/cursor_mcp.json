@@ -2,7 +2,7 @@
   "mcpServers": {
     "structmint-live-suite": {
       "type": "http",
-      "url": "https://mcp.apify.com?tools=structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/remote-jobs-watch-aggregator,structmint/lever-jobs-hiring-velocity-extractor,structmint/ashby-jobs-compensation-tiers-extractor,structmint/greenhouse-jobs-department-signals-api,structmint/shopify-app-store-delta-tracker,structmint/sec-edgar-corporate-form-d-extractor,structmint/corporate-entity-graph-lookup,structmint/b2b-email-dns-deliverability-verifier,structmint/dataset-lead-dedupe-normalizer,structmint/structured-document-invoice-extractor,structmint/phone-e164-region-validator,structmint/rss-podcast-appstore-feed-json"
+      "url": "https://mcp.apify.com?tools=structmint/localized-font-fallback-map,structmint/sitemap-diff-crawl-security-audit,structmint/pagespeed-lighthouse-cwv-auditor,structmint/pdf-image-ocr-text-extractor,structmint/pdf-structured-tables-watch,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/ai-image-upscaler-2x-4x-batch,structmint/dataset-lead-dedupe-normalizer,structmint/google-sheets-dataset-sync,structmint/apparel-size-chart-parity,structmint/contract-defined-terms-crossref-auditor,structmint/drawing-reference-closure,structmint/expo-floor-team-allocator"
     }
   }
 }

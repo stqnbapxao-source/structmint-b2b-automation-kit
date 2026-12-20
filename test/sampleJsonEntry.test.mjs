@@ -50,8 +50,8 @@ test('the public sample landing offers a capped WebP run via MCP', () => {
   const archive = readFileSync(new URL('../docs/sample-outputs/one-webp-mcp-sample.zip', import.meta.url));
   assert.equal(archive.length, 7240);
   assert.ok(archive.includes('pdf-structured-tables-watch.webp'));
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  const guide = readme.split('#### Apify OAuth with a run budget\n')[1];
+  const readme = readFileSync(new URL('../docs/mcp-setup.md', import.meta.url), 'utf8');
+  const guide = readme.split('### Apify OAuth with a run budget\n')[1];
   const example = JSON.parse(guide.match(/```json\r?\n([\s\S]*?)```/)[1]);
   assert.deepEqual(example, sample);
   const readResult = /get-key-value-store-record[^\n]*\{"keyValueStoreId":"YOUR_STORE_ID","recordKey":"OUTPUT"\}[^\n]*zipArchiveUrl/;
@@ -74,7 +74,7 @@ test('the same WebP sample also has copyable StructMint arguments with a top-lev
     extraInput: { extractFromWebpages },
     maxTotalChargeUsd: oauth.callOptions.maxTotalChargeUsd,
   });
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../docs/workflows-and-examples.md', import.meta.url), 'utf8');
   assert.match(readme, /Copy a capped WebP example for your MCP connection[^\n]*#bulk-webp-mcp-sample/);
   assert.match(readme, /\x60rssFeedUrls\x60.*\x60maxEpisodesPerFeed: 1\x60/);
   assert.match(readme, /\x60scale\x60, either \x602\x60 or \x604\x60/);
@@ -105,8 +105,8 @@ test('the same WebP sample also has copyable StructMint arguments with a top-lev
 test('the sample landing links referrals to the customer event estimate for benchmark runs', () => {
   const landing = html.split('<section id="apify-samples"')[1]?.split('<div class="cta-row">')[0];
   const link = landing?.match(/href="([^"]+)">See event estimates for the larger benchmark runs<\/a>/)?.[1];
-  assert.equal(link, 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit#estimate-the-december-8-scale-examples');
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.equal(link, 'https://github.com/stqnbapxao-source/structmint-b2b-automation-kit/blob/main/docs/benchmarks.md#estimate-the-december-8-scale-examples');
+  const readme = readFileSync(new URL('../docs/benchmarks.md', import.meta.url), 'utf8');
   assert.match(readme, /^### Estimate the December 8 scale examples$/m);
 });
 
@@ -364,7 +364,7 @@ test('each sample result links to the input that produces it', () => {
 
 test('the Store image example links to a ZIP containing exactly its one WebP', async () => {
   const task = 'https://apify.com/structmint/bulk-file-media-downloader/examples/catalog-product-images-resize-webp-strip-exif';
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../docs/workflows-and-examples.md', import.meta.url), 'utf8');
   const entry = readme.split('\n').find((line) => line.startsWith('| Download or convert product images |'));
   assert.ok(entry.includes(task));
   assert.ok(entry.includes('#bulk-store-example-output'));
@@ -380,7 +380,7 @@ test('links the Catalog workbook preview to the saved multi-Dataset example', ()
   const panel = html.match(/<li id="catalog-example-output">([\s\S]*?)<\/li>/)?.[1];
   const example = 'https://apify.com/structmint/dataset-lead-dedupe-normalizer/examples/merge-multiple-apify-datasets-to-excel-xlsx';
   assert.ok(panel.includes(`href="${example}">Merge Datasets to Excel`));
-  const guide = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const guide = readFileSync(new URL('../docs/workflows-and-examples.md', import.meta.url), 'utf8');
   assert.ok(guide.includes(`[Merge Datasets to Excel](${example})`));
   assert.match(guide, /Deduplication Key Fields[\s\S]*?supplier column and SKU[\s\S]*?Case-Sensitive Key Matching/);
 });
@@ -406,7 +406,7 @@ test('the downloaded audio preview leads to the same capped n8n clip and recover
   const card = html.split('<h3>Audio &amp; Podcast RSS Transcriber (Whisper + BYOK)</h3>')[1]?.split('</article>')[0];
   assert.ok(card?.includes(`href="${voiceNote}">Try the audio sample`));
   const guide = readFileSync(new URL('../docs/llms.txt', import.meta.url), 'utf8');
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../docs/workflows-and-examples.md', import.meta.url), 'utf8');
   assert.ok(guide.includes(`[Transcribe the 12-second clip](${voiceNote})`));
   const migration = readme.split('### Switch an OpenAI BYOK audio job to built-in Whisper')[1]?.split('### ')[0];
   assert.ok(migration?.includes(`[open the prefilled voice-note trial](${voiceNote})`));

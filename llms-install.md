@@ -1,29 +1,59 @@
-# StructMint Automation & Media MCP — Installation Guide for AI Agents (Cline / Claude / Cursor)
+# StructMint Automation MCP (`v1.4.0`) — Installation Guide for AI Agents
 
-Use this guide to install and configure the **StructMint Automation & Media MCP Server** (`io.github.stqnbapxao-source/structmint-media-pdf-mcp`), exposing **8 pay-per-event automation tools** on Apify with built-in `maxTotalChargeUsd` spend protection (Apify Free accounts include `$5/month` free usage credit — create an API token at `https://console.apify.com/settings/integrations`).
+Install and configure the **StructMint Automation MCP Server** (`io.github.stqnbapxao-source/structmint-media-pdf-mcp`), exposing **16 tools** (`14` live Pay-Per-Event Apify Actors + `$0` local/edge `structmint_catalog_preview` + read-only `structmint_read_run`) and **4 guided prompts** with `maxTotalChargeUsd` spend protection (Apify Free accounts include `$5/month` free credit at `https://console.apify.com/settings/integrations`).
 
-Choose one configuration and add the server entry under `mcpServers`. In Cline, open **MCP Servers → Configure → Configure MCP Servers**. For a CLI install, use the Cline MCP settings file. Replace the token placeholder in your private client configuration. An empty `autoApprove` list keeps each tool call subject to your review. [Cline MCP configuration](https://github.com/cline/cline/blob/main/docs/mcp/mcp-overview.mdx)
+## Option 1 — Hosted Streamable HTTP (Zero Install · Zero-Auth Discovery)
 
-## Option 1 — Docker
+Use `?profile=vibecoder` (`~12.4 KB` / `8` core tools) to minimize context usage, or the default `/mcp` endpoint for all `16` tools.
 
-Use the published OCI image `ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.5`. Docker selects the Linux AMD64 or ARM64 image for your machine.
+- **Claude Code / Cursor / Cline (`.mcp.json`):**
+```json
+{
+  "mcpServers": {
+    "structmint": {
+      "type": "http",
+      "url": "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp?profile=vibecoder",
+      "headers": {
+        "Authorization": "Bearer ${APIFY_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+- **OpenAI Codex CLI (`~/.codex/config.toml`):**
+```toml
+[mcp_servers.structmint]
+url = "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp?profile=vibecoder"
+bearer_token_env_var = "APIFY_TOKEN"
+tool_timeout_sec = 180
+```
+
+- **Google Antigravity (`~/.gemini/config/mcp_config.json`):**
+```json
+{
+  "mcpServers": {
+    "mcp": {
+      "url": "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp?profile=vibecoder",
+      "headers": {
+        "Authorization": "Bearer YOUR_APIFY_TOKEN"
+      }
+    }
+  }
+}
+```
+
+## Option 2 — Docker (`ghcr.io/stqnbapxao-source/structmint-mcp-server:1.4.0`)
+
+Multi-arch OCI image (`linux/amd64`, `linux/arm64`):
 
 ```json
 {
   "mcpServers": {
     "structmint-media-pdf-mcp": {
       "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "-e",
-        "APIFY_TOKEN",
-        "ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1.5"
-      ],
-      "env": {
-        "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
-      },
+      "args": ["run", "-i", "--rm", "-e", "APIFY_TOKEN", "ghcr.io/stqnbapxao-source/structmint-mcp-server:1.4.0"],
+      "env": { "APIFY_TOKEN": "YOUR_APIFY_TOKEN" },
       "disabled": false,
       "autoApprove": []
     }
@@ -31,26 +61,21 @@ Use the published OCI image `ghcr.io/stqnbapxao-source/structmint-mcp-server:1.1
 }
 ```
 
-## Option 2 — Remote Streamable HTTP via Apify MCP
-
-Connect to Apify using your own API token in the Authorization header. Cline requires `"type": "streamableHttp"` for this endpoint.
+## Option 3 — Local Stdio via `@structmint/mcp-server` or Source Build
 
 ```json
 {
   "mcpServers": {
     "structmint-media-pdf-mcp": {
-      "type": "streamableHttp",
-      "url": "https://mcp.apify.com/?tools=structmint/google-sheets-dataset-sync,structmint/pdf-image-ocr-text-extractor,structmint/ai-image-upscaler-2x-4x-batch,structmint/pagespeed-lighthouse-cwv-auditor,structmint/audio-podcast-transcriber,structmint/bulk-file-media-downloader,structmint/pdf-structured-tables-watch,structmint/dataset-lead-dedupe-normalizer",
-      "headers": {
-        "Authorization": "Bearer YOUR_APIFY_TOKEN"
-      },
-      "autoApprove": []
+      "command": "npx",
+      "args": ["-y", "@structmint/mcp-server"],
+      "env": { "APIFY_TOKEN": "YOUR_APIFY_TOKEN" }
     }
   }
 }
 ```
 
-## Option 3 — Local Node.js 20+ source build
+Or build from source (`Node.js 20+`):
 
 ```bash
 git clone https://github.com/stqnbapxao-source/structmint-b2b-automation-kit.git
@@ -58,37 +83,27 @@ cd structmint-b2b-automation-kit/packages/mcp-server
 npm ci && npm run build
 ```
 
-Set the absolute path to the built entry point in your client configuration.
+## Verify Discovery Without Credentials
 
-```json
-{
-  "mcpServers": {
-    "structmint-media-pdf-mcp": {
-      "command": "node",
-      "args": [
-        "/ABSOLUTE/PATH/TO/structmint-b2b-automation-kit/packages/mcp-server/dist/index.js"
-      ],
-      "env": {
-        "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
-      },
-      "disabled": false,
-      "autoApprove": []
-    }
-  }
-}
-```
+1. `initialize`, `tools/list`, `prompts/list`, and `structmint_catalog_preview` work with zero `APIFY_TOKEN`.
+2. `readOnlyHint: true` applies ONLY to `structmint_catalog_preview` and `structmint_read_run`.
+3. Never relaunch a `PENDING` run—call `structmint_read_run` with the returned `runId`.
 
-## Verify the connection
+## All 16 Exposed Tools (`v1.4.0`)
 
-Check that the eight StructMint tools appear before running a sample. The Apify-hosted connection also lists tools to check or abort a run and read stored results. Docker and source builds allow discovery before you add an Apify token. A tool call can start a billable Actor run. Keep the run ID from the StructMint server and open the existing run if its output is still pending. [Try a sample input](https://stqnbapxao-source.github.io/structmint-b2b-automation-kit/#apify-samples)
-
-## Tools
-
-1. `structmint_sync_google_sheets` — Import/export/upsert datasets and JSON with Google Sheets (RS256 Service Account or Apps Script, nested flattening, HTTP 429 retry).
-2. `structmint_pdf_image_ocr_text_extractor` — Hybrid local RapidOCR (ONNX) + digital PDF text-layer OCR (`auto` mode skips OCR on digital pages, auto `90/180/270` deg orientation fix).
-3. `structmint_ai_image_upscaler_2x_4x` — Real-ESRGAN ONNX 2x/4x batch upscaling with RGBA transparency preservation and WebP/PNG/JPEG/ZIP output.
-4. `structmint_pagespeed_lighthouse_cwv_auditor` — Bulk Google Lighthouse & Core Web Vitals (Mobile/Desktop, XML sitemaps, CrUX field data, regression Watch Mode, `OUTPUT.csv`).
-5. `structmint_transcribe_audio_podcast` — Local Whisper INT8 + Silero VAD or BYOK transcription for MP3/MP4/WAV and Podcast RSS Watch Mode (`onlyNew: true`).
-6. `structmint_bulk_media_download` — Parallel bulk asset download from URLs, HTML pages, or Apify Datasets with sharp WebP/AVIF, SHA-256 skip, ZIP, and Cloudflare R2 / AWS S3 upload.
-7. `structmint_extract_diff_pdf_tables` — Structured PDF tables (JSON/CSV/Markdown), RAG chunks, composite-key edition diffs, and rotated table recovery.
-8. `structmint_dedupe_merge_dataset` — Deduplicate and merge datasets/CSV/JSON with fuzzy domain/entity matching and export `OUTPUT.csv` + native `.xlsx`.
+1. `structmint_catalog_preview` — `$0` local/edge CSV delimiter & duplicate-key preview (zero auth).
+2. `structmint_read_run` — Read-only Apify run status, compact `OUTPUT`, and Dataset preview.
+3. `structmint_localized_font_fallback_map` — Chromium CDP (`CSS.getPlatformFontsForNode`) webfont fallback audit (`$0` `demoMode`).
+4. `structmint_sitemap_diff_security_audit` — XML sitemap diffs, redirects, TLS expiry, 6 OWASP headers & SEO (`$0.0045/URL`).
+5. `structmint_pagespeed_lighthouse_cwv_auditor` — Bulk Google Lighthouse 12 & CWV with CrUX and Watch regressions (`$0.0035/audit`).
+6. `structmint_pdf_image_ocr_text_extractor` — Hybrid RapidOCR ONNX + digital PDF text-layer OCR (`$0.0025/OCR page`).
+7. `structmint_extract_diff_pdf_tables` — Deterministic PDF tables (JSON/CSV/MD) & edition cell diffs (`$0.006/PDF`).
+8. `structmint_transcribe_audio_podcast` — Local Whisper INT8 / BYOK audio & Podcast RSS Watch transcription (`$0.0055/min`).
+9. `structmint_bulk_media_download` — Bulk WebP/AVIF conversion, SHA-256 ZIP & Cloudflare R2/AWS S3/B2 sync (`$0.0018/file`).
+10. `structmint_ai_image_upscaler_2x_4x` — Real-ESRGAN ONNX 2x/4x upscaling preserving RGBA alpha (`$0.008/image`).
+11. `structmint_dedupe_merge_dataset` — Deduplicate CSV/JSON/Datasets keeping leading-zero SKUs as text + `.xlsx` (`$0.30/1k rows`).
+12. `structmint_sync_google_sheets` — Import/export/upsert Datasets with Google Sheets (`$0.005/sync`).
+13. `structmint_apparel_size_chart_parity` — US/EU/UK/JP apparel size-chart parity (`$0` `demoMode`).
+14. `structmint_contract_defined_terms_audit` — Contract defined-terms & schedule cross-reference audit (`$0` `demoMode`).
+15. `structmint_drawing_reference_closure` — Architectural drawing sheet-reference closure (`$0` `demoMode`).
+16. `structmint_expo_floor_team_allocator` — ExpoFP/SVG/PDF booth clustering & rep route balancing (`$0` `demoMode`).

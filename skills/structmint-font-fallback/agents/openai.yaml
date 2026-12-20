@@ -1,0 +1,13 @@
+interface:
+  display_name: "StructMint Webfont CDP Audit"
+  short_description: "Verify live rendered fonts & unicode-range via Chromium CDP"
+  default_prompt: "Run font-fallback-audit locally first, then verify live URLs with demoMode or CDP"
+policy:
+  allow_implicit_invocation: true
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "structmint"
+      description: "StructMint Vibecoder MCP profile"
+      transport: "streamable_http"
+      url: "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp?profile=vibecoder"

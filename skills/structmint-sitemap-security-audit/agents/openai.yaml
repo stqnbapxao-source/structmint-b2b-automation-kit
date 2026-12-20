@@ -1,0 +1,13 @@
+interface:
+  display_name: "StructMint Sitemap & Security Audit"
+  short_description: "Post-deploy XML sitemap diff, TLS expiry & 6 OWASP headers"
+  default_prompt: "Audit deployed sitemap URLs, TLS cert expiry, and OWASP headers with $0.05 cap"
+policy:
+  allow_implicit_invocation: true
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "structmint"
+      description: "StructMint Vibecoder MCP profile"
+      transport: "streamable_http"
+      url: "https://structmint-mcp.denkiz-aurora-web.workers.dev/mcp?profile=vibecoder"

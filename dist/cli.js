@@ -16,6 +16,18 @@ const READ_RUN_TOOL = "structmint_read_run";
 const PREVIEW_CSV_LIMIT = 20_000;
 const PREVIEW_KEY_LIMIT = 20;
 const PREVIEW_DELIMITERS = ["auto", ",", ";", "\t"];
+const ACTOR_RUN_OUTPUT_SCHEMA = {
+    type: "object",
+    properties: {
+        runId: { type: "string" },
+        status: { type: "string" },
+        outputState: { type: "string" },
+        runUrl: { type: "string" },
+        itemCount: { type: "integer" },
+        items: { type: "array" },
+    },
+    required: ["runId", "status", "outputState", "runUrl", "itemCount", "items"],
+};
 const CSV_PREVIEW_TOOL = {
     name: "structmint_catalog_preview",
     description: "Preview exact matching keys in a pasted CSV. Returns expected rows and repeated groups locally without an Apify token or Actor run.",
@@ -30,6 +42,19 @@ const CSV_PREVIEW_TOOL = {
             delimiter: { type: "string", enum: PREVIEW_DELIMITERS, default: "auto" },
         },
         required: ["csvText", "dedupeKeys"],
+    },
+    outputSchema: {
+        type: "object",
+        properties: {
+            inputRows: { type: "integer" },
+            outputRows: { type: "integer" },
+            partialKeyRows: { type: "integer" },
+            blankKeyRows: { type: "integer" },
+            scientificKeyRows: { type: "integer" },
+            duplicateGroupCount: { type: "integer" },
+            duplicateGroups: { type: "array" },
+        },
+        required: ["inputRows", "outputRows", "partialKeyRows", "blankKeyRows", "scientificKeyRows", "duplicateGroupCount", "duplicateGroups"],
     },
     annotations: { title: "Preview catalog CSV keys locally", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };
@@ -98,14 +123,20 @@ function checkCatalogLaunchKeys(input) {
  * @returns An MCP response carrying the rows or the result links.
  */
 function renderRunResult(details, items, output) {
-    const text = JSON.stringify({ ...details, items, output }, null, 2);
+    const fullPayload = { ...details, items, output };
+    const text = JSON.stringify(fullPayload, null, 2);
+    if (text.length <= MAX_RESPONSE_CHARS) {
+        return { content: [{ type: "text", text }], structuredContent: fullPayload };
+    }
+    const compact = {
+        ...details,
+        items: [],
+        truncated: true,
+        nextAction: "Read the complete result from this run using its Console link or authenticated Dataset URL.",
+    };
     return {
-        content: [{ type: "text", text: text.length <= MAX_RESPONSE_CHARS ? text : JSON.stringify({
-                    ...details,
-                    items: [],
-                    truncated: true,
-                    nextAction: "Read the complete result from this run using its Console link or authenticated Dataset URL.",
-                }, null, 2) }],
+        content: [{ type: "text", text: JSON.stringify(compact, null, 2) }],
+        structuredContent: compact,
     };
 }
 /**
@@ -188,7 +219,7 @@ export class StructMintCli {
                 result: {
                     protocolVersion: clientVersion,
                     capabilities: { tools: {} },
-                    serverInfo: { name: "structmint-mcp-server", version: "1.2.0" },
+                    serverInfo: { name: "structmint-mcp-server", version: "1.4.0" },
                 },
             };
         }
@@ -201,7 +232,13 @@ export class StructMintCli {
                 id,
                 result: {
                     tools: [
-                        ...this.catalog.map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })),
+                        ...this.catalog.map(({ name, description, inputSchema, annotations }) => ({
+                            name,
+                            description,
+                            inputSchema,
+                            outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+                            annotations,
+                        })),
                         CSV_PREVIEW_TOOL,
                         {
                             name: READ_RUN_TOOL,
@@ -215,7 +252,8 @@ export class StructMintCli {
                                 },
                                 required: ["actor", "runId"],
                             },
-                            annotations: { title: "Read an existing StructMint run", readOnlyHint: true, openWorldHint: true },
+                            outputSchema: ACTOR_RUN_OUTPUT_SCHEMA,
+                            annotations: { title: "Read an existing StructMint run", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
                         },
                     ],
                 },
@@ -440,7 +478,10 @@ export class StructMintCli {
             }
             const catalog = inspectCatalogCsv(csvText, delimiter);
             const result = { inputRows: catalog.rowCount, ...previewCatalogMatches(catalog, dedupeKeys, true, true) };
-            return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+            return {
+                content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+                structuredContent: result,
+            };
         }
         catch (error) {
             const message = error instanceof Error ? error.message : "Could not preview this CSV.";
